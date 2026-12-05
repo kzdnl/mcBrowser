@@ -166,6 +166,9 @@ impl BrowserProfile {
   /// neither OS the profile has none to present and no host. Any other profile
   /// goes to the OS that created it.
   pub fn remote_platform(&self) -> Option<&str> {
+    if self.browser == "firefox" {
+      return None;
+    }
     if self.runs_on_any_os() {
       let fingerprint_os = self.wayfern_config.as_ref().and_then(|c| c.os.as_deref());
       let creating_os = self.host_os.as_deref().filter(|os| is_host_os(os));

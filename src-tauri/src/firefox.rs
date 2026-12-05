@@ -59,9 +59,13 @@ impl BrowserEngineProvider for Firefox {
       })
       .ok_or_else(|| "Firefox is not installed yet".into())
   }
-  fn is_version_downloaded(&self, _: &str, bins: &Path) -> bool {
+  fn is_version_downloaded(&self, _: &str, _: &Path) -> bool {
     self
-      .get_executable_path(&bins.join("firefox").join(VERSION))
+      .get_executable_path(
+        &crate::app_dirs::data_dir()
+          .join("mozilla-firefox")
+          .join(VERSION),
+      )
       .is_ok()
   }
   fn prepare_executable(&self, _: &Path) -> Result<(), Box<dyn std::error::Error>> {
@@ -314,10 +318,15 @@ pub async fn launch(
   };
   tokio::fs::create_dir_all(&path).await?;
   let mut command = tokio::process::Command::new(binary);
+  if current.is_none() {
+    // An ordinary launch must not hand the URL to another profile's window.
+    command.arg("-new-instance");
+  }
+  command.arg("-profile").arg(&path);
+  for page in pages {
+    command.arg("-url").arg(page);
+  }
   command
-    .arg("-profile")
-    .arg(&path)
-    .args(pages)
     .stdin(Stdio::null())
     .stdout(Stdio::null())
     .stderr(Stdio::null());

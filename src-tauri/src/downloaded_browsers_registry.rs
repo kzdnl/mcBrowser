@@ -140,6 +140,11 @@ impl DownloadedBrowsersRegistry {
   pub fn is_browser_downloaded(&self, browser: &str, version: &str) -> bool {
     use crate::browser::{create_browser, BrowserType};
 
+    if browser == "firefox" {
+      return create_browser(BrowserType::Firefox)
+        .is_version_downloaded(version, &crate::app_dirs::binaries_dir());
+    }
+
     // First check if browser is registered
     if !self.is_browser_registered(browser, version) {
       return false;

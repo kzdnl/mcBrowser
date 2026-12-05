@@ -3628,6 +3628,7 @@ dependencies = [
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
+ "plist",
  "quick-xml 0.42.0",
  "rand 0.10.4",
  "regex-lite",

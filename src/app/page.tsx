@@ -2954,7 +2954,11 @@ export default function Home() {
   // the welcome flow requests permissions, so the standalone dialog is deferred
   // until we know this isn't a first-run onboarding.
   useEffect(() => {
-    if (isInitialized && firstRunOnboarding === false) {
+    if (
+      import.meta.env.VITE_HAS_LICENSED_ENGINE &&
+      isInitialized &&
+      firstRunOnboarding === false
+    ) {
       checkAllPermissions();
     }
   }, [isInitialized, firstRunOnboarding, checkAllPermissions]);

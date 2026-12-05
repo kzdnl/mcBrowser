@@ -2,6 +2,7 @@
 
 import glob
 import json
+import mmap
 import os
 from pathlib import Path
 import plistlib
@@ -18,6 +19,17 @@ def start_and_check(executable, scratch):
     for worker in ("mcbrowser-proxy", "xray"):
         if not (executable.parent / (worker + suffix)).is_file():
             raise RuntimeError(f"Missing packaged worker {worker}")
+
+    config = Path(__file__).resolve().parents[1] / "src-tauri" / "tauri.conf.json"
+    expected_version = "v" + json.loads(config.read_bytes())["version"]
+    worker = executable.parent / ("mcbrowser-proxy" + suffix)
+    if subprocess.check_output([worker, "--version"], text=True, timeout=15).split()[-1] != expected_version:
+        raise RuntimeError("The installed worker does not report the release version")
+    public_key = os.environ.get("MCBROWSER_UPDATE_PUBLIC_KEY")
+    if public_key:
+        with executable.open("rb") as binary, mmap.mmap(binary.fileno(), 0, access=mmap.ACCESS_READ) as app:
+            if app.find(public_key.encode("ascii")) < 0:
+                raise RuntimeError("The installed application lacks the configured update key")
 
     root = scratch / "user"
     profiles = root / "data" / "profiles"

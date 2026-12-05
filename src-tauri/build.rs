@@ -22,12 +22,20 @@ fn main() {
     winfsp::build::winfsp_link_delayload();
   }
 
-  // Inject build version based on environment variables set by CI
+  for name in [
+    "BUILD_TAG",
+    "GITHUB_REF_TYPE",
+    "GITHUB_REF_NAME",
+    "STABLE_RELEASE",
+    "GITHUB_SHA",
+  ] {
+    println!("cargo:rerun-if-env-changed={name}");
+  }
   if let Ok(build_tag) = std::env::var("BUILD_TAG") {
     // Custom BUILD_TAG takes highest priority (used for nightly builds)
     println!("cargo:rustc-env=BUILD_VERSION={build_tag}");
-  } else if let Ok(tag_name) = std::env::var("GITHUB_REF_NAME") {
-    // This is set by GitHub Actions to the tag name (e.g., "v1.0.0")
+  } else if std::env::var("GITHUB_REF_TYPE").as_deref() == Ok("tag") {
+    let tag_name = std::env::var("GITHUB_REF_NAME").expect("GitHub must provide the tag name");
     println!("cargo:rustc-env=BUILD_VERSION={tag_name}");
   } else if std::env::var("STABLE_RELEASE").is_ok() {
     // Fallback for stable releases - use CARGO_PKG_VERSION with 'v' prefix

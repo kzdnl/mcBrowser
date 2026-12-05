@@ -146,9 +146,16 @@ async fn unpack(archive: &Path, _: &Path, stage: &Path) -> Result<(), Error> {
 #[cfg(target_os = "windows")]
 async fn unpack(archive: &Path, work: &Path, stage: &Path) -> Result<(), Error> {
   let extraction = work.join("extracted");
-  let mut arg = std::ffi::OsString::from("/ExtractDir=");
-  arg.push(&extraction);
-  checked(tokio::process::Command::new(archive).arg(arg)).await?;
+  // Mozilla reads this switch from the raw command line. Quoting the entire
+  // switch for a path with spaces opens the interactive installer instead.
+  let mut command = tokio::process::Command::new(archive);
+  command
+    .current_dir(work)
+    .arg("/ExtractDir=extracted")
+    .kill_on_drop(true);
+  tokio::time::timeout(Duration::from_secs(300), checked(&mut command))
+    .await
+    .map_err(|_| "Firefox extraction timed out. Try opening the profile again.")??;
   let core = extraction.join("core");
   let payload = if core.join(DIST.2).is_file() {
     core
@@ -263,6 +270,31 @@ pub fn running(profile: &BrowserProfile) -> Option<u32> {
     .map(|(pid, _)| pid.as_u32())
 }
 
+async fn started_pid(
+  child: &mut tokio::process::Child,
+  _profile: &BrowserProfile,
+) -> Result<u32, Error> {
+  let pid = child.id().ok_or("Firefox did not return a process ID")?;
+  #[cfg(windows)]
+  if let Ok(status) = tokio::time::timeout(Duration::from_secs(2), child.wait()).await {
+    // The Windows launcher exits after handing this profile to the browser.
+    if !status?.success() {
+      return Err("Firefox could not start the selected profile".into());
+    }
+    return tokio::time::timeout(Duration::from_secs(20), async {
+      loop {
+        if let Some(browser_pid) = running(_profile) {
+          return browser_pid;
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+      }
+    })
+    .await
+    .map_err(|_| "Firefox did not open the selected profile".into());
+  }
+  Ok(pid)
+}
+
 fn emit_state(profile: &BrowserProfile) {
   let _ = crate::events::emit("profile-updated", profile);
   let _ = crate::events::emit(
@@ -330,19 +362,8 @@ pub async fn launch(
     .stdin(Stdio::null())
     .stdout(Stdio::null())
     .stderr(Stdio::null());
-  let mut child = match command.spawn() {
-    Ok(child) => child,
-    Err(e) => {
-      if current.is_none() && profile.password_protected {
-        crate::profile::password::complete_after_quit_and_wait(profile).await;
-      } else if current.is_none() && profile.ephemeral {
-        crate::ephemeral_dirs::remove_ephemeral_dir(&id);
-      }
-      return Err(e.into());
-    }
-  };
   if current.is_some() {
-    if !tokio::time::timeout(Duration::from_secs(15), child.wait())
+    if !tokio::time::timeout(Duration::from_secs(15), command.status())
       .await??
       .success()
     {
@@ -350,7 +371,23 @@ pub async fn launch(
     }
     return manager.find_profile(&id).map_err(|e| e.to_string().into());
   }
-  let pid = child.id().ok_or("Firefox did not return a process ID")?;
+  let started = async {
+    let mut child = command.spawn()?;
+    let pid = started_pid(&mut child, profile).await?;
+    Ok::<_, Error>((child, pid))
+  }
+  .await;
+  let (mut child, pid) = match started {
+    Ok(started) => started,
+    Err(error) => {
+      if profile.password_protected {
+        crate::profile::password::complete_after_quit_and_wait(profile).await;
+      } else if profile.ephemeral {
+        crate::ephemeral_dirs::remove_ephemeral_dir(&id);
+      }
+      return Err(error);
+    }
+  };
   let saved = manager
     .update_stored(&profile.id, |p| {
       p.process_id = Some(pid);

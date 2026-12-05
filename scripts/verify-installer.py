@@ -255,5 +255,5 @@ def verify(package, scratch):
 
 if __name__ == "__main__":
     package, = glob.glob(sys.argv[1])
-    with tempfile.TemporaryDirectory(prefix="mcbrowser-package-", ignore_cleanup_errors=True) as work:
+    with tempfile.TemporaryDirectory(prefix="mcBrowser package ", ignore_cleanup_errors=True) as work:
         verify(Path(package).resolve(), Path(work))

@@ -249,6 +249,7 @@ pub fn profile_detail(profile: &BrowserProfile, names: &Names) -> Value {
   if let Some(object) = value.as_object_mut() {
     for field in [
       "encryption_salt",
+      "password_salt",
       "created_by_email",
       "created_by_id",
       "launch_hook",

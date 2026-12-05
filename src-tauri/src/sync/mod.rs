@@ -33,6 +33,7 @@ pub use engine::{
   set_proxy_sync_enabled, set_vpn_sync_enabled, sync_needs_cloud_backup_plan, sync_profile,
   trigger_sync_for_profile, ProfileSyncOutcome, SyncEngine,
 };
+pub(crate) use engine::{profile_file, profile_sync_lock};
 pub use manifest::{
   compute_diff, compute_diff_with_bias, generate_manifest, DiffBias, HashCache, ManifestDiff,
   SyncManifest,

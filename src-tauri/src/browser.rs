@@ -665,6 +665,7 @@ mod tests {
       window_color: None,
       sync_mode: crate::profile::types::SyncMode::Disabled,
       encryption_salt: None,
+      password_salt: None,
       last_sync: None,
       host_os: None,
       ephemeral: false,

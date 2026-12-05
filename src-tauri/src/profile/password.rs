@@ -9,9 +9,9 @@
 use crate::events;
 use crate::profile::encryption::{
   cache_key, decrypt_profile_dir, drop_cached_key, encrypt_profile_dir, fresh_salt, get_cached_key,
-  has_cached_key, has_changes, reencrypt_changed_files, rekey_profile_dir, restore_key_material,
-  sealed_stamp, unlock as unlock_dir, verify_key_against_dir, Baseline, FileStamp, PasswordError,
-  BASELINE_FILE_NAME, SEALED_EXCLUDE_PATTERNS,
+  has_cached_key, has_changes, reencrypt_changed_files, restore_key_material, sealed_stamp,
+  unlock as unlock_dir, verify_key_against_dir, write_rekeyed_profile, Baseline, FileStamp,
+  PasswordError, BASELINE_FILE_NAME, SEALED_EXCLUDE_PATTERNS,
 };
 use crate::profile::ProfileManager;
 use crate::sync::encryption::derive_profile_key;
@@ -248,12 +248,54 @@ fn load_profile(profile_id: &uuid::Uuid) -> Result<crate::profile::BrowserProfil
 
 /// Key derivation, encryption and the copy lock run on the blocking pool, so a
 /// command never stalls the async runtime that serves the window.
-async fn blocking<T: Send + 'static>(
+async fn password_command<T: Send + 'static>(
+  id: uuid::Uuid,
   work: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
-  crate::profile::manager::run_blocking(work)
-    .await
-    .map_err(err_internal)?
+  let profile_id = id.to_string();
+  let launch = crate::browser_runner::lock_profile_launch(&profile_id).await;
+  let sync = crate::sync::profile_sync_lock(&profile_id)
+    .lock_owned()
+    .await;
+  crate::profile::manager::run_blocking(move || {
+    let _guards = (launch, sync);
+    let lock = copy_lock(&id);
+    let _copy = lock
+      .lock()
+      .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = ProfileManager::instance()
+      .get_profiles_dir()
+      .join(profile_id)
+      .join("profile");
+    super::store_transaction::recover(&dir).map_err(err_internal)?;
+    work()
+  })
+  .await
+  .map_err(err_internal)?
+}
+
+fn password_salt(profile: &crate::profile::BrowserProfile) -> Result<&str, String> {
+  profile
+    .password_salt
+    .as_deref()
+    .or(profile.encryption_salt.as_deref())
+    .ok_or_else(|| err_code("PROFILE_MISSING_SALT"))
+}
+
+fn replace_protection(
+  profile: &mut crate::profile::BrowserProfile,
+  salt: Option<String>,
+  build: impl FnOnce(&Path) -> Result<(), String>,
+) -> Result<(), String> {
+  let mut updated = profile.clone();
+  updated.password_protected = salt.is_some();
+  updated.password_salt = salt;
+  updated.updated_at =
+    Some(crate::proxy_manager::now_secs().max(profile.updated_at.unwrap_or(0).saturating_add(1)));
+  super::store_transaction::replace(&profile_data_dir(profile), Some((profile, &updated)), build)
+    .map_err(err_internal)?;
+  *profile = updated;
+  Ok(())
 }
 
 fn profile_data_dir(profile: &crate::profile::BrowserProfile) -> PathBuf {
@@ -278,7 +320,7 @@ pub async fn is_profile_locked(profile_id: String) -> Result<bool, String> {
 pub async fn set_profile_password(profile_id: String, password: String) -> Result<(), String> {
   validate_password(&password)?;
   let id = parse_uuid(&profile_id)?;
-  blocking(move || set_password_blocking(id, &password)).await
+  password_command(id, move || set_password_blocking(id, &password)).await
 }
 
 fn set_password_blocking(id: uuid::Uuid, password: &str) -> Result<(), String> {
@@ -304,6 +346,13 @@ fn set_password_blocking(id: uuid::Uuid, password: &str) -> Result<(), String> {
     return Err(err_code("PROFILE_RUNNING"));
   }
 
+  if let Some(reason) = crate::browser_runner::local_os_refusal(&profile) {
+    return Err(reason);
+  }
+  if crate::sync::awaits_first_download(&profile, &ProfileManager::instance().get_profiles_dir()) {
+    return Err(err_code("PROFILE_DATA_NOT_DOWNLOADED"));
+  }
+
   let plaintext_dir = profile_data_dir(&profile);
   // An empty/missing profile dir is fine — we just produce an encrypted dir
   // that contains only the verifier file. This lets callers attach a password
@@ -315,36 +364,10 @@ fn set_password_blocking(id: uuid::Uuid, password: &str) -> Result<(), String> {
   let salt = fresh_salt();
   let key = derive_profile_key(password, &salt).map_err(err_internal)?;
 
-  // Encrypt into a sibling staging dir, then atomically swap.
-  let staging = plaintext_dir.with_extension("encrypting");
-  if staging.exists() {
-    let _ = std::fs::remove_dir_all(&staging);
-  }
-  encrypt_profile_dir(&key, &plaintext_dir, &staging, SEALED_EXCLUDE_PATTERNS)
-    .map_err(err_internal)?;
-
-  // Move plaintext aside, swap in encrypted, then delete plaintext.
-  let backup = plaintext_dir.with_extension("plaintext-backup");
-  if backup.exists() {
-    let _ = std::fs::remove_dir_all(&backup);
-  }
-  std::fs::rename(&plaintext_dir, &backup).map_err(err_internal)?;
-  if let Err(e) = std::fs::rename(&staging, &plaintext_dir) {
-    let _ = std::fs::rename(&backup, &plaintext_dir);
-    return Err(err_internal(e));
-  }
-  if let Err(e) = std::fs::remove_dir_all(&backup) {
-    log::warn!(
-      "Plaintext backup removal failed path=\"{}\" err=\"{e}\"",
-      backup.display()
-    );
-  }
-
-  profile.password_protected = true;
-  profile.encryption_salt = Some(salt);
-  ProfileManager::instance()
-    .save_profile(&profile)
-    .map_err(err_internal)?;
+  replace_protection(&mut profile, Some(salt), |next| {
+    encrypt_profile_dir(&key, &plaintext_dir, next, SEALED_EXCLUDE_PATTERNS)
+      .map_err(|e| e.to_string())
+  })?;
 
   cache_key(id, key);
   crate::sync::queue_profile_sync_if_eligible(&profile);
@@ -360,22 +383,19 @@ fn set_password_blocking(id: uuid::Uuid, password: &str) -> Result<(), String> {
 #[tauri::command]
 pub async fn verify_profile_password(profile_id: String, password: String) -> Result<(), String> {
   let id = parse_uuid(&profile_id)?;
-  let profile = load_profile(&id)?;
-  if !profile.password_protected {
-    return Err(err_code("PROFILE_NOT_PROTECTED"));
-  }
   // Bound, never dropped early: it must cover check_lockout through the
   // record/clear branches below. See `attempt_lock`.
   let attempt = attempt_lock(&id);
   let _attempt_guard = attempt.lock().await;
-  blocking(move || {
+  password_command(id, move || {
+    let profile = load_profile(&id)?;
+    if !profile.password_protected {
+      return Err(err_code("PROFILE_NOT_PROTECTED"));
+    }
     if let Err(secs) = check_lockout(&id) {
       return Err(err_with("LOCKED_OUT", &[("seconds", secs.to_string())]));
     }
-    let salt = profile
-      .encryption_salt
-      .as_deref()
-      .ok_or_else(|| err_code("PROFILE_MISSING_SALT"))?;
+    let salt = password_salt(&profile)?;
     let key = derive_profile_key(&password, salt).map_err(err_internal)?;
     let dir = profile_data_dir(&profile);
     match verify_key_against_dir(&key, &dir) {
@@ -396,22 +416,19 @@ pub async fn verify_profile_password(profile_id: String, password: String) -> Re
 #[tauri::command]
 pub async fn unlock_profile(profile_id: String, password: String) -> Result<(), String> {
   let id = parse_uuid(&profile_id)?;
-  let profile = load_profile(&id)?;
-  if !profile.password_protected {
-    return Err(err_code("PROFILE_NOT_PROTECTED"));
-  }
   // Bound, never dropped early: it must cover check_lockout through the
   // record/clear branches below. See `attempt_lock`.
   let attempt = attempt_lock(&id);
   let _attempt_guard = attempt.lock().await;
-  blocking(move || {
+  password_command(id, move || {
+    let profile = load_profile(&id)?;
+    if !profile.password_protected {
+      return Err(err_code("PROFILE_NOT_PROTECTED"));
+    }
     if let Err(secs) = check_lockout(&id) {
       return Err(err_with("LOCKED_OUT", &[("seconds", secs.to_string())]));
     }
-    let salt = profile
-      .encryption_salt
-      .as_deref()
-      .ok_or_else(|| err_code("PROFILE_MISSING_SALT"))?;
+    let salt = password_salt(&profile)?;
 
     match unlock_dir(id, &password, salt, &profile_data_dir(&profile)) {
       Ok(()) => {
@@ -431,7 +448,7 @@ pub async fn unlock_profile(profile_id: String, password: String) -> Result<(), 
 #[tauri::command]
 pub async fn lock_profile(profile_id: String) -> Result<(), String> {
   let id = parse_uuid(&profile_id)?;
-  blocking(move || lock_blocking(id)).await
+  password_command(id, move || lock_blocking(id)).await
 }
 
 fn lock_blocking(id: uuid::Uuid) -> Result<(), String> {
@@ -446,10 +463,6 @@ fn lock_blocking(id: uuid::Uuid) -> Result<(), String> {
     return Err(err_code("PROFILE_RUNNING"));
   }
   {
-    let lock = copy_lock(&id);
-    let _copy = lock
-      .lock()
-      .unwrap_or_else(std::sync::PoisonError::into_inner);
     let key = get_cached_key(&id);
     match seal_copy(&id, &profile_data_dir(&profile), key.as_ref(), false) {
       // Sealed and erased, or changes that wait for the next unlock.
@@ -475,23 +488,25 @@ pub async fn change_profile_password(
 ) -> Result<(), String> {
   validate_password(&new_password)?;
   let id = parse_uuid(&profile_id)?;
-  let profile = load_profile(&id)?;
-
-  if !profile.password_protected {
-    return Err(err_code("PROFILE_NOT_PROTECTED"));
-  }
-  if profile
-    .process_id
-    .is_some_and(crate::proxy_storage::is_process_running)
-  {
-    return Err(err_code("PROFILE_RUNNING"));
-  }
-
   // Bound, never dropped early: it must cover check_lockout through the
   // record/clear branches below. See `attempt_lock`.
   let attempt = attempt_lock(&id);
   let _attempt_guard = attempt.lock().await;
-  blocking(move || change_password_blocking(id, profile, &old_password, &new_password)).await
+  password_command(id, move || {
+    let profile = load_profile(&id)?;
+
+    if !profile.password_protected {
+      return Err(err_code("PROFILE_NOT_PROTECTED"));
+    }
+    if profile
+      .process_id
+      .is_some_and(crate::proxy_storage::is_process_running)
+    {
+      return Err(err_code("PROFILE_RUNNING"));
+    }
+    change_password_blocking(id, profile, &old_password, &new_password)
+  })
+  .await
 }
 
 fn change_password_blocking(
@@ -504,10 +519,7 @@ fn change_password_blocking(
     return Err(err_with("LOCKED_OUT", &[("seconds", secs.to_string())]));
   }
 
-  let old_salt = profile
-    .encryption_salt
-    .as_deref()
-    .ok_or_else(|| err_code("PROFILE_MISSING_SALT"))?;
+  let old_salt = password_salt(&profile)?;
   let old_key = derive_profile_key(old_password, old_salt).map_err(err_internal)?;
   let dir = profile_data_dir(&profile);
   if let Err(e) = verify_key_against_dir(&old_key, &dir) {
@@ -523,24 +535,10 @@ fn change_password_blocking(
 
   let new_salt = fresh_salt();
   let new_key = derive_profile_key(new_password, &new_salt).map_err(err_internal)?;
-  {
-    let lock = copy_lock(&id);
-    let _copy = lock
-      .lock()
-      .unwrap_or_else(std::sync::PoisonError::into_inner);
-    // A copy with changes the old key has not sealed yet would otherwise keep
-    // them out of the sealed profile for good.
-    seal_copy(&id, &dir, Some(&old_key), true).map_err(seal_error)?;
-    let damaged = rekey_profile_dir(&old_key, &new_key, &dir).map_err(err_internal)?;
-    if damaged > 0 {
-      log::error!("Damaged sealed files dropped on password change profile={id} count={damaged}");
-    }
-  }
-
-  profile.encryption_salt = Some(new_salt);
-  ProfileManager::instance()
-    .save_profile(&profile)
-    .map_err(err_internal)?;
+  seal_copy(&id, &dir, Some(&old_key), true).map_err(seal_error)?;
+  replace_protection(&mut profile, Some(new_salt), |next| {
+    write_rekeyed_profile(&old_key, &new_key, &dir, next).map_err(|e| e.to_string())
+  })?;
 
   drop_cached_key(&id);
   cache_key(id, new_key);
@@ -552,22 +550,24 @@ fn change_password_blocking(
 #[tauri::command]
 pub async fn remove_profile_password(profile_id: String, password: String) -> Result<(), String> {
   let id = parse_uuid(&profile_id)?;
-  let profile = load_profile(&id)?;
-  if !profile.password_protected {
-    return Err(err_code("PROFILE_NOT_PROTECTED"));
-  }
-  if profile
-    .process_id
-    .is_some_and(crate::proxy_storage::is_process_running)
-  {
-    return Err(err_code("PROFILE_RUNNING"));
-  }
-
   // Bound, never dropped early: it must cover check_lockout through the
   // record/clear branches below. See `attempt_lock`.
   let attempt = attempt_lock(&id);
   let _attempt_guard = attempt.lock().await;
-  blocking(move || remove_password_blocking(id, profile, &password)).await
+  password_command(id, move || {
+    let profile = load_profile(&id)?;
+    if !profile.password_protected {
+      return Err(err_code("PROFILE_NOT_PROTECTED"));
+    }
+    if profile
+      .process_id
+      .is_some_and(crate::proxy_storage::is_process_running)
+    {
+      return Err(err_code("PROFILE_RUNNING"));
+    }
+    remove_password_blocking(id, profile, &password)
+  })
+  .await
 }
 
 fn remove_password_blocking(
@@ -579,10 +579,7 @@ fn remove_password_blocking(
     return Err(err_with("LOCKED_OUT", &[("seconds", secs.to_string())]));
   }
 
-  let salt = profile
-    .encryption_salt
-    .as_deref()
-    .ok_or_else(|| err_code("PROFILE_MISSING_SALT"))?;
+  let salt = password_salt(&profile)?;
   let key = derive_profile_key(password, salt).map_err(err_internal)?;
   let encrypted_dir = profile_data_dir(&profile);
   if let Err(e) = verify_key_against_dir(&key, &encrypted_dir) {
@@ -596,48 +593,21 @@ fn remove_password_blocking(
   }
   clear_failed_attempts(&id);
 
-  let lock = copy_lock(&id);
-  let _copy = lock
-    .lock()
-    .unwrap_or_else(std::sync::PoisonError::into_inner);
   seal_copy(&id, &encrypted_dir, Some(&key), false).map_err(seal_error)?;
   // Debris an earlier erase left; the profile is about to be plaintext where
   // it lives, and no copy of it may linger elsewhere.
   crate::ephemeral_dirs::remove_ephemeral_dir(&id.to_string());
 
-  let staging = encrypted_dir.with_extension("decrypting");
-  if staging.exists() {
-    let _ = std::fs::remove_dir_all(&staging);
-  }
-  let decrypted = decrypt_profile_dir(&key, &encrypted_dir, &staging).map_err(err_internal)?;
-  if decrypted.unreadable > 0 {
-    log::error!(
-      "Damaged sealed files dropped on password removal profile={id} count={}",
-      decrypted.unreadable
-    );
-  }
-
-  let backup = encrypted_dir.with_extension("encrypted-backup");
-  if backup.exists() {
-    let _ = std::fs::remove_dir_all(&backup);
-  }
-  std::fs::rename(&encrypted_dir, &backup).map_err(err_internal)?;
-  if let Err(e) = std::fs::rename(&staging, &encrypted_dir) {
-    let _ = std::fs::rename(&backup, &encrypted_dir);
-    return Err(err_internal(e));
-  }
-  if let Err(e) = std::fs::remove_dir_all(&backup) {
-    log::warn!(
-      "Encrypted backup removal failed path=\"{}\" err=\"{e}\"",
-      backup.display()
-    );
-  }
-
-  profile.password_protected = false;
-  profile.encryption_salt = None;
-  ProfileManager::instance()
-    .save_profile(&profile)
-    .map_err(err_internal)?;
+  replace_protection(&mut profile, None, |next| {
+    let decrypted = decrypt_profile_dir(&key, &encrypted_dir, next).map_err(|e| e.to_string())?;
+    if decrypted.unreadable > 0 {
+      return Err(format!(
+        "Damaged encrypted files: {}. The protected profile has been kept.",
+        decrypted.unreadable
+      ));
+    }
+    Ok(())
+  })?;
 
   drop_cached_key(&id);
   crate::sync::queue_profile_sync_if_eligible(&profile);
@@ -857,6 +827,7 @@ pub fn prepare_for_launch(profile: &crate::profile::BrowserProfile) -> Result<Pa
     .lock()
     .unwrap_or_else(std::sync::PoisonError::into_inner);
 
+  super::store_transaction::recover(&store).map_err(err_internal)?;
   let id_str = id.to_string();
   let mut dir = match crate::ephemeral_dirs::get_ephemeral_dir(&id_str) {
     Some(dir) => dir,
@@ -1002,16 +973,22 @@ pub async fn complete_after_quit_and_wait(
   if !profile.password_protected {
     return None;
   }
+  let sync = crate::sync::profile_sync_lock(&profile.id.to_string())
+    .lock_owned()
+    .await;
   let keep_decrypted = read_keep_decrypted_setting();
   let store = profile_data_dir(profile);
   let profile_id = profile.id;
 
-  tokio::task::spawn_blocking(move || seal_after_quit(profile_id, &store, keep_decrypted))
-    .await
-    .unwrap_or_else(|e| {
-      log::error!("Profile re-encryption task panicked err=\"{e}\"");
-      None
-    })
+  tokio::task::spawn_blocking(move || {
+    let _sync = sync;
+    seal_after_quit(profile_id, &store, keep_decrypted)
+  })
+  .await
+  .unwrap_or_else(|e| {
+    log::error!("Profile re-encryption task panicked err=\"{e}\"");
+    None
+  })
 }
 
 #[cfg(test)]

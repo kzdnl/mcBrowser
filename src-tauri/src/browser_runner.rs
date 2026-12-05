@@ -37,7 +37,7 @@ async fn profile_launch_lock(profile_id: &str) -> Arc<tokio::sync::Mutex<()>> {
     .clone()
 }
 
-async fn lock_profile_launch(profile_id: &str) -> tokio::sync::OwnedMutexGuard<()> {
+pub(crate) async fn lock_profile_launch(profile_id: &str) -> tokio::sync::OwnedMutexGuard<()> {
   profile_launch_lock(profile_id).await.lock_owned().await
 }
 
@@ -203,7 +203,7 @@ fn log_launch_failure(profile: &BrowserProfile, err: &str, started: std::time::I
 /// Why this machine refuses to launch the profile locally, or `None` when it
 /// may. A Wayfern profile is never refused for the OS that created it.
 /// `PROFILE_OTHER_OS`, with the OS the profile belongs to when it is known.
-fn local_os_refusal(profile: &BrowserProfile) -> Option<String> {
+pub(crate) fn local_os_refusal(profile: &BrowserProfile) -> Option<String> {
   profile
     .is_cross_os()
     .then(|| match profile.host_os.as_deref() {
@@ -745,8 +745,12 @@ impl BrowserRunner {
 
       // Create ephemeral dir for ephemeral or password-protected profiles
       let decrypted_copy = if profile.password_protected {
+        let sync = crate::sync::profile_sync_lock(&profile.id.to_string())
+          .lock_owned()
+          .await;
         let protected = profile.clone();
         let prepared = tokio::task::spawn_blocking(move || {
+          let _sync = sync;
           crate::profile::password::prepare_for_launch(&protected)
         })
         .await

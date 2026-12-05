@@ -6,6 +6,7 @@ pub mod origin;
 pub mod password;
 pub mod patch;
 pub mod portable;
+pub(crate) mod store_transaction;
 pub mod trash;
 pub mod types;
 

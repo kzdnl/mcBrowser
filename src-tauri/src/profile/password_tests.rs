@@ -115,7 +115,7 @@ fn browser_writes(path: &Path, contents: impl AsRef<[u8]>) {
 
 /// What the sealed copy decrypts to, by relpath.
 fn sealed_files(profile: &BrowserProfile, store: &Path) -> HashMap<String, Vec<u8>> {
-  let key = derive_profile_key(PASSWORD, profile.encryption_salt.as_deref().unwrap()).unwrap();
+  let key = derive_profile_key(PASSWORD, profile.password_salt.as_deref().unwrap()).unwrap();
   let out = TempDir::new().unwrap();
   let decrypted = crate::profile::encryption::decrypt_profile_dir(&key, store, out.path()).unwrap();
   assert_eq!(decrypted.unreadable, 0, "the sealed copy has damaged files");
@@ -159,7 +159,7 @@ fn integration_set_password_encrypts_dir() {
     .find(|p| p.id == profile.id)
     .unwrap();
   assert!(profile.password_protected);
-  assert!(profile.encryption_salt.is_some());
+  assert!(profile.password_salt.is_some());
 
   // No plaintext filenames should remain on disk
   let names: Vec<String> = std::fs::read_dir(&plain_dir)
@@ -329,7 +329,10 @@ fn integration_change_and_remove_password() {
   let temp = TempDir::new().unwrap();
   let _guard = crate::app_dirs::set_test_data_dir(temp.path().to_path_buf());
 
-  let profile = make_profile("test-change");
+  let mut profile = make_profile("test-change");
+  let cloud_salt = fresh_salt();
+  profile.sync_mode = crate::profile::types::SyncMode::Encrypted;
+  profile.encryption_salt = Some(cloud_salt.clone());
   let profiles_dir = ProfileManager::instance().get_profiles_dir();
   let plain_dir = profile_full_path(&profile, &profiles_dir);
   populate_plaintext_dir(&plain_dir);
@@ -349,7 +352,7 @@ fn integration_change_and_remove_password() {
     .into_iter()
     .find(|p| p.id == profile.id)
     .unwrap()
-    .encryption_salt
+    .password_salt
     .clone()
     .unwrap();
 
@@ -374,7 +377,7 @@ fn integration_change_and_remove_password() {
     .into_iter()
     .find(|p| p.id == profile.id)
     .unwrap()
-    .encryption_salt
+    .password_salt
     .clone()
     .unwrap();
   assert_ne!(salt_v1, salt_v2, "salt should rotate on password change");
@@ -403,7 +406,11 @@ fn integration_change_and_remove_password() {
     .find(|p| p.id == profile.id)
     .unwrap();
   assert!(!final_profile.password_protected);
-  assert!(final_profile.encryption_salt.is_none());
+  assert!(final_profile.password_salt.is_none());
+  assert_eq!(
+    final_profile.encryption_salt.as_deref(),
+    Some(cloud_salt.as_str())
+  );
   assert_eq!(
     std::fs::read(plain_dir.join("Default/Cookies")).unwrap(),
     b"sqlite-data"
@@ -751,20 +758,22 @@ fn a_quit_both_callers_seal_is_sealed_once_and_intact() {
   fresh_test_state(&profile.id);
 }
 
-#[cfg(unix)]
 #[test]
 #[serial_test::serial]
 fn a_seal_that_fails_keeps_the_copy_for_the_next_launch_to_seal() {
-  use std::os::unix::fs::PermissionsExt;
   let _scratch = Scratch::new();
   let (profile, store) = protected_profile("test-failed-seal");
 
   let copy = prepare_for_launch(&profile).unwrap();
   browser_writes(&copy.join("Default/Cookies"), b"logged-in");
 
-  std::fs::set_permissions(&store, std::fs::Permissions::from_mode(0o555)).unwrap();
+  let transaction = ProfileManager::instance()
+    .get_profiles_dir()
+    .join(".mcbrowser-protection")
+    .join(profile.id.to_string());
+  std::fs::write(&transaction, b"unavailable").unwrap();
   let sealed = complete_after_quit_blocking(&profile, false);
-  std::fs::set_permissions(&store, std::fs::Permissions::from_mode(0o755)).unwrap();
+  std::fs::remove_file(transaction).unwrap();
 
   assert_eq!(sealed, None);
   assert!(has_cached_key(&profile.id), "the key stays to seal later");
@@ -921,7 +930,7 @@ fn a_password_change_seals_a_pending_copy_with_the_old_key() {
   let profile = load_profile(&profile.id).unwrap();
   let key = derive_profile_key(
     "another password",
-    profile.encryption_salt.as_deref().unwrap(),
+    profile.password_salt.as_deref().unwrap(),
   )
   .unwrap();
   let out = TempDir::new().unwrap();
@@ -974,12 +983,10 @@ fn a_kept_copy_gives_way_to_a_newer_sealed_profile_from_sync() {
     &elsewhere.path().join("Default/Cookies"),
     b"from-the-other-device",
   );
-  crate::profile::encryption::encrypt_profile_dir(
-    &key,
-    elsewhere.path(),
-    &store,
-    crate::profile::encryption::SEALED_EXCLUDE_PATTERNS,
-  )
+  super::super::store_transaction::replace(&store, None, |next| {
+    encrypt_profile_dir(&key, elsewhere.path(), next, SEALED_EXCLUDE_PATTERNS)
+      .map_err(|e| e.to_string())
+  })
   .unwrap();
 
   let relaunched = prepare_for_launch(&profile).unwrap();

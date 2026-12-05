@@ -74,7 +74,7 @@ impl ProfileSyncOutcome {
   }
 }
 
-fn profile_sync_lock(profile_id: &str) -> Arc<TokioMutex<()>> {
+pub(crate) fn profile_sync_lock(profile_id: &str) -> Arc<TokioMutex<()>> {
   static LOCKS: std::sync::OnceLock<StdMutex<HashMap<String, Weak<TokioMutex<()>>>>> =
     std::sync::OnceLock::new();
   let mut locks = LOCKS
@@ -244,7 +244,7 @@ fn is_safe_manifest_path(path: &str) -> bool {
 
 /// A storage path may only traverse real directories inside this profile.
 /// On Windows junctions have the same containment implications as symlinks.
-fn profile_file(root: &Path, relative: &str) -> SyncResult<std::path::PathBuf> {
+pub(crate) fn profile_file(root: &Path, relative: &str) -> SyncResult<std::path::PathBuf> {
   if !is_safe_manifest_path(relative) {
     return Err(SyncError::InvalidData("Invalid profile path".into()));
   }

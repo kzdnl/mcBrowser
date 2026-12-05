@@ -84,6 +84,7 @@ pub fn exportable_config(profile: &BrowserProfile) -> serde_json::Value {
       "last_launch",
       "last_sync",
       "encryption_salt",
+      "password_salt",
       "created_by_id",
       "created_by_email",
       "proxy_id",
@@ -356,6 +357,7 @@ pub fn imported_profile(
   object.insert("last_launch".to_string(), serde_json::Value::Null);
   object.insert("last_sync".to_string(), serde_json::Value::Null);
   object.insert("encryption_salt".to_string(), serde_json::Value::Null);
+  object.remove("password_salt");
   object.insert("password_protected".to_string(), serde_json::json!(false));
   object.insert("temporary".to_string(), serde_json::json!(false));
   object.insert("sync_mode".to_string(), serde_json::json!("Disabled"));
@@ -694,6 +696,7 @@ mod tests {
       "group_id",
       "created_by_email",
       "encryption_salt",
+      "password_salt",
     ] {
       assert!(config.get(gone).is_none(), "{gone} must not travel");
     }

@@ -223,6 +223,30 @@ pub fn cache_dir() -> PathBuf {
   base_dirs().cache_dir().join(app_name())
 }
 
+/// Keep the OS lock open for this manager's lifetime. After a crash the OS
+/// releases it before another process runs profile recovery in this directory.
+pub(crate) struct DataDirectoryLock {
+  _file: std::fs::File,
+}
+
+pub(crate) fn lock_data_dir(dir: &std::path::Path) -> std::io::Result<DataDirectoryLock> {
+  std::fs::create_dir_all(dir)?;
+  let file = std::fs::OpenOptions::new()
+    .read(true)
+    .write(true)
+    .create(true)
+    .truncate(false)
+    .open(dir.join(".mcbrowser.lock"))?;
+  match file.try_lock() {
+    Ok(()) => Ok(DataDirectoryLock { _file: file }),
+    Err(std::fs::TryLockError::WouldBlock) => Err(std::io::Error::new(
+      std::io::ErrorKind::WouldBlock,
+      "Another mcBrowser manager is using this data directory",
+    )),
+    Err(std::fs::TryLockError::Error(e)) => Err(e),
+  }
+}
+
 pub fn profiles_dir() -> PathBuf {
   data_dir().join("profiles")
 }
@@ -432,30 +456,32 @@ mod tests {
   }
 
   #[test]
+  #[serial_test::serial]
   fn test_data_dir_returns_path() {
     let dir = data_dir();
-    // Portable mode deliberately drops the app_name segment: state lives at
-    // <exe dir>/data. The assertion only holds for the platform-default path.
-    if is_portable() {
+    if let Ok(explicit) = std::env::var("MCBROWSER_DATA_DIR") {
+      assert_eq!(dir, PathBuf::from(explicit));
+    } else if let Some(root) = data_root() {
+      assert_eq!(dir, root.join("data"));
+    } else if is_portable() {
       assert!(dir.ends_with("data"));
     } else {
-      assert!(
-        dir.to_string_lossy().contains(app_name()),
-        "data_dir should contain app_name"
-      );
+      assert!(dir.ends_with(app_name()));
     }
   }
 
   #[test]
+  #[serial_test::serial]
   fn test_cache_dir_returns_path() {
     let dir = cache_dir();
-    if is_portable() {
+    if let Ok(explicit) = std::env::var("MCBROWSER_CACHE_DIR") {
+      assert_eq!(dir, PathBuf::from(explicit));
+    } else if let Some(root) = data_root() {
+      assert_eq!(dir, root.join("cache"));
+    } else if is_portable() {
       assert!(dir.ends_with("cache"));
     } else {
-      assert!(
-        dir.to_string_lossy().contains(app_name()),
-        "cache_dir should contain app_name"
-      );
+      assert!(dir.ends_with(app_name()));
     }
   }
 

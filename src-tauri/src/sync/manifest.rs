@@ -79,6 +79,11 @@ pub const DEFAULT_EXCLUDE_PATTERNS: &[&str] = &[
   // it in the browser-file manifest creates two competing sync mechanisms and
   // lets a stale in-memory profile overwrite a metadata download.
   "metadata.json",
+  // Interrupted password changes made by earlier versions may have left these siblings.
+  "profile.encrypting",
+  "profile.decrypting",
+  "profile.plaintext-backup",
+  "profile.encrypted-backup",
   ".mcbrowser-sync/**",
   // Orphaned local-only marker from earlier rollover-based fingerprint
   // regeneration. Keep excluding it so any markers left on disk from
@@ -269,7 +274,7 @@ fn get_mtime(path: &Path) -> Result<Option<i64>, SyncError> {
 }
 
 /// Generate a manifest for a profile directory
-pub(super) fn linked(metadata: &std::fs::Metadata) -> bool {
+pub(crate) fn linked(metadata: &std::fs::Metadata) -> bool {
   #[cfg(windows)]
   {
     use std::os::windows::fs::MetadataExt;

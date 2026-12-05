@@ -86,9 +86,12 @@ pub struct BrowserProfile {
   #[serde(default, skip_serializing_if = "Vec::is_empty")]
   pub start_urls: Vec<String>,
   /// True when the on-disk profile dir is encrypted with a per-profile password.
-  /// Decryption goes to a RAM-backed ephemeral dir, never to disk.
+  /// The browser uses a separate decrypted working directory.
   #[serde(default)]
   pub password_protected: bool,
+  /// Salt for local password protection. Older protected profiles used encryption_salt.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub password_salt: Option<String>,
   /// Wipe browsing data (except extensions and bookmarks) when the browser
   /// exits. Ignored for ephemeral and password-protected profiles.
   #[serde(default)]

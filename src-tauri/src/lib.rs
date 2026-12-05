@@ -2090,6 +2090,7 @@ async fn generate_sample_fingerprint(
     window_color: None,
     sync_mode: crate::profile::types::SyncMode::Disabled,
     encryption_salt: None,
+    password_salt: None,
     last_sync: None,
     host_os: None,
     ephemeral: false,
@@ -2668,7 +2669,8 @@ pub fn run_with_builder(
         portable_update::clean_up(dir);
       }
 
-      // Recover ephemeral dir mappings from RAM-backed storage (tmpfs/ramdisk)
+      app.manage(app_dirs::lock_data_dir(&app_dirs::data_dir())?);
+      profile::store_transaction::recover_at_startup(&app_dirs::profiles_dir())?;
       ephemeral_dirs::recover_ephemeral_dirs();
 
       // Create the main window programmatically

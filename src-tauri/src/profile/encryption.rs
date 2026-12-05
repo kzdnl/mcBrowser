@@ -297,10 +297,17 @@ fn walk_files(
   for entry in std::fs::read_dir(current)? {
     let entry = entry?;
     let path = entry.path();
-    let relative = path
-      .strip_prefix(base)
-      .map(|p| p.to_string_lossy().replace('\\', "/"))
-      .unwrap_or_default();
+    let rel = path.strip_prefix(base).map_err(std::io::Error::other)?;
+    let relative = rel
+      .to_str()
+      .ok_or_else(|| std::io::Error::other("Profile path is not valid UTF-8"))?;
+    #[cfg(not(windows))]
+    if relative.contains('\\') {
+      return Err(std::io::Error::other(
+        "Profile path contains a nonportable separator",
+      ));
+    }
+    let relative = relative.replace('\\', "/");
 
     if excludes.is_match(&relative) {
       continue;
@@ -308,8 +315,10 @@ fn walk_files(
 
     // An error, never a skip: a file left out here is a file the sealed copy
     // deletes.
-    let metadata = entry.metadata()?;
-
+    let metadata = std::fs::symlink_metadata(&path)?;
+    if crate::sync::manifest::linked(&metadata) {
+      continue;
+    }
     if metadata.is_dir() {
       walk_files(base, &path, excludes, out)?;
     } else if metadata.is_file() {
@@ -320,12 +329,16 @@ fn walk_files(
 }
 
 pub(crate) fn atomic_write(path: &Path, data: &[u8]) -> std::io::Result<()> {
-  if let Some(parent) = path.parent() {
-    std::fs::create_dir_all(parent)?;
-  }
-  let tmp = path.with_extension(TMP_EXTENSION);
-  std::fs::write(&tmp, data)?;
-  std::fs::rename(&tmp, path)
+  use std::io::Write;
+  let parent = path.parent().ok_or(std::io::ErrorKind::InvalidInput)?;
+  std::fs::create_dir_all(parent)?;
+  let mut staged = tempfile::Builder::new()
+    .suffix(".mcbrowser-tmp")
+    .tempfile_in(parent)?;
+  staged.write_all(data)?;
+  staged.as_file().sync_all()?;
+  staged.persist(path)?;
+  Ok(())
 }
 
 fn write_verifier(key: &[u8; 32], encrypted_dir: &Path) -> PasswordResult<()> {
@@ -354,7 +367,7 @@ pub fn verify_key_against_dir(key: &[u8; 32], encrypted_dir: &Path) -> PasswordR
     (path, family)
   };
   let meta = std::fs::symlink_metadata(&path)?;
-  if !meta.is_file() || meta.len() > 4096 {
+  if !meta.is_file() || crate::sync::manifest::linked(&meta) || meta.len() > 4096 {
     return Err(PasswordError::InvalidFormat);
   }
   let (relpath, content) = decrypt_profile_file(key, &std::fs::read(&path)?)?;
@@ -370,18 +383,19 @@ pub fn verify_key_against_dir(key: &[u8; 32], encrypted_dir: &Path) -> PasswordR
   Ok(())
 }
 
-/// Encrypt every file under `plaintext_dir` into `encrypted_dir`, replacing
-/// it. Files matching `exclude_patterns` are dropped.
+/// Encrypt the included files into a new, empty destination.
 pub fn encrypt_profile_dir(
   key: &[u8; 32],
   plaintext_dir: &Path,
   encrypted_dir: &Path,
   exclude_patterns: &[&str],
 ) -> PasswordResult<()> {
-  if encrypted_dir.exists() {
-    std::fs::remove_dir_all(encrypted_dir)?;
-  }
   std::fs::create_dir_all(encrypted_dir)?;
+  if std::fs::read_dir(encrypted_dir)?.next().is_some() {
+    return Err(PasswordError::Io(
+      "Encryption destination must be empty".into(),
+    ));
+  }
 
   let excludes = build_excludes(exclude_patterns);
   let mut files = Vec::new();
@@ -420,14 +434,16 @@ pub fn decrypt_profile_dir(
 
   for entry in std::fs::read_dir(encrypted_dir)? {
     let path = entry?.path();
-    if !path.is_file() {
+    let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+      decrypted.unreadable += 1;
       continue;
-    }
-    let name = match path.file_name().and_then(|n| n.to_str()) {
-      Some(n) => n,
-      None => continue,
     };
     if name == VERIFY_FILE_NAME || is_tmp_name(name) {
+      continue;
+    }
+    let meta = std::fs::symlink_metadata(&path)?;
+    if !meta.is_file() || crate::sync::manifest::linked(&meta) {
+      decrypted.unreadable += 1;
       continue;
     }
     let bytes = std::fs::read(&path)?;
@@ -435,11 +451,13 @@ pub fn decrypt_profile_dir(
       decrypted.unreadable += 1;
       continue;
     };
-    let dest = plaintext_dir.join(&relpath);
-    if let Some(parent) = dest.parent() {
-      std::fs::create_dir_all(parent)?;
+    if hmac_filename(key, &relpath) != name {
+      decrypted.unreadable += 1;
+      continue;
     }
-    std::fs::write(&dest, &content)?;
+    let dest = crate::sync::profile_file(plaintext_dir, &relpath)
+      .map_err(|_| PasswordError::InvalidFormat)?;
+    atomic_write(&dest, &content)?;
     if let Some(stamp) = FileStamp::of(&std::fs::metadata(&dest)?) {
       decrypted.baseline.insert(relpath, stamp);
     }
@@ -448,12 +466,8 @@ pub fn decrypt_profile_dir(
   Ok(decrypted)
 }
 
-/// Re-encrypt the contents of `plaintext_dir` back into `encrypted_dir`,
-/// preserving on-disk filenames for files whose plaintext content didn't
-/// change. Returns the number of files re-encrypted and the new baseline.
-///
-/// A file whose stamp matches `baseline` is already sealed and is left alone.
-/// A sealed file whose plaintext is gone is deleted.
+/// Publish the copy's changes together. An unchanged file keeps its ciphertext;
+/// a missing file is a deletion only if it was in the decrypted baseline.
 pub fn reencrypt_changed_files(
   key: &[u8; 32],
   plaintext_dir: &Path,
@@ -461,72 +475,92 @@ pub fn reencrypt_changed_files(
   exclude_patterns: &[&str],
   baseline: &Baseline,
 ) -> PasswordResult<(usize, Baseline)> {
-  std::fs::create_dir_all(encrypted_dir)?;
-  let excludes = build_excludes(exclude_patterns);
+  super::store_transaction::replace(encrypted_dir, None, |next| {
+    stage_changes(
+      key,
+      plaintext_dir,
+      encrypted_dir,
+      next,
+      exclude_patterns,
+      baseline,
+    )
+    .map_err(|e| e.to_string())
+  })
+  .map_err(PasswordError::Io)
+}
 
-  let mut current_files = Vec::new();
-  if plaintext_dir.exists() {
-    walk_files(plaintext_dir, plaintext_dir, &excludes, &mut current_files)?;
-  }
-
-  let mut current_paths: HashSet<String> = HashSet::new();
+fn stage_changes(
+  key: &[u8; 32],
+  plaintext_dir: &Path,
+  encrypted_dir: &Path,
+  next: &Path,
+  exclude_patterns: &[&str],
+  baseline: &Baseline,
+) -> PasswordResult<(usize, Baseline)> {
+  verify_key_against_dir(key, encrypted_dir)?;
+  let mut files = Vec::new();
+  walk_files(
+    plaintext_dir,
+    plaintext_dir,
+    &build_excludes(exclude_patterns),
+    &mut files,
+  )?;
+  let mut removed: HashSet<_> = baseline
+    .keys()
+    .map(|path| hmac_filename(key, path))
+    .collect();
   let mut sealed = Baseline::new();
-  let mut rewrote = 0usize;
-  for (relpath, abs) in current_files {
-    current_paths.insert(relpath.clone());
-
-    // Taken before the read, so a write that lands during it shows up as a
-    // change next time rather than being missed. A file with no usable time
-    // gets no entry and is sealed again every time.
-    let stamp = FileStamp::of(&std::fs::metadata(&abs)?);
-    if let Some(stamp) = stamp {
+  let mut changed = HashSet::new();
+  for (relpath, source) in files {
+    let name = hmac_filename(key, &relpath);
+    removed.remove(&name);
+    // A write that lands during the read must still differ from the saved stamp.
+    if let Some(stamp) = FileStamp::of(&std::fs::metadata(&source)?) {
       sealed.insert(relpath.clone(), stamp);
-      if baseline.get(&relpath) == Some(&stamp) {
+      if baseline.get(&relpath) == Some(&stamp) && encrypted_dir.join(&name).try_exists()? {
         continue;
       }
     }
-
-    let bytes = std::fs::read(&abs)?;
+    let bytes = std::fs::read(source)?;
     if KEY_MATERIAL_PATHS.contains(&relpath.as_str()) && is_blank(&bytes) {
-      // Left out of the baseline, so the next seal looks at it again.
       sealed.remove(&relpath);
-      log::error!("Blank key file not sealed, the sealed one is kept path={relpath}");
       continue;
     }
-    let encrypted = encrypt_profile_file(key, &relpath, &bytes)?;
-    let on_disk = encrypted_dir.join(hmac_filename(key, &relpath));
-    atomic_write(&on_disk, &encrypted)?;
-    rewrote += 1;
+    atomic_write(
+      &next.join(&name),
+      &encrypt_profile_file(key, &relpath, &bytes)?,
+    )?;
+    changed.insert(name);
   }
-
-  // Delete on-disk files for plaintext paths that no longer exist. A key file
-  // is never deleted this way: its absence from the copy is damage.
-  let valid_names: HashSet<String> = current_paths
-    .iter()
-    .map(String::as_str)
-    .chain(KEY_MATERIAL_PATHS.iter().copied())
-    .map(|p| hmac_filename(key, p))
-    .collect();
-
-  for entry in std::fs::read_dir(encrypted_dir)?.flatten() {
-    let path = entry.path();
-    if !path.is_file() {
+  for path in KEY_MATERIAL_PATHS {
+    removed.remove(&hmac_filename(key, path));
+  }
+  for entry in std::fs::read_dir(encrypted_dir)? {
+    let entry = entry?;
+    let name = entry.file_name();
+    let name = name.to_str().ok_or(PasswordError::InvalidFormat)?;
+    if name == VERIFY_FILE_NAME
+      || is_tmp_name(name)
+      || removed.contains(name)
+      || changed.contains(name)
+    {
       continue;
     }
-    let name = match path.file_name().and_then(|n| n.to_str()) {
-      Some(n) => n.to_string(),
-      None => continue,
-    };
-    if name == VERIFY_FILE_NAME {
-      continue;
+    let source = entry.path();
+    let meta = std::fs::symlink_metadata(&source)?;
+    if !meta.is_file() || crate::sync::manifest::linked(&meta) {
+      return Err(PasswordError::InvalidFormat);
     }
-    if !valid_names.contains(&name) {
-      let _ = std::fs::remove_file(&path);
+    let dest = next.join(name);
+    if std::fs::hard_link(&source, &dest).is_err() {
+      // Portable volumes may not support hard links.
+      let mut target = std::fs::File::create_new(dest)?;
+      std::io::copy(&mut std::fs::File::open(source)?, &mut target)?;
+      target.sync_all()?;
     }
   }
-
-  write_verifier(key, encrypted_dir)?;
-  Ok((rewrote, sealed))
+  write_verifier(key, next)?;
+  Ok((changed.len(), sealed))
 }
 
 /// Put back, from the sealed copy, each key file the decrypted copy lacks or
@@ -538,7 +572,8 @@ pub fn restore_key_material(
 ) -> PasswordResult<usize> {
   let mut restored = 0usize;
   for relpath in KEY_MATERIAL_PATHS {
-    let dest = plaintext_dir.join(relpath);
+    let dest = crate::sync::profile_file(plaintext_dir, relpath)
+      .map_err(|_| PasswordError::InvalidFormat)?;
     if std::fs::read(&dest).is_ok_and(|bytes| !is_blank(&bytes)) {
       continue;
     }
@@ -555,56 +590,37 @@ pub fn restore_key_material(
   Ok(restored)
 }
 
-/// Re-encrypt every file under `encrypted_dir` from `old_key` to `new_key` in
-/// place. Used when changing a profile password without launching it.
-/// Returns how many damaged files were dropped: they open with neither key.
-pub fn rekey_profile_dir(
+/// Write the new key's complete snapshot to a different directory. The old
+/// store remains usable even if a file is damaged or the volume fills up.
+pub(super) fn write_rekeyed_profile(
   old_key: &[u8; 32],
   new_key: &[u8; 32],
   encrypted_dir: &Path,
-) -> PasswordResult<usize> {
+  next: &Path,
+) -> PasswordResult<()> {
   verify_key_against_dir(old_key, encrypted_dir)?;
-  let entries: Vec<_> = std::fs::read_dir(encrypted_dir)?
-    .filter_map(|r| r.ok())
-    .collect();
-
-  let mut decrypted: Vec<(String, Vec<u8>)> = Vec::new();
-  let mut unreadable = 0usize;
-  for entry in &entries {
-    let path = entry.path();
-    if !path.is_file() {
-      continue;
-    }
-    let name = match path.file_name().and_then(|n| n.to_str()) {
-      Some(n) => n,
-      None => continue,
-    };
+  for entry in std::fs::read_dir(encrypted_dir)? {
+    let entry = entry?;
+    let name = entry.file_name();
+    let name = name.to_str().ok_or(PasswordError::InvalidFormat)?;
     if name == VERIFY_FILE_NAME || is_tmp_name(name) {
       continue;
     }
-    let bytes = std::fs::read(&path)?;
-    match decrypt_profile_file(old_key, &bytes) {
-      Ok(file) => decrypted.push(file),
-      Err(_) => unreadable += 1,
+    let meta = std::fs::symlink_metadata(entry.path())?;
+    if !meta.is_file() || crate::sync::manifest::linked(&meta) {
+      return Err(PasswordError::InvalidFormat);
     }
-  }
-
-  // Every readable file is in memory; safe to rewrite the directory.
-  for entry in entries {
-    let path = entry.path();
-    if path.is_file() {
-      let _ = std::fs::remove_file(&path);
+    let (path, content) = decrypt_profile_file(old_key, &std::fs::read(entry.path())?)
+      .map_err(|_| PasswordError::InvalidFormat)?;
+    if hmac_filename(old_key, &path) != name {
+      return Err(PasswordError::InvalidFormat);
     }
+    atomic_write(
+      &next.join(hmac_filename(new_key, &path)),
+      &encrypt_profile_file(new_key, &path, &content)?,
+    )?;
   }
-
-  for (relpath, content) in decrypted {
-    let encrypted = encrypt_profile_file(new_key, &relpath, &content)?;
-    let on_disk = encrypted_dir.join(hmac_filename(new_key, &relpath));
-    atomic_write(&on_disk, &encrypted)?;
-  }
-
-  write_verifier(new_key, encrypted_dir)?;
-  Ok(unreadable)
+  write_verifier(new_key, next)
 }
 
 // ---------- key cache ----------

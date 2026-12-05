@@ -236,7 +236,11 @@ fn test_rekey_changes_filenames_and_content() {
   let new_name = hmac_filename(&new, "x");
   assert_ne!(old_name, new_name);
 
-  rekey_profile_dir(&old, &new, &enc).unwrap();
+  let next = work.path().join("new-key");
+  std::fs::create_dir(&next).unwrap();
+  write_rekeyed_profile(&old, &new, &enc, &next).unwrap();
+  verify_key_against_dir(&old, &enc).unwrap();
+  let enc = next;
 
   assert!(!enc.join(&old_name).exists());
   assert!(enc.join(&new_name).exists());

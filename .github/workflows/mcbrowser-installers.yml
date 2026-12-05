@@ -75,6 +75,11 @@ jobs:
         run: |
           Remove-Item -ErrorAction SilentlyContinue "Cert:\CurrentUser\My\$env:WINDOWS_SIGNING_THUMBPRINT"
           Remove-Item -ErrorAction SilentlyContinue 'src-tauri/.windows-signing.json'
+      - name: Verify the installed application
+        env:
+          PACKAGE_GLOB: ${{ matrix.artifact }}
+        shell: bash
+        run: python3 scripts/verify-installer.py "$PACKAGE_GLOB"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: mcBrowser-${{ matrix.bundle }}

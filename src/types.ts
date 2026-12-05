@@ -45,6 +45,7 @@ export interface BrowserProfile {
   status_id?: string | null;
   start_urls?: string[];
   password_protected?: boolean;
+  password_salt?: string;
 }
 
 export interface Extension {

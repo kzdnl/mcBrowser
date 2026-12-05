@@ -458,6 +458,7 @@ impl ProfileManager {
           window_color: None,
           sync_mode: SyncMode::Disabled,
           encryption_salt: None,
+          password_salt: None,
           last_sync: None,
           host_os: None,
           ephemeral: false,
@@ -583,6 +584,7 @@ impl ProfileManager {
         SyncMode::Disabled
       },
       encryption_salt: encrypted_sync.then(crate::sync::encryption::generate_salt),
+      password_salt: None,
       last_sync: None,
       host_os: Some(get_host_os()),
       ephemeral,
@@ -1809,6 +1811,7 @@ impl ProfileManager {
       window_color: source.window_color,
       sync_mode: SyncMode::Disabled,
       encryption_salt: None,
+      password_salt: None,
       last_sync: None,
       host_os: Some(get_host_os()),
       ephemeral: false,

@@ -8,7 +8,6 @@ import os
 from pathlib import Path
 import plistlib
 import queue
-import signal
 import struct
 import subprocess
 import sys
@@ -44,6 +43,11 @@ def verify_profile_windows(executable, root):
                 self.send_error(404)
                 return
             marker, step = path
+            # A restored tab from the previous session must not write new markers.
+            if step != self.server.active_stage:
+                self.send_response(204)
+                self.end_headers()
+                return
             # The fixture contains synthetic markers only. Both profiles share an origin.
             html = f"""<!doctype html><meta charset="utf-8"><title>mcBrowser profile check</title>
             <script>
@@ -56,7 +60,9 @@ def verify_profile_windows(executable, root):
               document.cookie = 'mcqa=' + marker + '; Path=/; Max-Age=86400';
               localStorage.setItem('mcqa', marker);
             }}
-            fetch('/result/' + marker + '/' + (ok ? '{step}' : 'wrong'));
+            const cookieState = !cookie ? 'empty' : cookie === 'mcqa=' + marker ? 'own' : 'foreign';
+            const localState = !local ? 'empty' : local === marker ? 'own' : 'foreign';
+            fetch('/result/' + marker + '/' + (ok ? '{step}' : '{step}-cookie-' + cookieState + '-storage-' + localState));
             </script>""".encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -65,26 +71,36 @@ def verify_profile_windows(executable, root):
             self.end_headers()
             self.wfile.write(html)
 
+    # Send the same native quit request as mcBrowser's Stop action. SIGTERM can
+    # abandon pending Firefox localStorage writes on macOS.
+    mac_quit = root / "quit-firefox"
+    if sys.platform == "darwin":
+        swift = root / "quit-firefox.swift"
+        swift.write_text("import AppKit\nfor arg in CommandLine.arguments.dropFirst() {\n"
+                         "  if let id = Int32(arg), let app = NSRunningApplication(processIdentifier: id) { _ = app.terminate() }\n}\n")
+        subprocess.run(["swiftc", "-module-cache-path", str(root / "swift-cache"), str(swift), "-o", str(mac_quit)],
+                       check=True, timeout=100)
+
     def close_windows():
+        pids = []
         for ident in ids:
             metadata = profiles / ident / "metadata.json"
-            if not metadata.is_file():
-                continue
-            pid = json.loads(metadata.read_bytes()).get("process_id")
-            if pid:
-                if sys.platform == "win32":
-                    subprocess.run(["taskkill", "/PID", str(pid)], capture_output=True, timeout=20)
-                else:
-                    try:
-                        os.kill(pid, signal.SIGTERM)
-                    except ProcessLookupError:
-                        pass
+            if metadata.is_file():
+                pid = json.loads(metadata.read_bytes()).get("process_id")
+                if pid:
+                    pids.append(str(pid))
+        if sys.platform == "darwin" and pids:
+            subprocess.run([mac_quit, *pids], check=True, timeout=15)
+        elif sys.platform == "win32":
+            for pid in pids:
+                subprocess.run(["taskkill", "/PID", pid], capture_output=True, timeout=20)
 
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), TestSite) as server:
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             for stage in ("write", "read"):
+                server.active_stage = stage
                 for ident in ids:
                     directory = profiles / ident
                     (directory / "profile").mkdir(parents=True, exist_ok=True)
@@ -106,7 +122,7 @@ def verify_profile_windows(executable, root):
                         except queue.Empty:
                             continue
                         if value != stage or "Firefox/" not in agent:
-                            raise RuntimeError(f"Profile isolation or browser identity failed at {stage}")
+                            raise RuntimeError(f"Profile check failed at {stage}: {value}, Firefox={'Firefox/' in agent}")
                         waiting.discard(ident)
                     if waiting:
                         raise TimeoutError(f"Firefox did not open {len(waiting)} profile(s) at {stage}")

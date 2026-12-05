@@ -172,6 +172,18 @@ pub struct ApiClient {
   client: Client,
 }
 
+/// The regular stable edition uses Firefox, which is managed independently.
+pub(crate) fn wayfern_manifest() -> Option<String> {
+  let bundled = option_env!("MCBROWSER_ENGINE_MANIFEST_URL").filter(|s| !s.trim().is_empty());
+  if option_env!("STABLE_RELEASE").is_some() && bundled.is_none() {
+    return None;
+  }
+  std::env::var("MCBROWSER_ENGINE_MANIFEST_URL")
+    .ok()
+    .filter(|s| !s.trim().is_empty())
+    .or_else(|| bundled.map(str::to_owned))
+}
+
 impl ApiClient {
   pub fn new() -> Self {
     let client = Client::builder()
@@ -327,14 +339,7 @@ impl ApiClient {
       }
     }
 
-    let manifest = std::env::var("MCBROWSER_ENGINE_MANIFEST_URL")
-      .ok()
-      .filter(|value| !value.trim().is_empty())
-      .or_else(|| {
-        option_env!("MCBROWSER_ENGINE_MANIFEST_URL")
-          .filter(|value| !value.trim().is_empty())
-          .map(str::to_owned)
-      })
+    let manifest = wayfern_manifest()
       .ok_or("Wayfern download requires a configured MCBROWSER_ENGINE_MANIFEST_URL")?;
     let url = reqwest::Url::parse(&manifest)?;
     if url.scheme() != "https" || url.host_str().is_none() {

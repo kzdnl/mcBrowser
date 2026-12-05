@@ -80,12 +80,36 @@ jobs:
         run: |
           Remove-Item -ErrorAction SilentlyContinue "Cert:\CurrentUser\My\$env:WINDOWS_SIGNING_THUMBPRINT"
           Remove-Item -ErrorAction SilentlyContinue 'src-tauri/.windows-signing.json'
-      - name: Verify the installed application
+      - name: Verify the installed macOS application
+        if: runner.os == 'macOS'
         env:
           PACKAGE_GLOB: ${{ matrix.artifact }}
           MCBROWSER_UPDATE_PUBLIC_KEY: ${{ vars.MCBROWSER_UPDATE_PUBLIC_KEY }}
-        shell: bash
         run: python3 scripts/verify-installer.py "$PACKAGE_GLOB"
+      - name: Verify Windows startup without a system Firefox
+        if: runner.os == 'Windows'
+        env:
+          PACKAGE_GLOB: ${{ matrix.artifact }}
+          MCBROWSER_UPDATE_PUBLIC_KEY: ${{ vars.MCBROWSER_UPDATE_PUBLIC_KEY }}
+        shell: pwsh
+        run: |
+          # Exercise the cold download and extraction on the disposable runner.
+          $saved = @()
+          try {
+            foreach ($root in (@($env:ProgramW6432,$env:ProgramFiles,${env:ProgramFiles(x86)}) | Select-Object -Unique)) {
+              if (!$root) { continue }
+              $installed = Join-Path $root 'Mozilla Firefox'
+              if (Test-Path $installed) {
+                $backup = "$installed.mcBrowser-qa"
+                Move-Item -LiteralPath $installed -Destination $backup
+                $saved += [PSCustomObject]@{Backup=$backup; Installed=$installed}
+              }
+            }
+            python scripts/verify-installer.py "$env:PACKAGE_GLOB"
+            if ($LASTEXITCODE) { throw 'Cold start of the installed Windows release failed' }
+          } finally {
+            foreach ($app in $saved) { Move-Item -LiteralPath $app.Backup -Destination $app.Installed }
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: mcBrowser-${{ matrix.bundle }}

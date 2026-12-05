@@ -379,7 +379,17 @@ pub async fn launch(
 
 pub async fn stop(profile: &BrowserProfile) -> Result<(), Error> {
   if let Some(pid) = running(profile) {
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
+    {
+      let app = objc2_app_kit::NSRunningApplication::runningApplicationWithProcessIdentifier(
+        i32::try_from(pid)?,
+      )
+      .ok_or("The Firefox process is no longer available")?;
+      if !app.terminate() {
+        return Err("Close the Firefox window to finish saving this profile.".into());
+      }
+    }
+    #[cfg(target_os = "linux")]
     nix::sys::signal::kill(
       nix::unistd::Pid::from_raw(i32::try_from(pid)?),
       nix::sys::signal::Signal::SIGTERM,

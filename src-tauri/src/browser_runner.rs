@@ -423,8 +423,7 @@ impl BrowserRunner {
   ) -> Result<BrowserProfile, Box<dyn std::error::Error + Send + Sync>> {
     // Handle Wayfern profiles using WayfernManager
     if profile.browser == "wayfern" {
-      if option_env!("STABLE_RELEASE").is_some()
-        && option_env!("MCBROWSER_ENGINE_MANIFEST_URL").is_none_or(|url| url.trim().is_empty())
+      if option_env!("STABLE_RELEASE").is_some() && crate::api_client::wayfern_manifest().is_none()
       {
         return Err("This edition opens regular Firefox profiles. A licensed engine is required to open this older profile.".into());
       }

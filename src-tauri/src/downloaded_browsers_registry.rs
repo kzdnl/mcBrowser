@@ -858,6 +858,13 @@ impl DownloadedBrowsersRegistry {
     let mut missing_binaries = Vec::new();
 
     for profile in profiles {
+      // Firefox acquires its verified runtime only when a person opens a profile.
+      if profile.browser == "firefox"
+        || (profile.browser == "wayfern" && crate::api_client::wayfern_manifest().is_none())
+      {
+        continue;
+      }
+
       let browser_type = match BrowserType::from_str(&profile.browser) {
         Ok(bt) => bt,
         Err(_) => {
@@ -1579,6 +1586,9 @@ pub async fn ensure_active_browsers_downloaded(
     return Ok(Vec::new());
   }
 
+  if crate::api_client::wayfern_manifest().is_none() {
+    return Ok(Vec::new());
+  }
   let registry = DownloadedBrowsersRegistry::instance();
   let version_manager = crate::browser_version_manager::BrowserVersionManager::instance();
   let mut downloaded = Vec::new();

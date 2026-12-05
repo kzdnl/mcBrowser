@@ -74,7 +74,10 @@ impl AutoUpdater {
     let mut browser_profiles: HashMap<String, Vec<BrowserProfile>> = HashMap::new();
 
     for profile in profiles {
-      if profile.is_cross_os() {
+      if profile.browser == "firefox"
+        || (profile.browser == "wayfern" && crate::api_client::wayfern_manifest().is_none())
+        || profile.is_cross_os()
+      {
         continue;
       }
 

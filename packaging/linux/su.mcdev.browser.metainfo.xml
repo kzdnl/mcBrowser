@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2025 zhom@github -->
+<component type="desktop-application">
+  <id>su.mcdev.browser</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+
+  <name>mcBrowser</name>
+  <summary>Desktop browser profile manager</summary>
+  <developer id="su.mcdev.browser">
+    <name>mcBrowser</name>
+  </developer>
+
+  <description>
+    <p>
+      mcBrowser manages any number of isolated browser profiles. Each profile
+      keeps its own fingerprint, cookies, extensions and data, and runs on
+      Wayfern, a separately licensed Chromium-based runtime.
+    </p>
+    <ul>
+      <li>Per-profile HTTP, HTTPS, SOCKS4 and SOCKS5 proxies, and WireGuard configs</li>
+      <li>Per-profile DNS blocklists for ads and trackers</li>
+      <li>Profile import from Chrome, Edge, Brave and other Chromium browsers</li>
+      <li>Cookie and extension management</li>
+      <li>A local REST API and a Model Context Protocol server for automation</li>
+      <li>Optional end-to-end encrypted sync to McBrowser cloud or a self-hosted server</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">su.mcdev.browser.desktop</launchable>
+  <provides>
+    <binary>mcbrowser</binary>
+  </provides>
+
+  <url type="homepage">https://browser.mcdev.su</url>
+  <url type="bugtracker">https://github.com/kzdnl/mcBrowser/issues</url>
+  <url type="vcs-browser">https://github.com/kzdnl/mcBrowser</url>
+  <url type="contribute">https://github.com/kzdnl/mcBrowser/blob/main/CONTRIBUTING.md</url>
+
+  <categories>
+    <category>Network</category>
+    <category>WebBrowser</category>
+  </categories>
+
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+
+  <releases>
+    <release version="0.37.0" date="2026-12-06" />
+  </releases>
+  <content_rating type="oars-1.1" />
+</component>

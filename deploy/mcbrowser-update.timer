@@ -1,0 +1,10 @@
+[Unit]
+Description=Check mcBrowser main for releases
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=2min
+Unit=mcbrowser-update.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,90 @@
+# Snap for mcBrowser.
+#
+# This repackages the .deb that `pnpm tauri build --bundles deb` produces
+# (the app, the mcbrowser-proxy and xray sidecars, the desktop entry and the icons).
+# WebKitGTK, GTK, libayatana-appindicator and NSS come from the gnome-46-2404
+# content snap through the gnome extension, not from the build host.
+#
+# Build it locally on Ubuntu 24.04 (x86_64) after `pnpm tauri build --bundles deb`:
+#   cp src-tauri/target/release/bundle/deb/*.deb packaging/mcbrowser.deb
+#   sudo snapcraft pack --destructive-mode
+name: mcbrowser
+title: mcBrowser
+base: core24
+adopt-info: mcbrowser
+license: AGPL-3.0-only
+grade: stable
+confinement: strict
+compression: lzo
+icon: src-tauri/icons/icon.png
+contact: https://github.com/kzdnl/mcBrowser/issues
+
+platforms:
+  amd64:
+
+slots:
+  # tauri-plugin-single-instance owns this session bus name so that a second
+  # launch (a link clicked in another app) is handed to the running instance.
+  single-instance:
+    interface: dbus
+    bus: session
+    name: su.mcdev.browser.SingleInstance
+
+apps:
+  mcbrowser:
+    command: usr/bin/mcbrowser
+    desktop: usr/share/applications/mcbrowser.desktop
+    extensions: [gnome]
+    environment:
+      # $SNAP_USER_DATA is copied on every refresh so that a revert can restore
+      # it. Downloaded Wayfern builds and profiles run to gigabytes, so they go
+      # to the unversioned $SNAP_USER_COMMON instead, as the Chromium snap does.
+      MCBROWSER_DATA_DIR: $SNAP_USER_COMMON/.local/share/McBrowser
+      MCBROWSER_CACHE_DIR: $SNAP_USER_COMMON/.cache/McBrowser
+    plugs:
+      # Proxies, VPNs, sync and Wayfern downloads. The local API and the
+      # per-profile proxy workers listen on loopback ports.
+      - network
+      - network-bind
+      # Wayfern is Chromium based. McBrowser starts it with --no-sandbox, so the
+      # plug does not need allow-sandbox.
+      - browser-support
+      - audio-playback
+      # Microphone and camera for the websites Wayfern opens. Not connected
+      # automatically: `snap connect mcbrowser:audio-record` / `:camera`.
+      - audio-record
+      - camera
+      # Imports and exports go through the file dialog.
+      - home
+      # Profile import reads the source browser's "Safe Storage" secret. Not
+      # connected automatically: `snap connect mcbrowser:password-manager-service`.
+      - password-manager-service
+      # Tracking and cleaning up the browser and proxy processes McBrowser starts.
+      - system-observe
+      # The tray icon (StatusNotifierItem / libayatana-appindicator).
+      - unity7
+    slots:
+      - single-instance
+
+parts:
+  mcbrowser:
+    plugin: dump
+    source: packaging/mcbrowser.deb
+    source-type: deb
+    parse-info:
+      - usr/share/metainfo/su.mcdev.browser.metainfo.xml
+    override-pull: |
+      craftctl default
+      version="$(sed -n 's/^  "version": "\([^"]*\)",$/\1/p' "$CRAFT_PROJECT_DIR/src-tauri/tauri.conf.json")"
+      craftctl set version="$version"
+    override-build: |
+      craftctl default
+      install -Dm644 "$CRAFT_PROJECT_DIR/packaging/linux/su.mcdev.browser.metainfo.xml" \
+        "$CRAFT_PART_INSTALL/usr/share/metainfo/su.mcdev.browser.metainfo.xml"
+      sh "$CRAFT_PROJECT_DIR/packaging/linux/stamp-release.sh" \
+        "$CRAFT_PART_INSTALL/usr/share/metainfo/su.mcdev.browser.metainfo.xml" \
+        "$CRAFT_PROJECT_DIR/src-tauri/tauri.conf.json"
+      desktop="$CRAFT_PART_INSTALL/usr/share/applications"
+      mv "$desktop/McBrowser.desktop" "$desktop/mcbrowser.desktop"
+      sed -i 's|^Icon=.*|Icon=${SNAP}/usr/share/icons/hicolor/512x512/apps/mcbrowser.png|' \
+        "$desktop/mcbrowser.desktop"

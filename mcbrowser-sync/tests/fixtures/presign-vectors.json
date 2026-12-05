@@ -1,0 +1,278 @@
+[
+  {
+    "endpoint": "http://127.0.0.1:8987",
+    "bucket": "mcbrowser-sync",
+    "forcePathStyle": true,
+    "region": "us-east-1",
+    "key": "profiles/p1/files/Default/Cookies",
+    "expiresIn": 3600,
+    "metadata": null,
+    "method": "PUT",
+    "url": "http://127.0.0.1:8987/mcbrowser-sync/profiles/p1/files/Default/Cookies?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=3600&X-Amz-Signature=4699c92724baa94bacb3d84faf5944e0a17b52e913b867c061f8e1cc5741b223&X-Amz-SignedHeaders=host&x-id=PutObject"
+  },
+  {
+    "endpoint": "http://127.0.0.1:8987",
+    "bucket": "mcbrowser-sync",
+    "forcePathStyle": true,
+    "region": "us-east-1",
+    "key": "profiles/p1/files/Default/Cookies",
+    "expiresIn": 3600,
+    "metadata": null,
+    "method": "GET",
+    "url": "http://127.0.0.1:8987/mcbrowser-sync/profiles/p1/files/Default/Cookies?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=3600&X-Amz-Signature=e57e33ad936cfb843d88de13e5749e285ac7b5fb001365b489148950ee4e6be4&X-Amz-SignedHeaders=host&x-id=GetObject"
+  },
+  {
+    "endpoint": "http://127.0.0.1:8987",
+    "bucket": "mcbrowser-sync",
+    "forcePathStyle": true,
+    "region": "us-east-1",
+    "key": "probe/a b+c (1)!*'~.txt",
+    "expiresIn": 60,
+    "metadata": null,
+    "method": "PUT",
+    "url": "http://127.0.0.1:8987/mcbrowser-sync/probe/a%20b%2Bc%20%281%29%21%2A%27~.txt?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=60&X-Amz-Signature=6d91f24ec50553b2cd228e2b417a002c7504632f4db3b65af968cd4472af145d&X-Amz-SignedHeaders=host&x-id=PutObject"
+  },
+  {
+    "endpoint": "http://127.0.0.1:8987",
+    "bucket": "mcbrowser-sync",
+    "forcePathStyle": true,
+    "region": "us-east-1",
+    "key": "probe/a b+c (1)!*'~.txt",
+    "expiresIn": 60,
+    "metadata": null,
+    "method": "GET",
+    "url": "http://127.0.0.1:8987/mcbrowser-sync/probe/a%20b%2Bc%20%281%29%21%2A%27~.txt?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=60&X-Amz-Signature=44c7e45ac1ec4b244298660a8086dedfb20c1044442404c2149983f481fbd357&X-Amz-SignedHeaders=host&x-id=GetObject"
+  },
+  {
+    "endpoint": "http://127.0.0.1:8987",
+    "bucket": "mcbrowser-sync",
+    "forcePathStyle": true,
+    "region": "us-east-1",
+    "key": "vpns/ü/日本.json",
+    "expiresIn": 3600,
+    "metadata": {
+      "updated-at": "1700000000",
+      "group-id": "g_1"
+    },
+    "method": "PUT",
+    "url": "http://127.0.0.1:8987/mcbrowser-sync/vpns/%C3%BC/%E6%97%A5%E6%9C%AC.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=3600&X-Amz-Signature=fa7f59535ae68df0ff1eb54d9a673093b0bbeaa3c6330d693c8e90e995463833&X-Amz-SignedHeaders=host%3Bx-amz-meta-group-id%3Bx-amz-meta-updated-at&x-id=PutObject"
+  },
+  {
+    "endpoint": "http://127.0.0.1:8987",
+    "bucket": "mcbrowser-sync",
+    "forcePathStyle": true,
+    "region": "us-east-1",
+    "key": "vpns/ü/日本.json",
+    "expiresIn": 3600,
+    "metadata": null,
+    "method": "GET",
+    "url": "http://127.0.0.1:8987/mcbrowser-sync/vpns/%C3%BC/%E6%97%A5%E6%9C%AC.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=3600&X-Amz-Signature=7ccc0da467aa0b5780c1f0abae84b8df3e339772f2c8ffbf59006c5502c3a791&X-Amz-SignedHeaders=host&x-id=GetObject"
+  },
+  {
+    "endpoint": "https://acc123.r2.cloudflarestorage.com",
+    "bucket": "mcbrowser-prod",
+    "forcePathStyle": true,
+    "region": "auto",
+    "key": "profiles/p1/files/Default/Cookies",
+    "expiresIn": 3600,
+    "metadata": null,
+    "method": "PUT",
+    "url": "https://acc123.r2.cloudflarestorage.com/mcbrowser-prod/profiles/p1/files/Default/Cookies?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=3600&X-Amz-Signature=bdc23d9e3c05852faf73bf14958eba56224b5e73d37c35ce3acb73a3e7555146&X-Amz-SignedHeaders=host&x-id=PutObject"
+  },
+  {
+    "endpoint": "https://acc123.r2.cloudflarestorage.com",
+    "bucket": "mcbrowser-prod",
+    "forcePathStyle": true,
+    "region": "auto",
+    "key": "profiles/p1/files/Default/Cookies",
+    "expiresIn": 3600,
+    "metadata": null,
+    "method": "GET",
+    "url": "https://acc123.r2.cloudflarestorage.com/mcbrowser-prod/profiles/p1/files/Default/Cookies?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=3600&X-Amz-Signature=4d7f4526268ebfd0519170f255ac7507103ea2481daa02ce8e4b2dcf37179f90&X-Amz-SignedHeaders=host&x-id=GetObject"
+  },
+  {
+    "endpoint": "https://acc123.r2.cloudflarestorage.com",
+    "bucket": "mcbrowser-prod",
+    "forcePathStyle": true,
+    "region": "auto",
+    "key": "probe/a b+c (1)!*'~.txt",
+    "expiresIn": 60,
+    "metadata": null,
+    "method": "PUT",
+    "url": "https://acc123.r2.cloudflarestorage.com/mcbrowser-prod/probe/a%20b%2Bc%20%281%29%21%2A%27~.txt?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=60&X-Amz-Signature=1c210c2e674dee6489e2350dd414a40b2e2f528dd84352bac78aaf132257dc7d&X-Amz-SignedHeaders=host&x-id=PutObject"
+  },
+  {
+    "endpoint": "https://acc123.r2.cloudflarestorage.com",
+    "bucket": "mcbrowser-prod",
+    "forcePathStyle": true,
+    "region": "auto",
+    "key": "probe/a b+c (1)!*'~.txt",
+    "expiresIn": 60,
+    "metadata": null,
+    "method": "GET",
+    "url": "https://acc123.r2.cloudflarestorage.com/mcbrowser-prod/probe/a%20b%2Bc%20%281%29%21%2A%27~.txt?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=60&X-Amz-Signature=a25b0d2c21da97b5da18bf30cf5bceeda783986f4b41c0a5bca7a83f38c271cd&X-Amz-SignedHeaders=host&x-id=GetObject"
+  },
+  {
+    "endpoint": "https://acc123.r2.cloudflarestorage.com",
+    "bucket": "mcbrowser-prod",
+    "forcePathStyle": true,
+    "region": "auto",
+    "key": "vpns/ü/日本.json",
+    "expiresIn": 3600,
+    "metadata": {
+      "updated-at": "1700000000",
+      "group-id": "g_1"
+    },
+    "method": "PUT",
+    "url": "https://acc123.r2.cloudflarestorage.com/mcbrowser-prod/vpns/%C3%BC/%E6%97%A5%E6%9C%AC.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=3600&X-Amz-Signature=6d8dd7fbc372f42c328fdd12a76764cbdc82f601dadceac0b924af8e720a47c1&X-Amz-SignedHeaders=host%3Bx-amz-meta-group-id%3Bx-amz-meta-updated-at&x-id=PutObject"
+  },
+  {
+    "endpoint": "https://acc123.r2.cloudflarestorage.com",
+    "bucket": "mcbrowser-prod",
+    "forcePathStyle": true,
+    "region": "auto",
+    "key": "vpns/ü/日本.json",
+    "expiresIn": 3600,
+    "metadata": null,
+    "method": "GET",
+    "url": "https://acc123.r2.cloudflarestorage.com/mcbrowser-prod/vpns/%C3%BC/%E6%97%A5%E6%9C%AC.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=3600&X-Amz-Signature=faafad2841b781b71fa49a9e10aa60e0df765a52629b1c618e75974f3cc71a92&X-Amz-SignedHeaders=host&x-id=GetObject"
+  },
+  {
+    "endpoint": "https://s3.eu-west-1.amazonaws.com",
+    "bucket": "my-bucket",
+    "forcePathStyle": false,
+    "region": "eu-west-1",
+    "key": "profiles/p1/files/Default/Cookies",
+    "expiresIn": 3600,
+    "metadata": null,
+    "method": "PUT",
+    "url": "https://my-bucket.s3.eu-west-1.amazonaws.com/profiles/p1/files/Default/Cookies?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=3600&X-Amz-Signature=7cc3a3c483fee9cf6653d9212acb3692c9870b240e8b564b4037ca759deac37f&X-Amz-SignedHeaders=host&x-id=PutObject"
+  },
+  {
+    "endpoint": "https://s3.eu-west-1.amazonaws.com",
+    "bucket": "my-bucket",
+    "forcePathStyle": false,
+    "region": "eu-west-1",
+    "key": "profiles/p1/files/Default/Cookies",
+    "expiresIn": 3600,
+    "metadata": null,
+    "method": "GET",
+    "url": "https://my-bucket.s3.eu-west-1.amazonaws.com/profiles/p1/files/Default/Cookies?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=3600&X-Amz-Signature=b610b9423d6a5cc6ed2ba0901cf7beb10bd725035128bb8461a83d80c0103d30&X-Amz-SignedHeaders=host&x-id=GetObject"
+  },
+  {
+    "endpoint": "https://s3.eu-west-1.amazonaws.com",
+    "bucket": "my-bucket",
+    "forcePathStyle": false,
+    "region": "eu-west-1",
+    "key": "probe/a b+c (1)!*'~.txt",
+    "expiresIn": 60,
+    "metadata": null,
+    "method": "PUT",
+    "url": "https://my-bucket.s3.eu-west-1.amazonaws.com/probe/a%20b%2Bc%20%281%29%21%2A%27~.txt?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=60&X-Amz-Signature=573f967ff553409312b011e0ea9453ee5507e9ba932273ef20a2f66dfed9e0fc&X-Amz-SignedHeaders=host&x-id=PutObject"
+  },
+  {
+    "endpoint": "https://s3.eu-west-1.amazonaws.com",
+    "bucket": "my-bucket",
+    "forcePathStyle": false,
+    "region": "eu-west-1",
+    "key": "probe/a b+c (1)!*'~.txt",
+    "expiresIn": 60,
+    "metadata": null,
+    "method": "GET",
+    "url": "https://my-bucket.s3.eu-west-1.amazonaws.com/probe/a%20b%2Bc%20%281%29%21%2A%27~.txt?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=60&X-Amz-Signature=fbad522cbd964e859b241ba722ef74b24f79294371225bb25108ece962d46042&X-Amz-SignedHeaders=host&x-id=GetObject"
+  },
+  {
+    "endpoint": "https://s3.eu-west-1.amazonaws.com",
+    "bucket": "my-bucket",
+    "forcePathStyle": false,
+    "region": "eu-west-1",
+    "key": "vpns/ü/日本.json",
+    "expiresIn": 3600,
+    "metadata": {
+      "updated-at": "1700000000",
+      "group-id": "g_1"
+    },
+    "method": "PUT",
+    "url": "https://my-bucket.s3.eu-west-1.amazonaws.com/vpns/%C3%BC/%E6%97%A5%E6%9C%AC.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=3600&X-Amz-Signature=b2334d856b3df55c2a915736db01644774629c6e619fe785cf1f157eca89b9bc&X-Amz-SignedHeaders=host%3Bx-amz-meta-group-id%3Bx-amz-meta-updated-at&x-id=PutObject"
+  },
+  {
+    "endpoint": "https://s3.eu-west-1.amazonaws.com",
+    "bucket": "my-bucket",
+    "forcePathStyle": false,
+    "region": "eu-west-1",
+    "key": "vpns/ü/日本.json",
+    "expiresIn": 3600,
+    "metadata": null,
+    "method": "GET",
+    "url": "https://my-bucket.s3.eu-west-1.amazonaws.com/vpns/%C3%BC/%E6%97%A5%E6%9C%AC.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=3600&X-Amz-Signature=be08b1e53788b7e6bf22be0229afbc30f9dc9aca453ef7a6cb5fc4ae65ea7b47&X-Amz-SignedHeaders=host&x-id=GetObject"
+  },
+  {
+    "endpoint": "https://storage.example.com:8443/base",
+    "bucket": "b",
+    "forcePathStyle": true,
+    "region": "us-east-1",
+    "key": "profiles/p1/files/Default/Cookies",
+    "expiresIn": 3600,
+    "metadata": null,
+    "method": "PUT",
+    "url": "https://storage.example.com:8443/base/b/profiles/p1/files/Default/Cookies?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=3600&X-Amz-Signature=7e79623f45dcb355ea8700c2573d8349fc2304b9884be75d96b8145de3737906&X-Amz-SignedHeaders=host&x-id=PutObject"
+  },
+  {
+    "endpoint": "https://storage.example.com:8443/base",
+    "bucket": "b",
+    "forcePathStyle": true,
+    "region": "us-east-1",
+    "key": "profiles/p1/files/Default/Cookies",
+    "expiresIn": 3600,
+    "metadata": null,
+    "method": "GET",
+    "url": "https://storage.example.com:8443/base/b/profiles/p1/files/Default/Cookies?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=3600&X-Amz-Signature=2f456ea892864f09c7d8d921379c4609bbed942dc3ae08706f7352f038b519db&X-Amz-SignedHeaders=host&x-id=GetObject"
+  },
+  {
+    "endpoint": "https://storage.example.com:8443/base",
+    "bucket": "b",
+    "forcePathStyle": true,
+    "region": "us-east-1",
+    "key": "probe/a b+c (1)!*'~.txt",
+    "expiresIn": 60,
+    "metadata": null,
+    "method": "PUT",
+    "url": "https://storage.example.com:8443/base/b/probe/a%20b%2Bc%20%281%29%21%2A%27~.txt?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=60&X-Amz-Signature=5692603d9c6de89029e2acd904b0ac435840a9339b53a9e6f5a1fc051e1b6b60&X-Amz-SignedHeaders=host&x-id=PutObject"
+  },
+  {
+    "endpoint": "https://storage.example.com:8443/base",
+    "bucket": "b",
+    "forcePathStyle": true,
+    "region": "us-east-1",
+    "key": "probe/a b+c (1)!*'~.txt",
+    "expiresIn": 60,
+    "metadata": null,
+    "method": "GET",
+    "url": "https://storage.example.com:8443/base/b/probe/a%20b%2Bc%20%281%29%21%2A%27~.txt?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=60&X-Amz-Signature=e6ed7fbd43d0de572b23b9669bcfa811d838076c73df978009f0bbfc7e161054&X-Amz-SignedHeaders=host&x-id=GetObject"
+  },
+  {
+    "endpoint": "https://storage.example.com:8443/base",
+    "bucket": "b",
+    "forcePathStyle": true,
+    "region": "us-east-1",
+    "key": "vpns/ü/日本.json",
+    "expiresIn": 3600,
+    "metadata": {
+      "updated-at": "1700000000",
+      "group-id": "g_1"
+    },
+    "method": "PUT",
+    "url": "https://storage.example.com:8443/base/b/vpns/%C3%BC/%E6%97%A5%E6%9C%AC.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=3600&X-Amz-Signature=6cad180b6ff529791384b33db1d8efad977ba27a6322911fe6726ba7bccd2bf3&X-Amz-SignedHeaders=host%3Bx-amz-meta-group-id%3Bx-amz-meta-updated-at&x-id=PutObject"
+  },
+  {
+    "endpoint": "https://storage.example.com:8443/base",
+    "bucket": "b",
+    "forcePathStyle": true,
+    "region": "us-east-1",
+    "key": "vpns/ü/日本.json",
+    "expiresIn": 3600,
+    "metadata": null,
+    "method": "GET",
+    "url": "https://storage.example.com:8443/base/b/vpns/%C3%BC/%E6%97%A5%E6%9C%AC.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=AKIDEXAMPLE%2F20261025%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261025T090211Z&X-Amz-Expires=3600&X-Amz-Signature=845787aef3e60f542bbb629c488f5f993b879300a694bd595370d9d007c707fe&X-Amz-SignedHeaders=host&x-id=GetObject"
+  }
+]

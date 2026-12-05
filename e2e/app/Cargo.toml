@@ -1,0 +1,9 @@
+[package]
+name = "mcbrowser-e2e"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+mcbrowser-lib = { package = "mcbrowser", path = "../../src-tauri", features = ["e2e"] }
+tauri-wd = "=0.2.2"

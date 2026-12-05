@@ -1,0 +1,10 @@
+[Unit]
+Description=Deploy mcBrowser main
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/mcbrowser
+ExecStart=/opt/mcbrowser/deploy/update.sh
+Nice=10

@@ -1,0 +1,16 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=McBrowser
+Name[en]=McBrowser
+GenericName=Web Browser
+X-GNOME-FullName=McBrowser
+Comment=Simple Yet Powerful Anti-Detect Browser
+Exec=mcbrowser %u
+Icon=mcbrowser
+StartupNotify=true
+NoDisplay=false
+Categories=Network;WebBrowser;
+MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;application/xhtml+xml;
+StartupWMClass=mcbrowser
+Keywords=browser;web;internet;productivity;

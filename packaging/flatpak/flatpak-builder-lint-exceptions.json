@@ -1,0 +1,7 @@
+{
+  "su.mcdev.browser": {
+    "finish-args-own-name-su.mcdev.browser.SingleInstance": "tauri-plugin-single-instance derives its session bus name from the Tauri identifier su.mcdev.browser, which is not under the Flatpak app ID",
+    "appstream-screenshots-not-mirrored-in-ostree": "Only the Flathub build pipeline mirrors screenshots; CI builds keep the upstream URL",
+    "appstream-external-screenshot-url": "Only the Flathub build pipeline mirrors screenshots; CI builds keep the upstream URL"
+  }
+}

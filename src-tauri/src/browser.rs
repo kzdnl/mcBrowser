@@ -17,12 +17,14 @@ pub struct ProxySettings {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum BrowserType {
+  Firefox,
   Wayfern,
 }
 
 impl BrowserType {
   pub fn as_str(&self) -> &'static str {
     match self {
+      BrowserType::Firefox => "firefox",
       BrowserType::Wayfern => "wayfern",
     }
   }
@@ -31,12 +33,14 @@ impl BrowserType {
   /// the wrong thing to put in a message the user reads.
   pub fn display_name(&self) -> &'static str {
     match self {
+      BrowserType::Firefox => "Firefox",
       BrowserType::Wayfern => "Wayfern",
     }
   }
 
   pub fn from_str(s: &str) -> Result<Self, String> {
     match s {
+      "firefox" => Ok(BrowserType::Firefox),
       "wayfern" => Ok(BrowserType::Wayfern),
       _ => Err(format!("Unknown browser type: {s}")),
     }
@@ -321,6 +325,7 @@ impl BrowserFactory {
 
   pub fn create_browser(&self, browser_type: BrowserType) -> Box<dyn BrowserEngineProvider> {
     match browser_type {
+      BrowserType::Firefox => Box::new(crate::firefox::Firefox),
       BrowserType::Wayfern => Box::new(WayfernBrowser::new()),
     }
   }

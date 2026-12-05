@@ -1446,12 +1446,14 @@ function ProfileInfoLayout({
                   </div>
                 </div>
 
-                {!profile.ephemeral && !profile.password_protected && (
-                  <ClearOnCloseToggle
-                    profile={profile}
-                    isDisabled={isDisabled}
-                  />
-                )}
+                {profile.browser !== "firefox" &&
+                  !profile.ephemeral &&
+                  !profile.password_protected && (
+                    <ClearOnCloseToggle
+                      profile={profile}
+                      isDisabled={isDisabled}
+                    />
+                  )}
 
                 {profile.created_by_email && (
                   <div className="rounded-lg bg-foreground/5 px-3 py-2">

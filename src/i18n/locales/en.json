@@ -551,6 +551,7 @@
     "lockedToast": "\"{{name}}\" is locked"
   },
   "createProfile": {
+    "firefoxRuntime": "Sites open in Firefox. On first launch, mcBrowser downloads it from Mozilla if it is not installed.",
     "title": "Create new profile",
     "configureTitle": "Create New {{browser}} Profile",
     "antiDetect": {

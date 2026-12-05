@@ -194,6 +194,7 @@ mod extraction;
 mod feedback;
 mod file_stamp;
 mod fingerprint_consistency;
+mod firefox;
 mod fs_secure;
 mod geoip_downloader;
 mod geolocation;

@@ -157,6 +157,7 @@ gtk = "0.18"
 secret-service = { version = "6", default-features = false, features = ["rt-tokio", "crypto-rust"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+plist = "1"
 core-foundation = "0.10"
 # Reading the source browser's "<Brand> Safe Storage" Keychain item during
 # profile import, so its cookies and passwords can be re-encrypted for Wayfern.

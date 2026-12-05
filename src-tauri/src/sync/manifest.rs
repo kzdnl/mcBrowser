@@ -59,6 +59,8 @@ pub const DEFAULT_EXCLUDE_PATTERNS: &[&str] = &[
   "**/*-wal",
   "**/*-shm",
   "**/SingletonLock",
+  "**/.parentlock",
+  "**/parent.lock",
   // Rewritten by mcbrowser before every launch from the profile metadata that
   // already syncs; uploading it would only duplicate that state.
   "**/wayfern-identity.json",

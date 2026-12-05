@@ -28,6 +28,7 @@ export { getCurrentOS } from "@/lib/platform";
 export function getBrowserDisplayName(browserType: string): string {
   const browserNames: Record<string, string> = {
     wayfern: "Wayfern",
+    firefox: "Firefox",
   };
 
   return browserNames[browserType] || browserType;
@@ -40,6 +41,8 @@ export function getBrowserDisplayName(browserType: string): string {
  */
 export function getBrowserIcon(browserType: string) {
   switch (browserType) {
+    case "firefox":
+      return FaFirefox;
     case "wayfern":
       return FaChrome;
     default:
@@ -112,7 +115,8 @@ export function isCrossOsProfile(profile: {
   host_os?: string;
   wayfern_config?: { os?: string };
 }): boolean {
-  if (profile.browser === "wayfern") return false;
+  if (profile.browser === "wayfern" || profile.browser === "firefox")
+    return false;
   const profileOs = profile.host_os || profile.wayfern_config?.os;
   if (!profileOs) return false;
   return profileOs !== getCurrentOS();

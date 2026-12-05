@@ -1113,6 +1113,10 @@ impl BrowserRunner {
       .find(|p| p.id == profile.id)
       .unwrap_or_else(|| profile.clone());
 
+    if updated_profile.browser == "firefox" {
+      return crate::firefox::launch(&updated_profile, url).await;
+    }
+
     // Check if browser is already running
     let is_running = self
       .check_browser_status(app_handle.clone(), &updated_profile)
@@ -1267,6 +1271,9 @@ impl BrowserRunner {
     app_handle: tauri::AppHandle,
     profile: &BrowserProfile,
   ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    if profile.browser == "firefox" {
+      return crate::firefox::stop(profile).await;
+    }
     // Handle Wayfern profiles using WayfernManager
     if profile.browser == "wayfern" {
       let profiles_dir = self.profile_manager.get_profiles_dir();
@@ -1881,6 +1888,9 @@ async fn launch_browser_profile_tracked(
   } = options;
   emit_launch_stage(&profile, "preparing", None);
 
+  if profile.browser == "firefox" && (force_new || headless || remote_debugging_port.is_some()) {
+    return Err("Firefox profiles open in an interactive browser window".into());
+  }
   if let Some(refusal) = local_os_refusal(&profile) {
     return Err(refusal);
   }

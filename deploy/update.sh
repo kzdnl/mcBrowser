@@ -15,6 +15,23 @@ dc() {
     docker compose --env-file /etc/mcbrowser/prod.env -f "$config" "$@"
 }
 compose=deploy/compose.yml
+ready() {
+    curl -fsS --max-time 5 http://127.0.0.1:18461/readyz >/dev/null &&
+        curl -fsS --max-time 5 http://127.0.0.1:18462/readyz >/dev/null
+}
+deployed() {
+    printf '%s\n' "$candidate" > "$state/deployed.new"
+    mv "$state/deployed.new" "$state/deployed"
+}
+# The public update feed is a static file in this checkout. A new desktop
+# release can publish it without recreating healthy account and mail services.
+if [ -n "$previous" ] &&
+    git diff --quiet "$previous" "$candidate" -- account-api mcbrowser-sync deploy/mail "$compose" &&
+    ready; then
+    git merge --ff-only "$candidate"
+    deployed
+    exit 0
+fi
 rollback=$(mktemp /run/mcbrowser-rollback.XXXXXX)
 trap 'rm -f "$rollback"' EXIT
 recoverable=false
@@ -30,11 +47,8 @@ if [ -n "$previous" ] && git show "$previous:deploy/compose.yml" > "$rollback"; 
 fi
 git merge --ff-only "$candidate"
 dc "$compose" build
-if dc "$compose" up -d --wait --wait-timeout 120 &&
-    curl -fsS --max-time 5 http://127.0.0.1:18461/readyz >/dev/null &&
-    curl -fsS --max-time 5 http://127.0.0.1:18462/readyz >/dev/null; then
-    printf '%s\n' "$candidate" > "$state/deployed.new"
-    mv "$state/deployed.new" "$state/deployed"
+if dc "$compose" up -d --wait --wait-timeout 120 && ready; then
+    deployed
     exit 0
 fi
 if [ "$recoverable" = true ]; then

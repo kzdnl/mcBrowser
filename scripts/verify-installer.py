@@ -1,17 +1,135 @@
 """Install or mount an mcBrowser package and check recovery on its first start."""
 
 import glob
+import http.server
 import json
 import mmap
 import os
 from pathlib import Path
 import plistlib
+import queue
+import signal
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
+
+
+def verify_profile_windows(executable, root):
+    """Use the desktop's normal reopen action and two Firefox windows on one origin."""
+    profiles = root / "data" / "profiles"
+    settings = root / "data" / "settings"
+    settings.mkdir(parents=True, exist_ok=True)
+    (settings / "app_settings.json").write_text(json.dumps({
+        "theme": "dark", "reopen_running_profiles": True, "onboarding_completed": True,
+    }))
+    ids = [str(uuid.uuid4()), str(uuid.uuid4())]
+    reports = queue.Queue()
+
+    class TestSite(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def do_GET(self):
+            path = self.path.strip("/").split("/")
+            if len(path) == 3 and path[0] == "result":
+                reports.put((path[1], path[2], self.headers.get("User-Agent", "")))
+                self.send_response(204)
+                self.end_headers()
+                return
+            if len(path) != 2 or path[0] not in ids or path[1] not in ("write", "read"):
+                self.send_error(404)
+                return
+            marker, step = path
+            # The fixture contains synthetic markers only. Both profiles share an origin.
+            html = f"""<!doctype html><meta charset="utf-8"><title>mcBrowser profile check</title>
+            <script>
+            const marker = '{marker}';
+            const cookie = document.cookie.split('; ').find(x => x.startsWith('mcqa='));
+            const local = localStorage.getItem('mcqa');
+            const writing = '{step}' === 'write';
+            const ok = writing ? !cookie && !local : cookie === 'mcqa=' + marker && local === marker;
+            if (writing && ok) {{
+              document.cookie = 'mcqa=' + marker + '; Path=/; Max-Age=86400';
+              localStorage.setItem('mcqa', marker);
+            }}
+            fetch('/result/' + marker + '/' + (ok ? '{step}' : 'wrong'));
+            </script>""".encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(html)))
+            self.end_headers()
+            self.wfile.write(html)
+
+    def close_windows():
+        for ident in ids:
+            metadata = profiles / ident / "metadata.json"
+            if not metadata.is_file():
+                continue
+            pid = json.loads(metadata.read_bytes()).get("process_id")
+            if pid:
+                if sys.platform == "win32":
+                    subprocess.run(["taskkill", "/PID", str(pid)], capture_output=True, timeout=20)
+                else:
+                    try:
+                        os.kill(pid, signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
+
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), TestSite) as server:
+        server.daemon_threads = True
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            for stage in ("write", "read"):
+                for ident in ids:
+                    directory = profiles / ident
+                    (directory / "profile").mkdir(parents=True, exist_ok=True)
+                    (directory / "metadata.json").write_text(json.dumps({
+                        "id": ident, "name": "Browser test " + ident[:8],
+                        "browser": "firefox", "version": "stable",
+                        "start_urls": [f"http://127.0.0.1:{server.server_port}/{ident}/{stage}"],
+                    }))
+                (settings / "reopen_profiles.json").write_text(json.dumps({"profile_ids": ids}))
+                app = subprocess.Popen([str(executable)], env={**os.environ, "MCBROWSER_DATA_ROOT": str(root)})
+                try:
+                    deadline = time.monotonic() + 420
+                    waiting = set(ids)
+                    while waiting and time.monotonic() < deadline:
+                        if app.poll() is not None:
+                            raise RuntimeError(f"Desktop exited while opening profiles ({app.returncode})")
+                        try:
+                            ident, value, agent = reports.get(timeout=1)
+                        except queue.Empty:
+                            continue
+                        if value != stage or "Firefox/" not in agent:
+                            raise RuntimeError(f"Profile isolation or browser identity failed at {stage}")
+                        waiting.discard(ident)
+                    if waiting:
+                        raise TimeoutError(f"Firefox did not open {len(waiting)} profile(s) at {stage}")
+                    close_windows()
+                    deadline = time.monotonic() + 45
+                    while any(json.loads((profiles / i / "metadata.json").read_bytes()).get("process_id") for i in ids):
+                        if time.monotonic() >= deadline:
+                            raise TimeoutError("Desktop did not observe both Firefox windows closing")
+                        time.sleep(0.25)
+                    for ident in ids:
+                        if not (profiles / ident / "profile" / "places.sqlite").is_file():
+                            raise RuntimeError("Browser history is missing from its own profile")
+                finally:
+                    close_windows()
+                    app.terminate()
+                    try:
+                        app.wait(timeout=12)
+                    except subprocess.TimeoutExpired:
+                        app.kill()
+                        app.wait()
+        finally:
+            server.shutdown()
+    print("Verified two native Firefox profiles open one site with independent cookies and storage, and retain them after restarting.", flush=True)
 
 
 def start_and_check(executable, scratch):
@@ -62,9 +180,10 @@ def start_and_check(executable, scratch):
                     if path.read_bytes() != expected:
                         raise RuntimeError("Installed application recovered the wrong profile revision")
                 print("Verified packaged workers, native startup and both password recovery outcomes.")
-                return
+                break
             time.sleep(0.25)
-        raise TimeoutError("Installed application did not finish profile recovery")
+        else:
+            raise TimeoutError("Installed application did not finish profile recovery")
     finally:
         if process.poll() is None:
             process.terminate()
@@ -73,6 +192,8 @@ def start_and_check(executable, scratch):
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait()
+
+    verify_profile_windows(executable, root)
 
 
 def verify(package, scratch):

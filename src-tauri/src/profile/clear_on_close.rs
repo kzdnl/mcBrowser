@@ -130,7 +130,11 @@ pub fn clear_user_data_dir(user_data_dir: &Path) -> usize {
 /// re-encrypted; plaintext never persists) profiles. Runs the filesystem work
 /// on a blocking thread.
 pub async fn clear_profile_browsing_data(profile: &BrowserProfile) {
-  if !profile.clear_on_close || profile.ephemeral || profile.password_protected {
+  if profile.browser == "firefox"
+    || !profile.clear_on_close
+    || profile.ephemeral
+    || profile.password_protected
+  {
     return;
   }
 

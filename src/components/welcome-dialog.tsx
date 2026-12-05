@@ -64,8 +64,10 @@ export function WelcomeDialog({
     (step === "permissions" || !isInitialized || !permissionsGranted);
   const visibleSteps: WelcomeStep[] = [
     "intro",
-    "license",
-    ...(showPermissionsStep ? (["permissions"] as const) : []),
+    ...(import.meta.env.VITE_HAS_LICENSED_ENGINE ? (["license"] as const) : []),
+    ...(import.meta.env.VITE_HAS_LICENSED_ENGINE && showPermissionsStep
+      ? (["permissions"] as const)
+      : []),
   ];
   const currentStepIndex = Math.max(0, visibleSteps.indexOf(step));
   const go = (next: WelcomeStep) => {
@@ -155,7 +157,11 @@ export function WelcomeDialog({
           ref={primaryRef}
           size="sm"
           className="gap-1.5"
-          onClick={() => go("license")}
+          onClick={() =>
+            import.meta.env.VITE_HAS_LICENSED_ENGINE
+              ? go("license")
+              : onComplete()
+          }
         >
           {t("welcome.next")}
           <LuArrowRight className="size-4 shrink-0" />

@@ -178,7 +178,7 @@ impl BrowserProfile {
   /// its OS created it on a different OS. A Wayfern profile is never cross-OS:
   /// it syncs its data and launches on every OS.
   pub fn is_cross_os(&self) -> bool {
-    if self.runs_on_any_os() {
+    if self.browser == "firefox" || self.runs_on_any_os() {
       return false;
     }
     match self.resolved_os() {

@@ -553,6 +553,7 @@
     "lockedToast": "«{{name}}» заблокирован"
   },
   "createProfile": {
+    "firefoxRuntime": "Сайты открываются в Firefox. При первом запуске mcBrowser скачает его с сайта Mozilla, если он ещё не установлен.",
     "title": "Создать новый профиль",
     "configureTitle": "Создать новый профиль {{browser}}",
     "antiDetect": {

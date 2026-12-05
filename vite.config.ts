@@ -24,6 +24,11 @@ function flagsWithoutSquareSet(): Plugin {
 
 export default defineConfig(({ command }) => ({
   plugins: [flagsWithoutSquareSet(), react(), tailwindcss()],
+  define: {
+    "import.meta.env.VITE_HAS_LICENSED_ENGINE": JSON.stringify(
+      Boolean(process.env.MCBROWSER_ENGINE_MANIFEST_URL),
+    ),
+  },
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },

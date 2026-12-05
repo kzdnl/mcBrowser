@@ -143,7 +143,7 @@ interface CreateProfileDialogProps {
   onClose: () => void;
   onCreateProfile: (profileData: {
     name: string;
-    browserStr: "wayfern";
+    browserStr: "firefox" | "wayfern";
     version: string;
     releaseType: string;
     proxyId?: string;
@@ -165,7 +165,119 @@ interface CreateProfileDialogProps {
   profileNames?: readonly string[];
 }
 
-export function CreateProfileDialog({
+export function CreateProfileDialog(props: CreateProfileDialogProps) {
+  return props.isOpen ? <ProfileEngineDialog {...props} /> : null;
+}
+
+function ProfileEngineDialog(props: CreateProfileDialogProps) {
+  const { t } = useTranslation();
+  const [licensedEngine, setLicensedEngine] = useState(false);
+  const [name, setName] = useState(() =>
+    nextProfileName(props.profileNames ?? [], (n) =>
+      t("createProfile.defaultName", { n }),
+    ),
+  );
+  const [pages, setPages] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  if (licensedEngine) return <LicensedProfileDialog {...props} />;
+
+  async function create(event: React.FormEvent) {
+    event.preventDefault();
+    if (!name.trim() || saving) return;
+    setSaving(true);
+    try {
+      await props.onCreateProfile({
+        name: name.trim(),
+        browserStr: "firefox",
+        version: "stable",
+        releaseType: "stable",
+        startUrls: linesFromText(pages),
+      });
+      props.onClose();
+    } catch {
+      // The parent displays the backend error. Keep the form open for a retry.
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !saving) props.onClose();
+      }}
+    >
+      <DialogContent
+        aria-describedby={undefined}
+        className="sm:max-w-md"
+        dismissible={!saving}
+      >
+        <DialogHeader>
+          <DialogTitle>{t("createProfile.title")}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={create} className="flex flex-col gap-4">
+          <div className="grid gap-2">
+            <Label htmlFor="regular-profile-name">
+              {t("createProfile.profileName")}
+            </Label>
+            <Input
+              id="regular-profile-name"
+              autoFocus
+              autoComplete="off"
+              value={name}
+              onFocus={(event) => event.target.select()}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="regular-start-pages">
+              {t("profileInfo.sections.startPages")}
+            </Label>
+            <Textarea
+              id="regular-start-pages"
+              value={pages}
+              placeholder={t("startPages.placeholder")}
+              onChange={(event) => setPages(event.target.value)}
+            />
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {t("createProfile.firefoxRuntime")}
+          </p>
+          <DialogFooter>
+            {import.meta.env.VITE_HAS_LICENSED_ENGINE && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setLicensedEngine(true)}
+              >
+                Wayfern
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              onClick={props.onClose}
+            >
+              {t("common.buttons.cancel")}
+            </Button>
+            <LoadingButton
+              type="submit"
+              disabled={!name.trim()}
+              isLoading={saving}
+            >
+              {t("common.buttons.create")}
+            </LoadingButton>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function LicensedProfileDialog({
   isOpen,
   onClose,
   onCreateProfile,

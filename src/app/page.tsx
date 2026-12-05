@@ -197,7 +197,7 @@ function consistencyFromErrorParams(
   };
 }
 
-type BrowserTypeString = "wayfern";
+type BrowserTypeString = "wayfern" | "firefox";
 
 interface PendingUrl {
   id: string;
@@ -1796,63 +1796,65 @@ export default function Home() {
       // acknowledged, so a box they ticked seconds ago is not shown again.
       let localChecks: PreLaunchChecks | null = null;
       let ackedExtensionKeys: string[] = [];
-      try {
-        // One-shot migration of the old per-profile "don't warn again" flag,
-        // so a user who already dismissed this profile isn't hard-blocked by
-        // the new gate. Granted against the profile's current exit, which is
-        // the mismatch they were looking at when they dismissed it.
-        const legacySkipKey = `consistency-warn-skip-${profile.id}`;
-        if (localStorage.getItem(legacySkipKey) === "1") {
-          await invoke("ack_launch_gate", {
-            profileId: profile.id,
-            ackFingerprint: true,
-            ackExtensionKeys: [],
-          }).catch((err: unknown) => {
-            console.warn("Failed to migrate consistency skip flag:", err);
-          });
-          localStorage.removeItem(legacySkipKey);
-        }
-
-        const checks = await invoke<PreLaunchChecks>(
-          "get_profile_pre_launch_checks",
-          { profileId: profile.id },
-        );
-        localChecks = checks;
-        const blocked =
-          checks.consistency.checked && !checks.consistency.consistent;
-        if (
-          blocked ||
-          checks.vpn_extensions.length > 0 ||
-          checks.route_unreachable ||
-          checks.route_missing
-        ) {
-          const decision = await requestGateDecision(
-            {
-              profile,
-              findings: {
-                vpnExtensions: checks.vpn_extensions,
-                scanState: checks.scan_state,
-                fingerprint: blocked ? checks.consistency : null,
-                measurementUnreliable: checks.exit_measurement_unreliable,
-                probePending: checks.exit_probe_pending,
-                unverified: checks.exit_unverified,
-                routeUnreachable: checks.route_unreachable ?? null,
-                routeMissing: checks.route_missing ?? false,
-              },
-            },
-            opts?.bulkRunId,
-          );
-          await persistGateAcks(profile.id, decision);
-          if (!decision.proceed) {
-            return { status: "cancelled" };
+      if (profile.browser === "wayfern") {
+        try {
+          // One-shot migration of the old per-profile "don't warn again" flag,
+          // so a user who already dismissed this profile isn't hard-blocked by
+          // the new gate. Granted against the profile's current exit, which is
+          // the mismatch they were looking at when they dismissed it.
+          const legacySkipKey = `consistency-warn-skip-${profile.id}`;
+          if (localStorage.getItem(legacySkipKey) === "1") {
+            await invoke("ack_launch_gate", {
+              profileId: profile.id,
+              ackFingerprint: true,
+              ackExtensionKeys: [],
+            }).catch((err: unknown) => {
+              console.warn("Failed to migrate consistency skip flag:", err);
+            });
+            localStorage.removeItem(legacySkipKey);
           }
-          ackedExtensionKeys = decision.ackExtensionKeys;
-          consentToken = checks.consent_token;
+
+          const checks = await invoke<PreLaunchChecks>(
+            "get_profile_pre_launch_checks",
+            { profileId: profile.id },
+          );
+          localChecks = checks;
+          const blocked =
+            checks.consistency.checked && !checks.consistency.consistent;
+          if (
+            blocked ||
+            checks.vpn_extensions.length > 0 ||
+            checks.route_unreachable ||
+            checks.route_missing
+          ) {
+            const decision = await requestGateDecision(
+              {
+                profile,
+                findings: {
+                  vpnExtensions: checks.vpn_extensions,
+                  scanState: checks.scan_state,
+                  fingerprint: blocked ? checks.consistency : null,
+                  measurementUnreliable: checks.exit_measurement_unreliable,
+                  probePending: checks.exit_probe_pending,
+                  unverified: checks.exit_unverified,
+                  routeUnreachable: checks.route_unreachable ?? null,
+                  routeMissing: checks.route_missing ?? false,
+                },
+              },
+              opts?.bulkRunId,
+            );
+            await persistGateAcks(profile.id, decision);
+            if (!decision.proceed) {
+              return { status: "cancelled" };
+            }
+            ackedExtensionKeys = decision.ackExtensionKeys;
+            consentToken = checks.consent_token;
+          }
+        } catch (err) {
+          // Same posture as the password and window-resize gates: a check that
+          // cannot run must not make profiles unlaunchable.
+          console.warn("Pre-launch checks failed, launching anyway:", err);
         }
-      } catch (err) {
-        // Same posture as the password and window-resize gates: a check that
-        // cannot run must not make profiles unlaunchable.
-        console.warn("Pre-launch checks failed, launching anyway:", err);
       }
 
       const causedAt = performance.now();

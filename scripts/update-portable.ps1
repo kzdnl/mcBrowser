@@ -16,6 +16,10 @@ when that is a portable folder, else it asks.
 .PARAMETER Channel
 stable or nightly. By default, the channel of the installed version.
 
+.PARAMETER UpdatePublicKey
+Trusted Base64-encoded 32-byte Ed25519 public key from the operator. Defaults
+to MCBROWSER_UPDATE_PUBLIC_KEY. The recovery script requires OpenSSL 3 in PATH.
+
 .PARAMETER Force
 Installs the newest release also when the folder already has it.
 
@@ -27,7 +31,8 @@ param(
   [string]$Path,
   [ValidateSet('stable', 'nightly')]
   [string]$Channel,
-  [switch]$Force
+  [switch]$Force,
+  [string]$UpdatePublicKey = $env:MCBROWSER_UPDATE_PUBLIC_KEY
 )
 
 $ErrorActionPreference = 'Stop'
@@ -111,6 +116,24 @@ function Move-WithRetry([string]$From, [string]$To) {
   }
 }
 
+function Assert-ReleaseSignature([string]$Sums, [string]$Signature, [string]$PublicKey) {
+  if (-not $PublicKey) { Fail 'The operator update public key is required.' }
+  $raw = [Convert]::FromBase64String($PublicKey)
+  if ($raw.Length -ne 32 -or (Get-Item -LiteralPath $Signature).Length -ne 64) {
+    Fail 'Invalid Ed25519 public key or manifest signature.'
+  }
+  $openssl = (Get-Command openssl -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+  $header = [byte[]](0x30,0x2a,0x30,0x05,0x06,0x03,0x2b,0x65,0x70,0x03,0x21,0x00)
+  $der = Join-Path (Split-Path -Parent $Sums) 'release-public.der'
+  [IO.File]::WriteAllBytes($der, [byte[]]($header + $raw))
+  try {
+    & $openssl pkeyutl -verify -rawin -pubin -keyform DER -inkey $der -in $Sums -sigfile $Signature | Out-Null
+    if ($LASTEXITCODE -ne 0) { Fail 'The release checksum signature is invalid.' }
+  } finally {
+    Remove-Item -LiteralPath $der -Force
+  }
+}
+
 function Update-PortableFolder {
   # --- the folder -------------------------------------------------------------
 
@@ -177,27 +200,39 @@ function Update-PortableFolder {
 
   $zipAsset = $release.assets | Where-Object { $_.name -like '*_x64-portable.zip' } | Select-Object -First 1
   $sumsAsset = $release.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1
-  if (-not $sumsAsset) { Fail "$latest has no SHA256SUMS.txt yet. Try again in a few minutes." }
+  $sigAsset = $release.assets | Where-Object { $_.name -ceq 'SHA256SUMS.txt.sig' } | Select-Object -First 1
+  if (-not $sumsAsset -or -not $sigAsset) { Fail "$latest has no signed checksum manifest." }
+  if ($zipAsset.name -cnotmatch '^[A-Za-z0-9._+-]+_x64-portable\.zip$') { Fail 'Invalid portable asset name.' }
 
   # --- download and check -----------------------------------------------------
 
   $work = Join-Path $folder '.update'
+  if (Test-Path -LiteralPath (Join-Path $work 'old')) {
+    Fail "Previous update files still exist in '$work'. Restore or move that backup first."
+  }
   if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
   New-Item -ItemType Directory -Path $work | Out-Null
 
   try {
-    $zip = Join-Path $work $zipAsset.name
-    Write-Host "Downloading $($zipAsset.name)..."
-    Invoke-WebRequest -Uri $zipAsset.browser_download_url -OutFile $zip -UseBasicParsing
-    $sums = (Invoke-WebRequest -Uri $sumsAsset.browser_download_url -UseBasicParsing).Content
-    if ($sums -is [byte[]]) { $sums = [Text.Encoding]::UTF8.GetString($sums) }
+    $zip = Join-Path $work 'package.zip'
+    $manifest = Join-Path $work 'SHA256SUMS.txt'
+    $signature = Join-Path $work 'SHA256SUMS.txt.sig'
+    Invoke-WebRequest -Uri $sumsAsset.browser_download_url -OutFile $manifest -UseBasicParsing -TimeoutSec 30
+    Invoke-WebRequest -Uri $sigAsset.browser_download_url -OutFile $signature -UseBasicParsing -TimeoutSec 30
+    Assert-ReleaseSignature $manifest $signature $UpdatePublicKey
+    $sums = [IO.File]::ReadAllText($manifest)
 
     $expected = $null
     foreach ($line in ($sums -split "`r?`n")) {
       $parts = $line.Trim() -split '\s+\*?', 2
-      if ($parts.Count -eq 2 -and $parts[1] -eq $zipAsset.name) { $expected = $parts[0].ToLower() }
+      if ($parts.Count -eq 2 -and $parts[1] -ceq $zipAsset.name) {
+        if ($expected -or $parts[0] -notmatch '^[a-fA-F0-9]{64}$') { Fail 'Invalid or duplicate release checksum.' }
+        $expected = $parts[0].ToLowerInvariant()
+      }
     }
     if (-not $expected) { Fail "SHA256SUMS.txt of $latest does not list $($zipAsset.name)." }
+    Write-Host "Downloading $($zipAsset.name)..."
+    Invoke-WebRequest -Uri $zipAsset.browser_download_url -OutFile $zip -UseBasicParsing
     $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
     if ($actual -ne $expected) { Fail "The download does not match SHA256SUMS.txt (expected $expected, got $actual). Nothing was changed." }
 
@@ -253,6 +288,8 @@ function Update-PortableFolder {
   Write-Host "mcBrowser updated from $display to $latest. The data, cache and logs folders did not change." -ForegroundColor Green
   Write-Host "Start it with $exe"
 }
+
+if ($MyInvocation.InvocationName -eq '.') { return }
 
 $failed = $false
 try {

@@ -147,6 +147,8 @@ pub struct AppUpdateInfo {
   /// refused.
   #[serde(default)]
   pub checksums_url: Option<String>,
+  #[serde(default)]
+  pub checksums_signature_url: Option<String>,
   /// GitHub's server-side digest of the chosen asset ("sha256:<hex>"),
   /// cross-checked in addition to SHA256SUMS.txt when present.
   #[serde(default)]
@@ -351,7 +353,9 @@ impl AppAutoUpdater {
 
     // Locate the release's checksums file and the chosen asset's
     // GitHub-computed digest for post-download verification.
-    let checksums_url = Self::find_checksums_url(&latest_release.assets);
+    let signed = Self::checksum_assets(&latest_release.assets);
+    let checksums_url = signed.map(|(url, _)| url.to_owned());
+    let checksums_signature_url = signed.map(|(_, url)| url.to_owned());
     let asset_digest = download_url.as_deref().and_then(|url| {
       latest_release
         .assets
@@ -360,12 +364,7 @@ impl AppAutoUpdater {
         .and_then(|a| a.digest.clone())
     });
 
-    // Both release workflows upload SHA256SUMS.txt only after every platform
-    // build finishes, so a release without it is still being assembled (or
-    // its pipeline broke). Downloading now is guaranteed to fail closed, so
-    // treat the release as not ready and retry on a later check instead of
-    // surfacing an error for a healthy in-progress release. Applies only to
-    // the auto-download path — manual/repo notifications don't download.
+    // A publisher may still be uploading the signature when a check runs.
     let auto_download_possible = download_url.is_some();
     #[cfg(target_os = "linux")]
     let auto_download_possible = auto_download_possible && !self.is_repo_configured();
@@ -373,7 +372,7 @@ impl AppAutoUpdater {
       return (
         None,
         latest,
-        format!("not_ready missing={}", Self::CHECKSUMS_ASSET_NAME),
+        "not_ready missing signed checksums".to_string(),
       );
     }
 
@@ -394,6 +393,7 @@ impl AppAutoUpdater {
         release_page_url: Some(release_page_url),
         repo_update,
         checksums_url,
+        checksums_signature_url,
         asset_digest,
         auto_install: !manual_update_required,
       };
@@ -419,6 +419,7 @@ impl AppAutoUpdater {
         release_page_url: Some(release_page_url),
         repo_update: false,
         checksums_url,
+        checksums_signature_url,
         asset_digest,
         auto_install: true,
       };
@@ -947,14 +948,44 @@ impl AppAutoUpdater {
     None
   }
 
-  /// Name of the checksums asset both release workflows publish.
+  /// Name of the signed checksum manifest in a release.
   const CHECKSUMS_ASSET_NAME: &'static str = "SHA256SUMS.txt";
 
-  fn find_checksums_url(assets: &[AppReleaseAsset]) -> Option<String> {
-    assets
-      .iter()
-      .find(|a| a.name == Self::CHECKSUMS_ASSET_NAME)
-      .map(|a| a.browser_download_url.clone())
+  fn checksum_assets(assets: &[AppReleaseAsset]) -> Option<(&str, &str)> {
+    let url = |name| {
+      assets
+        .iter()
+        .find(|a| a.name == name)
+        .map(|a| a.browser_download_url.as_str())
+    };
+    Some((url(Self::CHECKSUMS_ASSET_NAME)?, url("SHA256SUMS.txt.sig")?))
+  }
+
+  async fn release_bytes(&self, url: &str, limit: usize) -> Option<Vec<u8>> {
+    let mut response = self
+      .client
+      .get(url)
+      .header("User-Agent", "mcBrowser-updater")
+      .timeout(SOURCE_TIMEOUT)
+      .send()
+      .await
+      .ok()?
+      .error_for_status()
+      .ok()?;
+    if response
+      .content_length()
+      .is_some_and(|size| size > limit as u64)
+    {
+      return None;
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.ok()? {
+      if chunk.len() > limit - bytes.len() {
+        return None;
+      }
+      bytes.extend_from_slice(&chunk);
+    }
+    Some(bytes)
   }
 
   /// Fetch the release's SHA256SUMS.txt and return the expected digest for
@@ -984,72 +1015,27 @@ impl AppAutoUpdater {
       return Err(unavailable());
     };
 
-    let response = match self
-      .client
-      .get(checksums_url)
-      .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36")
-      .send()
-      .await
-    {
-      Ok(response) if response.status().is_success() => response,
-      Ok(response) => {
-        log::warn!(
-          "App update checksums fetch failed version={} status={}",
-          update_info.new_version,
-          response.status().as_u16()
-        );
-        return Err(unavailable());
-      }
-      Err(e) => {
-        log::warn!(
-          "App update checksums fetch failed version={} err=\"{e}\"",
-          update_info.new_version
-        );
-        return Err(unavailable());
-      }
-    };
-
-    let checksums_text = match response.text().await {
-      Ok(text) => text,
-      Err(e) => {
-        log::warn!(
-          "App update checksums read failed version={} err=\"{e}\"",
-          update_info.new_version
-        );
-        return Err(unavailable());
-      }
-    };
-
-    // The pinned Ed25519 key authenticates the exact checksum manifest, even
-    // if the release host or a checksum fallback is compromised.
     use base64::Engine as _;
     let public = option_env!("MCBROWSER_UPDATE_PUBLIC_KEY")
       .and_then(|value| base64::engine::general_purpose::STANDARD.decode(value).ok())
       .filter(|key| key.len() == 32)
       .ok_or_else(unavailable)?;
+    // Older serialized update notices predate the separate signature asset URL.
+    let adjacent = format!("{checksums_url}.sig");
+    let signature_url = update_info
+      .checksums_signature_url
+      .as_deref()
+      .unwrap_or(&adjacent);
+    let manifest = self
+      .release_bytes(checksums_url, 1024 * 1024)
+      .await
+      .ok_or_else(unavailable)?;
     let signature = self
-      .client
-      .get(format!("{checksums_url}.sig"))
-      .timeout(SOURCE_TIMEOUT)
-      .send()
+      .release_bytes(signature_url, 64)
       .await
-      .map_err(|_| unavailable())?
-      .error_for_status()
-      .map_err(|_| unavailable())?
-      .bytes()
-      .await
-      .map_err(|_| unavailable())?;
-    ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, public)
-      .verify(checksums_text.as_bytes(), &signature)
-      .map_err(|_| unavailable())?;
-    let Some(expected) = crate::checksum::find_checksum_for_file(&checksums_text, filename) else {
-      log::warn!(
-        "App update checksum entry missing file={filename} in={}",
-        Self::CHECKSUMS_ASSET_NAME
-      );
-      return Err(unavailable());
-    };
-    Ok(expected)
+      .ok_or_else(unavailable)?;
+    crate::checksum::signed_release_digest(&public, &manifest, &signature, filename)
+      .ok_or_else(unavailable)
   }
 
   /// Verify the downloaded update against the expected SHA256SUMS.txt digest
@@ -1177,12 +1163,13 @@ impl AppAutoUpdater {
     let temp_dir = Self::download_dir();
     fs::create_dir_all(&temp_dir)?;
 
-    let filename = update_info
-      .download_url
-      .split('/')
-      .next_back()
-      .unwrap_or("update.dmg")
-      .to_string();
+    let url = url::Url::parse(&update_info.download_url)?;
+    let filename = url
+      .path_segments()
+      .and_then(|mut segments| segments.next_back())
+      .filter(|name| crate::app_dirs::is_plain_path_part(name))
+      .ok_or("Invalid update asset filename")?
+      .to_owned();
 
     // Resolve the expected checksum first so an unverifiable release is
     // rejected before the multi-hundred-MB download, not after.
@@ -2370,7 +2357,7 @@ fn merge_releases(lists: impl IntoIterator<Item = Vec<AppRelease>>) -> Vec<AppRe
   for release in lists.into_iter().flatten() {
     match merged.iter_mut().find(|r| r.tag_name == release.tag_name) {
       Some(known) => {
-        let has_sums = |r: &AppRelease| AppAutoUpdater::find_checksums_url(&r.assets).is_some();
+        let has_sums = |r: &AppRelease| AppAutoUpdater::checksum_assets(&r.assets).is_some();
         if !has_sums(known) && has_sums(&release) {
           *known = release;
         }
@@ -2590,11 +2577,21 @@ mod tests {
         digest: None,
       },
     ];
+    assert_eq!(AppAutoUpdater::checksum_assets(&assets), None);
+    let mut with_signature = assets;
+    with_signature.push(AppReleaseAsset {
+      name: "SHA256SUMS.txt.sig".into(),
+      browser_download_url: "https://example.com/signature".into(),
+      size: 64,
+      digest: None,
+    });
     assert_eq!(
-      AppAutoUpdater::find_checksums_url(&assets).as_deref(),
-      Some("https://example.com/SHA256SUMS.txt")
+      AppAutoUpdater::checksum_assets(&with_signature),
+      Some((
+        "https://example.com/SHA256SUMS.txt",
+        "https://example.com/signature"
+      ))
     );
-    assert_eq!(AppAutoUpdater::find_checksums_url(&assets[..1]), None);
   }
 
   #[test]
@@ -2910,6 +2907,7 @@ mod tests {
       release_page_url: None,
       repo_update: false,
       checksums_url: None,
+      checksums_signature_url: None,
       asset_digest: None,
       auto_install: !manual_update_required,
     }
@@ -2959,6 +2957,12 @@ mod tests {
         size: 1,
         digest: None,
       });
+      assets.push(AppReleaseAsset {
+        name: "SHA256SUMS.txt.sig".into(),
+        browser_download_url: format!("https://example.com/{tag}/SHA256SUMS.txt.sig"),
+        size: 64,
+        digest: None,
+      });
     }
     AppRelease {
       tag_name: tag.to_string(),
@@ -2984,7 +2988,7 @@ mod tests {
     let tags: Vec<&str> = merged.iter().map(|r| r.tag_name.as_str()).collect();
     assert_eq!(tags, ["nightly-2026-10-24-abc1234", "v0.35.2", "v0.35.1"]);
     // The source that already lists SHA256SUMS.txt wins for v0.35.2.
-    assert!(AppAutoUpdater::find_checksums_url(&merged[1].assets).is_some());
+    assert!(AppAutoUpdater::checksum_assets(&merged[1].assets).is_some());
   }
 
   #[test]

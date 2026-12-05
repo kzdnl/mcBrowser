@@ -21,6 +21,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Check portable update signatures
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/test-portable-signature.ps1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
@@ -84,4 +88,32 @@ jobs:
         with:
           name: mcBrowser-${{ matrix.bundle }}
           path: ${{ matrix.artifact }}
+          if-no-files-found: error
+
+  sign-updates:
+    needs: build
+    if: vars.MCBROWSER_UPDATE_PUBLIC_KEY != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Fetch the verified installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name mcBrowser-dmg --dir "$RUNNER_TEMP/installers"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name mcBrowser-nsis --dir "$RUNNER_TEMP/installers"
+      - name: Sign release checksums
+        env:
+          MCBROWSER_UPDATE_PRIVATE_KEY: ${{ secrets.MCBROWSER_UPDATE_PRIVATE_KEY }}
+          MCBROWSER_UPDATE_PUBLIC_KEY: ${{ vars.MCBROWSER_UPDATE_PUBLIC_KEY }}
+        run: python3 scripts/sign-update-manifest.py "$RUNNER_TEMP/installers" "$RUNNER_TEMP/manifest"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mcBrowser-update-manifest
+          path: ${{ runner.temp }}/manifest
           if-no-files-found: error

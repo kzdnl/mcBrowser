@@ -564,6 +564,7 @@ export interface AppUpdateInfo {
   repo_update: boolean;
   /** URL of the release's SHA256SUMS.txt; downloads are verified against it. */
   checksums_url?: string | null;
+  checksums_signature_url?: string | null;
   /** GitHub-computed digest of the chosen asset ("sha256:<hex>"). */
   asset_digest?: string | null;
   /** The app installs it without asking; false when the person starts it. */

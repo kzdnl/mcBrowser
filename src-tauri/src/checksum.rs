@@ -33,15 +33,25 @@ pub fn sha256_file(path: &Path) -> Result<String, Box<dyn std::error::Error + Se
 /// Extract the hex digest for `filename` from standard `sha256sum` output
 /// (`<hex>  <name>`, optionally with the `*` binary-mode marker).
 pub fn find_checksum_for_file(checksums_text: &str, filename: &str) -> Option<String> {
-  checksums_text.lines().find_map(|line| {
+  let mut matches = checksums_text.lines().filter_map(|line| {
     let (hash, rest) = line.split_once(char::is_whitespace)?;
-    let name = rest.trim_start().trim_start_matches('*');
-    if name == filename && is_sha256_hex(hash) {
-      Some(hash.to_ascii_lowercase())
-    } else {
-      None
-    }
-  })
+    (rest.trim_start().trim_start_matches('*') == filename).then_some(hash)
+  });
+  let first = matches.next()?;
+  (is_sha256_hex(first) && matches.next().is_none()).then(|| first.to_ascii_lowercase())
+}
+
+/// Authenticate the bytes as published, before decoding or selecting any entry.
+pub(crate) fn signed_release_digest(
+  public: &[u8],
+  manifest: &[u8],
+  signature: &[u8],
+  filename: &str,
+) -> Option<String> {
+  ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, public)
+    .verify(manifest, signature)
+    .ok()?;
+  find_checksum_for_file(std::str::from_utf8(manifest).ok()?, filename)
 }
 
 /// Digest from a single-asset `<file>.sha256` sidecar.
@@ -77,6 +87,43 @@ mod tests {
 
   const HELLO_WORLD_SHA256: &str =
     "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9";
+
+  #[test]
+  fn a_release_signature_binds_the_exact_bytes_and_asset_name() {
+    use ring::signature::{Ed25519KeyPair, KeyPair};
+    let signer = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).unwrap();
+    let other = Ed25519KeyPair::from_seed_unchecked(&[8; 32]).unwrap();
+    let manifest = format!("{HELLO_WORLD_SHA256}  mcBrowser.dmg\r\n");
+    let signature = signer.sign(manifest.as_bytes());
+    let verify =
+      |key: &[u8], bytes: &[u8], name| signed_release_digest(key, bytes, signature.as_ref(), name);
+    let key = signer.public_key().as_ref();
+    let repeated = manifest.repeat(2);
+    assert!(signed_release_digest(
+      key,
+      repeated.as_bytes(),
+      signer.sign(repeated.as_bytes()).as_ref(),
+      "mcBrowser.dmg"
+    )
+    .is_none());
+    assert_eq!(
+      verify(key, manifest.as_bytes(), "mcBrowser.dmg").as_deref(),
+      Some(HELLO_WORLD_SHA256)
+    );
+    assert!(verify(
+      key,
+      manifest.replace("\r\n", "\n").as_bytes(),
+      "mcBrowser.dmg"
+    )
+    .is_none());
+    assert!(verify(key, manifest.as_bytes(), "mcBrowser.exe").is_none());
+    assert!(verify(
+      other.public_key().as_ref(),
+      manifest.as_bytes(),
+      "mcBrowser.dmg"
+    )
+    .is_none());
+  }
 
   #[test]
   fn test_find_checksum_for_file() {

@@ -21,7 +21,6 @@ services:
       additional_contexts:
         sync-source: ../mcbrowser-sync
     restart: unless-stopped
-    # The host MTA accepts mail only from loopback.
     network_mode: host
     environment:
       ACCOUNT_LISTEN: 127.0.0.1:18461
@@ -30,6 +29,7 @@ services:
       S3_ACCESS_KEY_ID: mcstore
       S3_SECRET_ACCESS_KEY: ${S3_SECRET:?}
       MAIL_FROM: ${MAIL_FROM:?}
+      SMTP_LOCAL_PORT: "18466"
       DATABASE_URL: postgresql://mcbrowser:${DB_PASSWORD:?}@127.0.0.1:18464/mcbrowser
       SYNC_JWT_ISSUER: https://browser.mcdev.su
       OTP_KEY_FILE: /keys/otp
@@ -45,10 +45,23 @@ services:
       timeout: 5s
       retries: 5
     depends_on:
+      mail:
+        condition: service_healthy
       db:
         condition: service_healthy
       storage:
         condition: service_healthy
+
+  mail:
+    build: ./mail
+    restart: unless-stopped
+    network_mode: host
+    volumes: [mailqueue:/var/spool/postfix]
+    healthcheck:
+      test: ["CMD", "postfix", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   storage:
     image: rclone/rclone:1.72.0@sha256:0eb18825ac9732c21c11d654007170572bbd495352bb6dbb624f18e4f462c496
@@ -88,6 +101,7 @@ services:
       retries: 20
 
 volumes:
+  mailqueue:
   database:
   objects:
   s3cache:

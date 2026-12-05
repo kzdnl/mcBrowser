@@ -1200,7 +1200,20 @@ impl AppAutoUpdater {
     }
 
     *stage = "extract";
-    let extracted_app_path = self.extract_update(&download_path, &temp_dir).await?;
+    #[cfg(target_os = "macos")]
+    let app_stage = tempfile::Builder::new()
+      .prefix(".mcbrowser-update-")
+      .tempdir_in(
+        self
+          .get_current_app_path()?
+          .parent()
+          .ok_or("Missing application directory")?,
+      )?;
+    #[cfg(target_os = "macos")]
+    let extraction_dir = app_stage.path();
+    #[cfg(not(target_os = "macos"))]
+    let extraction_dir = temp_dir.as_path();
+    let extracted_app_path = self.extract_update(&download_path, extraction_dir).await?;
 
     // On Windows, MSI/EXE installers close the running app, so running them now
     // would kill the process before the "Update ready" toast can appear. Instead,
@@ -1343,55 +1356,22 @@ impl AppAutoUpdater {
   ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     #[cfg(target_os = "macos")]
     {
-      // Get the current application bundle path
-      let current_app_path = self.get_current_app_path()?;
-
-      // Create a backup of the current app
-      let backup_path = current_app_path.with_extension("app.backup");
-      if backup_path.exists() {
-        fs::remove_dir_all(&backup_path)?;
-      }
-
-      // Move current app to backup
-      fs::rename(&current_app_path, &backup_path)?;
-
-      // Move new app to current location
-      fs::rename(installer_path, &current_app_path)?;
-
-      // Remove the macOS quarantine attribute from the freshly-installed app
-      // so Gatekeeper doesn't block its first launch — but only if it's
-      // actually present. macOS Sequoia's App Management TCC fires on the
-      // modify-class syscall regardless of whether anything is actually
-      // modified, so we gate the call behind a read-only `getxattr` check.
-      let needs_quarantine_removal = {
-        use std::ffi::CString;
-        use std::os::unix::ffi::OsStrExt;
-        let path_c = CString::new(current_app_path.as_os_str().as_bytes()).ok();
-        let attr_c = CString::new("com.apple.quarantine").ok();
-        match (path_c, attr_c) {
-          (Some(p), Some(a)) => {
-            // SAFETY: getxattr with a null buffer is a read-only size query.
-            let result =
-              unsafe { libc::getxattr(p.as_ptr(), a.as_ptr(), std::ptr::null_mut(), 0, 0, 0) };
-            result >= 0
-          }
-          _ => false,
-        }
-      };
-      if needs_quarantine_removal {
-        let _ = output_logged(
-          Command::new("xattr").args([
-            "-dr",
-            "com.apple.quarantine",
-            current_app_path.to_str().unwrap(),
-          ]),
-          "clear quarantine on updated app",
+      let status = output_logged(
+        Command::new("/usr/bin/codesign")
+          .args(["--verify", "--deep", "--strict"])
+          .arg(installer_path),
+        "verify updated mcBrowser bundle",
+      )?;
+      if !status.status.success() {
+        return Err(
+          format!(
+            "Invalid mcBrowser bundle: {}",
+            String::from_utf8_lossy(&status.stderr)
+          )
+          .into(),
         );
       }
-
-      // Clean up backup after successful installation
-      let _ = fs::remove_dir_all(&backup_path);
-
+      exchange_mac_bundles(installer_path, &self.get_current_app_path()?)?;
       Ok(())
     }
 
@@ -2396,6 +2376,20 @@ pub async fn run_periodic_checks() {
   }
 }
 
+#[cfg(target_os = "macos")]
+fn exchange_mac_bundles(staged: &Path, installed: &Path) -> std::io::Result<()> {
+  use std::{ffi::CString, os::unix::ffi::OsStrExt};
+  let staged = CString::new(staged.as_os_str().as_bytes())?;
+  let installed = CString::new(installed.as_os_str().as_bytes())?;
+  // SAFETY: Both paths are live C strings. RENAME_SWAP exchanges directories
+  // atomically on the installation volume, leaving both intact on failure.
+  if unsafe { libc::renamex_np(staged.as_ptr(), installed.as_ptr(), libc::RENAME_SWAP) } == 0 {
+    Ok(())
+  } else {
+    Err(std::io::Error::last_os_error())
+  }
+}
+
 fn exit_code(status: &std::process::ExitStatus) -> String {
   status
     .code()
@@ -2452,6 +2446,23 @@ static PENDING_UPDATE: std::sync::Mutex<Option<PendingUpdate>> = std::sync::Mute
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[cfg(target_os = "macos")]
+  #[test]
+  fn mac_update_replaces_the_app_in_one_swap_and_keeps_it_on_failure() {
+    let dir = tempfile::tempdir().unwrap();
+    let installed = dir.path().join("mcBrowser.app");
+    let staged = dir.path().join("new.app");
+    for (app, value) in [(&installed, "old"), (&staged, "new")] {
+      fs::create_dir(app).unwrap();
+      fs::write(app.join("version"), value).unwrap();
+    }
+    exchange_mac_bundles(&staged, &installed).unwrap();
+    assert_eq!(fs::read(installed.join("version")).unwrap(), b"new");
+    assert_eq!(fs::read(staged.join("version")).unwrap(), b"old");
+    assert!(exchange_mac_bundles(&dir.path().join("missing"), &installed).is_err());
+    assert_eq!(fs::read(installed.join("version")).unwrap(), b"new");
+  }
 
   #[test]
   fn test_is_nightly_build() {

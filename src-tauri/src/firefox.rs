@@ -90,51 +90,12 @@ async fn checked(command: &mut tokio::process::Command) -> Result<(), Error> {
 
 #[cfg(target_os = "macos")]
 async fn unpack(archive: &Path, _: &Path, stage: &Path) -> Result<(), Error> {
-  #[derive(serde::Deserialize)]
-  struct Image {
-    #[serde(rename = "system-entities")]
-    entities: Vec<Entity>,
-  }
-  #[derive(serde::Deserialize)]
-  struct Entity {
-    #[serde(rename = "mount-point")]
-    mount: Option<PathBuf>,
-  }
-  let attached = tokio::process::Command::new("/usr/bin/hdiutil")
-    .args(["attach", "-readonly", "-nobrowse", "-plist"])
-    .arg(archive)
-    .output()
+  let app = crate::extraction::Extractor::instance()
+    .extract_dmg(archive, stage, None)
     .await?;
-  if !attached.status.success() {
-    return Err(
-      format!(
-        "Firefox disk image could not mount: {}",
-        String::from_utf8_lossy(&attached.stderr)
-      )
-      .into(),
-    );
+  if app != stage.join("Firefox.app") {
+    return Err("The verified disk image did not contain Firefox.app".into());
   }
-  let image: Image = plist::from_bytes(&attached.stdout)?;
-  let mount = image
-    .entities
-    .into_iter()
-    .find_map(|e| e.mount)
-    .ok_or("The Firefox disk image did not mount a volume")?;
-  let app = stage.join("Firefox.app");
-  let copy = checked(
-    tokio::process::Command::new("/usr/bin/ditto")
-      .arg(mount.join("Firefox.app"))
-      .arg(&app),
-  )
-  .await;
-  let detach = checked(
-    tokio::process::Command::new("/usr/bin/hdiutil")
-      .arg("detach")
-      .arg(&mount),
-  )
-  .await;
-  copy?;
-  detach?;
   checked(
     tokio::process::Command::new("/usr/bin/codesign")
       .args(["--verify", "--deep", "--strict"])

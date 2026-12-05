@@ -9,42 +9,6 @@ use crate::events;
 #[cfg(target_os = "macos")]
 use tokio::process::Command;
 
-#[cfg(target_os = "macos")]
-use std::fs::create_dir_all;
-
-/// Returns true if `path` carries a `com.apple.quarantine` extended attribute.
-///
-/// Uses `getxattr` with a null buffer to query the attribute size only —
-/// this is a read-only syscall and does NOT trigger macOS Sequoia's App
-/// Management TCC prompt. We use it to gate the `xattr -d` removal: macOS
-/// fires the prompt on the modify-class syscall (`removexattr`) even when
-/// the operation is a no-op, so skipping the call entirely when the
-/// attribute is absent is the only way to stay quiet.
-#[cfg(target_os = "macos")]
-fn has_quarantine_attr(path: &Path) -> bool {
-  use std::ffi::CString;
-  use std::os::unix::ffi::OsStrExt;
-  let Ok(path_c) = CString::new(path.as_os_str().as_bytes()) else {
-    return false;
-  };
-  let Ok(attr_c) = CString::new("com.apple.quarantine") else {
-    return false;
-  };
-  // SAFETY: getxattr is a stable libc API. Passing a null buffer with size 0
-  // makes it a pure read-only size query.
-  let result = unsafe {
-    libc::getxattr(
-      path_c.as_ptr(),
-      attr_c.as_ptr(),
-      std::ptr::null_mut(),
-      0,
-      0,
-      0,
-    )
-  };
-  result >= 0
-}
-
 /// Best-effort recursive size of a file tree. Uses `symlink_metadata` so
 /// symlinks inside .app bundles are not followed (`cp -R` copies them as
 /// links, so following them would overcount and could loop).
@@ -371,25 +335,6 @@ impl Extractor {
       Ok(path) => {
         reporter.finish();
 
-        // Remove quarantine attributes on macOS to prevent Gatekeeper prompts —
-        // but only if there's actually something to remove. Calling the
-        // modify-class `removexattr` syscall on a file without quarantine still
-        // fires macOS Sequoia's App Management TCC notification, so we skip
-        // the call entirely when the attribute is absent.
-        #[cfg(target_os = "macos")]
-        {
-          if has_quarantine_attr(dest_dir) {
-            let _ = tokio::process::Command::new("xattr")
-              .args([
-                "-dr",
-                "com.apple.quarantine",
-                dest_dir.to_str().unwrap_or("."),
-              ])
-              .output()
-              .await;
-          }
-        }
-
         log::debug!(
           "Extracted browser={} version={version} executable={}",
           browser_type.as_str(),
@@ -508,150 +453,88 @@ impl Extractor {
     dest_dir: &Path,
     progress: Option<&ExtractionReporter>,
   ) -> Result<PathBuf, Box<dyn std::error::Error + Send + Sync>> {
-    // Create a temporary mount point
-    let mount_point = std::env::temp_dir().join(format!(
-      "mcbrowser_mount_{}",
-      std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_secs()
-    ));
-    create_dir_all(&mount_point)?;
-
-    // Mount the DMG
-    let output = Command::new("hdiutil")
-      .args([
-        "attach",
-        "-nobrowse",
-        "-noverify",
-        "-noautoopen",
-        "-mountpoint",
-        mount_point.to_str().unwrap(),
-        dmg_path.to_str().unwrap(),
-      ])
+    #[derive(serde::Deserialize)]
+    struct Image {
+      #[serde(rename = "system-entities")]
+      entities: Vec<Entity>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Entity {
+      #[serde(rename = "mount-point")]
+      mount: Option<PathBuf>,
+    }
+    let attached = Command::new("/usr/bin/hdiutil")
+      .args(["attach", "-readonly", "-nobrowse", "-plist"])
+      .arg(dmg_path)
       .stdin(std::process::Stdio::null())
       .output()
       .await?;
-
-    if !output.status.success() {
-      let stderr = String::from_utf8_lossy(&output.stderr);
-      let stdout = String::from_utf8_lossy(&output.stdout);
-      log::debug!("DMG mount failed stdout={stdout:?} stderr={stderr:?}");
-
-      // Clean up mount point before returning error
-      let _ = fs::remove_dir_all(&mount_point);
-
-      return Err(format!("Failed to mount DMG: {stderr}").into());
+    if !attached.status.success() {
+      return Err(
+        format!(
+          "Disk image could not mount: {}",
+          String::from_utf8_lossy(&attached.stderr)
+        )
+        .into(),
+      );
     }
+    let image: Image = plist::from_bytes(&attached.stdout)?;
+    let mount = image
+      .entities
+      .into_iter()
+      .find_map(|e| e.mount)
+      .ok_or("The disk image did not mount a volume")?;
 
-    log::debug!("DMG mounted mount={}", mount_point.display());
-
-    // Find the .app directory in the mount point
-    let app_result = self.find_app_in_directory(&mount_point).await;
-
-    let app_entry = match app_result {
-      Ok(app_path) => app_path,
-      Err(e) => {
-        log::debug!("No .app in mounted DMG err=\"{e}\"");
-
-        // Try to unmount before returning error
-        let _ = Command::new("hdiutil")
-          .args(["detach", "-force", mount_point.to_str().unwrap()])
-          .output()
-          .await;
-        let _ = fs::remove_dir_all(&mount_point);
-
-        return Err("No .app found after extraction".into());
-      }
-    };
-
-    // Copy the .app to the destination
-    let app_path = dest_dir.join(app_entry.file_name().unwrap());
-
-    // The copy is the long pole of DMG extraction; size up the source once so
-    // we can report real progress by polling the destination while cp runs.
-    // report_bytes no-ops on a 0 total, so the None path skips both walks.
-    let total_size = if progress.is_some() {
-      dir_size(&app_entry)
-    } else {
-      0
-    };
-
-    // `-X` strips extended attributes (notably com.apple.quarantine) during
-    // the copy itself. Without it, `cp -R` preserves quarantine from the
-    // mounted DMG, which then has to be removed with `xattr -dr` — and that
-    // removexattr syscall on a signed .app bundle trips macOS Sequoia's App
-    // Management TCC notification ("McBrowser.app was prevented from modifying
-    // apps on your Mac"). Stripping at copy time is silent.
-    let copy_src = app_entry.to_str().unwrap().to_string();
-    let copy_dst = app_path.to_str().unwrap().to_string();
-    let mut copy_task = tokio::spawn(async move {
-      Command::new("cp")
-        .args(["-RX", &copy_src, &copy_dst])
-        .output()
-        .await
-    });
-
-    let output = loop {
-      tokio::select! {
-        result = &mut copy_task => {
-          break result.map_err(|e| format!("Copy task failed: {e}"))??;
-        }
-        () = tokio::time::sleep(std::time::Duration::from_millis(500)) => {
-          if let Some(reporter) = progress {
-            reporter.report_bytes(dir_size(&app_path), total_size);
+    let copied = async {
+      let app = self.find_app_in_directory(&mount).await?;
+      let dest = dest_dir.join(app.file_name().ok_or("Missing application name")?);
+      let total = progress.map(|_| dir_size(&app)).unwrap_or_default();
+      let child = Command::new("/usr/bin/ditto")
+        .arg(&app)
+        .arg(&dest)
+        .stderr(std::process::Stdio::piped())
+        .spawn()?;
+      let copy = child.wait_with_output();
+      tokio::pin!(copy);
+      let output = loop {
+        tokio::select! {
+          finished = &mut copy => break finished?,
+          () = tokio::time::sleep(std::time::Duration::from_millis(500)), if progress.is_some() => {
+            if let Some(reporter) = progress {
+              reporter.report_bytes(dir_size(&dest), total);
+            }
           }
         }
+      };
+      if !output.status.success() {
+        return Err(
+          format!(
+            "Failed to copy application: {}",
+            String::from_utf8_lossy(&output.stderr)
+          )
+          .into(),
+        );
       }
-    };
-
-    if !output.status.success() {
-      let stderr = String::from_utf8_lossy(&output.stderr);
-
-      // Unmount before returning error
-      let _ = Command::new("hdiutil")
-        .args(["detach", "-force", mount_point.to_str().unwrap()])
-        .output()
-        .await;
-      let _ = fs::remove_dir_all(&mount_point);
-
-      return Err(format!("Failed to copy app: {stderr}").into());
+      Ok::<_, Box<dyn std::error::Error + Send + Sync>>(dest)
     }
-
-    // Remove the macOS quarantine attribute so Gatekeeper doesn't block launch
-    // — but only if it's actually present. A no-op `removexattr` syscall on a
-    // signed .app bundle still trips macOS Sequoia's App Management privacy
-    // prompt ("McBrowser.app was prevented from modifying apps on your Mac"),
-    // even when no modification actually happens, so we gate the call behind
-    // a read-only `getxattr` check.
-    if has_quarantine_attr(&app_path) {
-      let _ = Command::new("xattr")
-        .args(["-dr", "com.apple.quarantine", app_path.to_str().unwrap()])
-        .output()
-        .await;
-      log::debug!("Removed quarantine attribute");
-    }
-
-    // Unmount the DMG
-    let output = Command::new("hdiutil")
-      .args(["detach", mount_point.to_str().unwrap()])
+    .await;
+    let detached = Command::new("/usr/bin/hdiutil")
+      .arg("detach")
+      .arg(&mount)
       .output()
-      .await?;
-
-    if !output.status.success() {
-      let stderr = String::from_utf8_lossy(&output.stderr);
-      log::warn!(
-        "DMG unmount failed, image stays mounted mount={} stderr={:?}",
-        mount_point.display(),
-        stderr.trim()
+      .await;
+    let dest = copied?;
+    let detached = detached?;
+    if !detached.status.success() {
+      return Err(
+        format!(
+          "Failed to detach disk image: {}",
+          String::from_utf8_lossy(&detached.stderr)
+        )
+        .into(),
       );
-      // Don't fail if unmount fails - the extraction was successful
     }
-
-    // Clean up mount point directory
-    let _ = fs::remove_dir_all(&mount_point);
-
-    Ok(app_path)
+    Ok(dest)
   }
 
   #[cfg(target_os = "macos")]
@@ -680,7 +563,7 @@ impl Extractor {
       // First pass: look for .app bundles directly
       for entry in entries.flatten() {
         let path = entry.path();
-        if path.is_dir() {
+        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
           if let Some(extension) = path.extension() {
             if extension == "app" {
               log::debug!("Found .app bundle at depth {}: {}", depth, path.display());

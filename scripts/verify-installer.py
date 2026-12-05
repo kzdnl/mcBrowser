@@ -80,6 +80,16 @@ def verify(package, scratch):
         destination = scratch / "installed"
         # NSIS consumes everything after /D= as the directory, including spaces.
         subprocess.run(f'"{package}" /S /D={destination}', check=True, timeout=180)
+        publishers = subprocess.check_output([
+            "powershell", "-NoProfile", "-Command",
+            "$root='Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall'; "
+            "Get-ItemProperty \"HKCU:\\$root\\*\",\"HKLM:\\$root\\*\","
+            "'HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' "
+            "-ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'mcBrowser' "
+            "| ForEach-Object Publisher; exit 0",
+        ], text=True, timeout=15).splitlines()
+        if "mcBrowser" not in publishers:
+            raise RuntimeError("The installed application did not register mcBrowser as its publisher")
         executable = destination / "mcbrowser.exe"
         with executable.open("rb") as binary:
             binary.seek(0x3C)

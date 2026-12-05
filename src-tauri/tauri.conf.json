@@ -29,11 +29,11 @@
   },
   "bundle": {
     "active": true,
+    "publisher": "mcBrowser",
     "targets": ["app", "dmg", "nsis", "deb", "rpm", "appimage"],
     "category": "Productivity",
     "externalBin": ["binaries/xray"],
     "resources": {
-
       "../LICENSE": "licenses/mcBrowser-LICENSE.txt",
       "binaries/xray-LICENSE.txt": "licenses/Xray-core-LICENSE.txt"
     },

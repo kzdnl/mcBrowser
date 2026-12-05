@@ -2,7 +2,6 @@
 name = "mcbrowser"
 version = "0.37.0"
 description = "Desktop browser profile manager"
-authors = ["zhom@github"]
 edition = "2021"
 default-run = "mcbrowser"
 

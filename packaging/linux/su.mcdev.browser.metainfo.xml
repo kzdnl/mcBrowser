@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Copyright 2025 zhom@github -->
 <component type="desktop-application">
   <id>su.mcdev.browser</id>
   <metadata_license>CC0-1.0</metadata_license>
@@ -13,17 +12,12 @@
 
   <description>
     <p>
-      mcBrowser manages any number of isolated browser profiles. Each profile
-      keeps its own fingerprint, cookies, extensions and data, and runs on
-      Wayfern, a separately licensed Chromium-based runtime.
+      mcBrowser manages persistent browser profiles. You can organise profiles
+      with groups and tags and protect their local files with a password.
     </p>
     <ul>
-      <li>Per-profile HTTP, HTTPS, SOCKS4 and SOCKS5 proxies, and WireGuard configs</li>
-      <li>Per-profile DNS blocklists for ads and trackers</li>
-      <li>Profile import from Chrome, Edge, Brave and other Chromium browsers</li>
-      <li>Cookie and extension management</li>
-      <li>A local REST API and a Model Context Protocol server for automation</li>
-      <li>Optional end-to-end encrypted sync to McBrowser cloud or a self-hosted server</li>
+      <li>Sign in by email and manage your devices.</li>
+      <li>Save encrypted versions of profile settings and restore earlier changes.</li>
     </ul>
   </description>
 

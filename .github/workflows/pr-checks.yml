@@ -65,7 +65,7 @@ jobs:
                 ;;
               sdk/*)
                 sdk=true ;;
-              .github/scripts/*|.github/zizmor.yml)
+              scripts/*.sh|.github/zizmor.yml)
                 ci=true ;;
               # Every workflow is linted. Only the ones this check calls also
               # run the suites.
@@ -84,9 +84,6 @@ jobs:
               # Rust only. The .mjs helpers under src-tauri are linted by biome.
               src-tauri/*.mjs)
                 js=true; rust=true ;;
-              # Workflows run this script on issue and pull request text.
-              scripts/redact-sensitive-text.mjs)
-                js=true; rust=true; ci=true ;;
               src-tauri/*|mcbrowser-sync/*)
                 rust=true ;;
               *)

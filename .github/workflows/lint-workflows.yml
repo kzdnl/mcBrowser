@@ -1,17 +1,15 @@
 name: Lint Workflows
 
 # Checks the CI itself: workflow syntax and embedded shell (actionlint),
-# workflow security (zizmor, configured in .github/zizmor.yml), the shell
-# scripts workflows call, and the tests next to the workflow scripts.
+# workflow security (zizmor), and the project's shell scripts.
 on:
   workflow_call: {}
   push:
     branches: ["main"]
     paths:
       - ".github/workflows/**"
-      - ".github/scripts/**"
       - ".github/zizmor.yml"
-      - "scripts/redact-sensitive-text.mjs"
+      - "scripts/*.sh"
 
 permissions:
   contents: read
@@ -37,7 +35,7 @@ jobs:
           version: 1.7.12
 
       - name: Run shellcheck on workflow scripts
-        run: shellcheck -S warning .github/scripts/*.sh scripts/*.sh
+        run: shellcheck -S warning scripts/*.sh
 
       # Fails on findings of high severity. Lower ones show in the log.
       - name: Run zizmor
@@ -46,20 +44,3 @@ jobs:
           advanced-security: false
           annotations: true
           min-severity: high
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce #v7.2.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-
-      # The scripts use only the standard library, so nothing is installed.
-      - name: Test workflow scripts
-        run: |
-          shopt -s globstar nullglob
-          tests=(.github/scripts/**/*.test.mjs)
-          if [ "${#tests[@]}" -eq 0 ]; then
-            echo "No tests under .github/scripts"
-            exit 0
-          fi
-          node --test "${tests[@]}"

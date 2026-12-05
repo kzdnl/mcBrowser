@@ -507,11 +507,11 @@ mod tests {
 
   #[test]
   fn window_state_override_rejects_a_relative_data_dir() {
-    // `MCBROWSER_DATA_ROOT=don-state` (or a relative DATA_DIR) would hand the
+    // `MCBROWSER_DATA_ROOT=relative-state` (or a relative DATA_DIR) would hand the
     // plugin a relative filename it resolves against app_config_dir, into a
     // directory nothing creates. Falling back to the default keeps geometry.
     assert_eq!(
-      window_state_override_for(true, PathBuf::from("don-state/data")),
+      window_state_override_for(true, PathBuf::from("relative-state/data")),
       None
     );
     assert_eq!(window_state_override_for(true, PathBuf::from("")), None);

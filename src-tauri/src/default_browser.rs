@@ -855,7 +855,7 @@ mod linux {
 
   /// The desktop entry the deb and rpm install, then the name the snap gives
   /// that entry.
-  const APP_DESKTOP_NAMES: [&str; 2] = ["McBrowser.desktop", SNAP_DESKTOP_NAME];
+  const APP_DESKTOP_NAMES: [&str; 2] = ["mcBrowser.desktop", SNAP_DESKTOP_NAME];
   const SNAP_DESKTOP_NAME: &str = "mcbrowser.desktop";
 
   pub fn is_default_browser() -> Result<bool, String> {
@@ -1051,9 +1051,9 @@ mod linux {
     fn the_installed_desktop_entry_is_found_by_its_real_name() {
       let empty = tempfile::tempdir().unwrap();
       let packaged = tempfile::tempdir().unwrap();
-      std::fs::write(packaged.path().join("McBrowser.desktop"), "").unwrap();
+      std::fs::write(packaged.path().join("mcBrowser.desktop"), "").unwrap();
       let dirs = [empty.path().to_path_buf(), packaged.path().to_path_buf()];
-      assert_eq!(installed_desktop_name(&dirs), Some("McBrowser.desktop"));
+      assert_eq!(installed_desktop_name(&dirs), Some("mcBrowser.desktop"));
       assert_eq!(installed_desktop_name(&dirs[..1]), None);
     }
 

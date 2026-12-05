@@ -2,9 +2,6 @@
 
 name: Lint Rust
 
-# Called only: pr-checks.yml runs it for pull requests and merge groups,
-# rolling-release.yml for pushes to main and release.yml for tags. A push
-# trigger of its own ran every job a second time for each push to main.
 on:
   workflow_call: {}
 

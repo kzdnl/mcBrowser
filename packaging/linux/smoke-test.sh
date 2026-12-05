@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Start a packaged mcBrowser on a virtual display and check that it stays
-# up. .github/workflows/linux-packages.yml runs it for the Flatpak and the Snap.
+# up. Run it after installing a local Flatpak or Snap build.
 #
 #   smoke-test.sh <output-dir> <seconds> <command> [args...]
 #

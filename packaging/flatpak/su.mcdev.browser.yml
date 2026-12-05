@@ -15,7 +15,7 @@ runtime: org.gnome.Platform
 runtime-version: "51"
 sdk: org.gnome.Sdk
 command: mcbrowser
-rename-desktop-file: McBrowser.desktop
+rename-desktop-file: mcBrowser.desktop
 rename-icon: mcbrowser
 
 finish-args:
@@ -156,7 +156,7 @@ modules:
       - install -Dm755 -t /app/bin deb/usr/bin/mcbrowser deb/usr/bin/mcbrowser-proxy deb/usr/bin/xray
       # Tauri resolves its resource directory to <prefix>/lib/<productName>.
       - mkdir -p /app/lib && cp -r deb/usr/lib/McBrowser /app/lib/McBrowser
-      - install -Dm644 -t /app/share/applications deb/usr/share/applications/McBrowser.desktop
+      - install -Dm644 -t /app/share/applications deb/usr/share/applications/mcBrowser.desktop
       - |
         for size in 32x32 128x128 512x512; do
           install -Dm644 "deb/usr/share/icons/hicolor/$size/apps/mcbrowser.png" \

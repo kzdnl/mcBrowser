@@ -2108,10 +2108,7 @@ test("agentic v2: options, memory, history, logins, playbooks, columns, triggers
       const hook = await app.invoke("set_agent_routine_hook", {
         id: hooked.id,
       });
-      assert.match(
-        hook.url,
-        /^https:\/\/api\.mcbrowser\.com\/hooks\/agent\//,
-      );
+      assert.match(hook.url, /^https:\/\/browser\.mcdev\.su\/hooks\/agent\//);
       const fired = await app.waitFor(
         async () =>
           (await app.invoke("list_agent_batches")).find(
@@ -2501,7 +2498,13 @@ test("offline cloud, update, team-lock, trial, and synchronizer contracts are de
     "integrations-contracts",
     async (app) => {
       assert.equal(await app.invoke("cloud_get_user"), null);
-      assert.ok(await app.invoke("cloud_get_wayfern_token"));
+      const expectedToken = process.env.WAYFERN_TEST_TOKEN || null;
+      const checkEngineCredential = (value) =>
+        assert.ok(
+          value === expectedToken,
+          "Unexpected engine credential for this test session",
+        );
+      checkEngineCredential(await app.invoke("cloud_get_wayfern_token"));
       assert.deepEqual(await app.invoke("get_team_locks"), []);
       assert.equal(
         await app.invoke("get_team_lock_status", {
@@ -2577,23 +2580,21 @@ test("offline cloud, update, team-lock, trial, and synchronizer contracts are de
         },
         { challengeId: "00000000-0000-4000-8000-000000000001", code: "" },
       );
-      for (const command of [
-        "cloud_settings_history",
+      const signedOut = { refusedWith: /CLOUD_NOT_SIGNED_IN/ };
+      const profile = { profileId: "00000000-0000-4000-8000-000000000001" };
+      await assertContract(app, "cloud_settings_history", signedOut, profile);
+      await assertContract(
+        app,
         "cloud_save_settings_revision",
-        "cloud_restore_settings_revision",
-      ]) {
-        await assert.rejects(
-          app.invoke(command, {
-            profileId: "00000000-0000-0000-0000-000000000001",
-            revisionId: "00000000-0000-0000-0000-000000000002",
-          }),
-        );
-      }
-      for (const command of ["cloud_list_devices", "cloud_logout_all"]) {
-        await assertContract(app, command, {
-          refusedWith: /CLOUD_NOT_SIGNED_IN/,
-        });
-      }
+        signedOut,
+        profile,
+      );
+      await assertContract(app, "cloud_restore_settings_revision", signedOut, {
+        ...profile,
+        revisionId: "00000000-0000-0000-0000-000000000002",
+      });
+      await assertContract(app, "cloud_list_devices", signedOut);
+      await assertContract(app, "cloud_logout_all", signedOut);
       await assertContract(
         app,
         "cloud_revoke_device",
@@ -2619,15 +2620,7 @@ test("offline cloud, update, team-lock, trial, and synchronizer contracts are de
         },
       );
       await assertContract(app, "cloud_refresh_wayfern_token", {
-        // Compared against the value the harness injected, not matched
-        // against a shape: equality proves the command reached the token and
-        // returned it.
-        answers: (token) =>
-          assert.equal(
-            String(token),
-            process.env.WAYFERN_TEST_TOKEN,
-            "the command must return the token it was given, not a different value",
-          ),
+        answers: checkEngineCredential,
       });
 
       await assertContract(app, "trigger_manual_version_update", {

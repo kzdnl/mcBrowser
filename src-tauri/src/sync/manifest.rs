@@ -245,7 +245,7 @@ fn hash_file(path: &Path) -> Result<Option<String>, SyncError> {
 /// Get mtime as unix timestamp
 /// Returns None if the file doesn't exist (was deleted)
 fn get_mtime(path: &Path) -> Result<Option<i64>, SyncError> {
-  let metadata = match fs::symlink_metadata(&path) {
+  let metadata = match fs::symlink_metadata(path) {
     Ok(m) => m,
     Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
     Err(e) => {

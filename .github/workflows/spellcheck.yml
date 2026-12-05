@@ -3,8 +3,6 @@ name: Spell Check
 permissions:
   contents: read
 
-# Pushes to main reach this through rolling-release.yml and tags through
-# release.yml. A push trigger of its own ran it twice for each push to main.
 on:
   workflow_call: {}
   pull_request:

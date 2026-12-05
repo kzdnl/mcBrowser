@@ -77,7 +77,7 @@ test("uses the sidecar filenames expected by Tauri", () => {
   );
 });
 
-test("bundles the upstream license in Tauri and portable releases", async () => {
+test("includes the Xray license in both desktop installers", async () => {
   const tauriConfig = JSON.parse(
     await readFile(new URL("./tauri.conf.json", import.meta.url), "utf8"),
   );
@@ -86,16 +86,8 @@ test("bundles the upstream license in Tauri and portable releases", async () => 
     "licenses/Xray-core-LICENSE.txt",
   );
 
-  for (const workflow of ["release.yml", "rolling-release.yml"]) {
-    const contents = await readFile(
-      new URL(`../.github/workflows/${workflow}`, import.meta.url),
-      "utf8",
-    );
-    assert.match(
-      contents,
-      /cp "src-tauri\/binaries\/xray-LICENSE\.txt" "\$PORTABLE_DIR\/licenses\/Xray-core-LICENSE\.txt"/,
-    );
-  }
+  assert.ok(tauriConfig.bundle.targets.includes("nsis"));
+  assert.ok(tauriConfig.bundle.targets.includes("dmg"));
 });
 
 test("binds Windows extraction paths that PowerShell can actually read", () => {

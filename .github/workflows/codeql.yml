@@ -1,7 +1,5 @@
 name: "CodeQL"
 
-# Pushes to main reach this through rolling-release.yml and tags through
-# release.yml. A push trigger of its own analyzed each push to main twice.
 on:
   workflow_call: {}
   pull_request:

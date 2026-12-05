@@ -94,8 +94,8 @@ test("fresh app renders, completes onboarding, persists settings, and never touc
     "smoke-fresh",
     async (app) => {
       assert.equal(typeof (await app.session.title()), "string");
-      assert.match(await app.bodyText(), /New/);
-      await app.waitForText("No profiles yet");
+      await app.waitForText("Новый");
+      await app.waitForText("Профилей пока нет");
 
       const initial = await app.invoke("get_app_settings");
       assert.equal(typeof initial.onboarding_completed, "boolean");
@@ -311,7 +311,9 @@ test("two isolated sessions run concurrently and do not share frontend or backen
 
     await first.execute("localStorage.setItem('mcbrowser-e2e-only-a', 'yes');");
     assert.equal(
-      await second.execute("return localStorage.getItem('mcbrowser-e2e-only-a');"),
+      await second.execute(
+        "return localStorage.getItem('mcbrowser-e2e-only-a');",
+      ),
       null,
       "native WebView data leaked across sessions",
     );

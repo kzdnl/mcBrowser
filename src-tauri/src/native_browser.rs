@@ -529,6 +529,12 @@ pub async fn launch(
     }
     return manager.find_profile(&id).map_err(|e| e.to_string().into());
   }
+  #[cfg(target_os = "macos")]
+  let keychain_setup = if chromium == Some(ChromiumBrowser::Chromium) {
+    chromium::serialize_keychain_setup().await
+  } else {
+    None
+  };
   let started = async {
     let mut child = command.spawn()?;
     let pid = started_pid(&mut child, profile).await?;
@@ -563,6 +569,10 @@ pub async fn launch(
       return Err(e.into());
     }
   };
+  #[cfg(target_os = "macos")]
+  if let Some(setup) = keychain_setup {
+    tauri::async_runtime::spawn(chromium::finish_keychain_setup(setup));
+  }
   tauri::async_runtime::spawn(async move {
     let _ = child.wait().await;
   });

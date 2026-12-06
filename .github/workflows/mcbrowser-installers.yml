@@ -6,6 +6,10 @@ on:
         description: Recheck installers already built from the same application sources (optional run ID)
         required: false
         type: string
+      stage_draft:
+        description: Upload the signed files to the existing draft for this version
+        required: false
+        type: boolean
 permissions:
   contents: read
   actions: read
@@ -177,3 +181,35 @@ jobs:
           name: mcBrowser-update-manifest
           path: ${{ runner.temp }}/manifest
           if-no-files-found: error
+
+  stage-draft:
+    needs: sign-updates
+    if: inputs.stage_draft
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Upload the tested installers and signature to the matching draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(jq -er '.version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' package.json)
+          tag="v$version"
+          draft=$(gh release view "$tag" --json isDraft,targetCommitish --jq 'select(.isDraft) | .targetCommitish')
+          [[ "$draft" == "$GITHUB_SHA" ]]
+          assets="$RUNNER_TEMP/release-assets"
+          for artifact in mcBrowser-dmg mcBrowser-nsis mcBrowser-update-manifest; do
+            gh run download "$GITHUB_RUN_ID" --name "$artifact" --dir "$assets"
+          done
+          cd "$assets"
+          openssl pkeyutl -verify -rawin -pubin -inkey "$GITHUB_WORKSPACE/deploy/update-public.pem" \
+            -in SHA256SUMS.txt -sigfile SHA256SUMS.txt.sig
+          sha256sum --check SHA256SUMS.txt
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" \
+            "mcBrowser_${version}_aarch64.dmg" "mcBrowser_${version}_x64-setup.exe" SHA256SUMS.txt SHA256SUMS.txt.sig

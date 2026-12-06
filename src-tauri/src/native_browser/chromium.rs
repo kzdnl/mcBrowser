@@ -1,6 +1,48 @@
 use crate::browser::BrowserEngineProvider;
 use std::path::{Path, PathBuf};
 
+#[cfg(target_os = "macos")]
+static FIRST_KEYCHAIN_LAUNCH: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+#[cfg(target_os = "macos")]
+async fn keychain_entry_exists() -> bool {
+  let mut command = tokio::process::Command::new("/usr/bin/security");
+  command
+    .args([
+      "find-generic-password",
+      "-s",
+      "Chromium Safe Storage",
+      "-a",
+      "Chromium",
+    ])
+    .stdin(std::process::Stdio::null())
+    .stdout(std::process::Stdio::null())
+    .stderr(std::process::Stdio::null())
+    .kill_on_drop(true);
+  tokio::time::timeout(std::time::Duration::from_secs(2), command.status())
+    .await
+    .is_ok_and(|status| status.is_ok_and(|status| status.success()))
+}
+
+#[cfg(target_os = "macos")]
+pub(super) async fn serialize_keychain_setup() -> Option<tokio::sync::MutexGuard<'static, ()>> {
+  // Two fresh instances can try to create the same Keychain item. Only let
+  // Chromium start another instance after its first process has made the item.
+  let guard = FIRST_KEYCHAIN_LAUNCH.lock().await;
+  (!keychain_entry_exists().await).then_some(guard)
+}
+
+#[cfg(target_os = "macos")]
+pub(super) async fn finish_keychain_setup(_guard: tokio::sync::MutexGuard<'static, ()>) {
+  use std::time::Duration;
+  let _ = tokio::time::timeout(Duration::from_secs(10), async {
+    while !keychain_entry_exists().await {
+      tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+  })
+  .await;
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ChromiumBrowser {
@@ -117,8 +159,9 @@ impl ChromiumBrowser {
   fn bundled_exe(self) -> PathBuf {
     #[cfg(target_os = "macos")]
     const RELATIVE: &str = "chrome-mac/Chromium.app/Contents/MacOS/Chromium";
+    // The Windows ZIP extractor flattens the upstream chrome-win directory.
     #[cfg(windows)]
-    const RELATIVE: &str = "chrome-win/chrome.exe";
+    const RELATIVE: &str = "chrome.exe";
     crate::app_dirs::data_dir()
       .join("chromium")
       .join(&super::PACKAGES.chromium_version)

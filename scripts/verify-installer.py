@@ -54,7 +54,7 @@ def windows_offline(package, destination, scratch):
     programs = [package, destination / "mcbrowser.exe", destination / "runtime/WebView2/msedgewebview2.exe",
                 destination / "runtime/firefox/FirefoxSetup.exe",
                 scratch / "user/data/mozilla-firefox" / PINS["firefoxVersion"] / "firefox.exe",
-                scratch / "user/data/chromium" / PINS["chromiumVersion"] / "chrome-win/chrome.exe"]
+                scratch / "user/data/chromium" / PINS["chromiumVersion"] / "chrome.exe"]
     if chrome := installed_chrome():
         programs.append(chrome)
     probe = scratch / "offline-probe.exe"
@@ -102,7 +102,7 @@ def verify_profile_windows(executable, root, engine, installed=None):
         history = "places.sqlite"
     else:
         browser_dir = root / "data/chromium" / PINS["chromiumVersion"]
-        binary = "chrome-mac/Chromium.app/Contents/MacOS/Chromium" if sys.platform == "darwin" else "chrome-win/chrome.exe"
+        binary = "chrome-mac/Chromium.app/Contents/MacOS/Chromium" if sys.platform == "darwin" else "chrome.exe"
         history = "Default/History"
     ids = [str(uuid.uuid4()), str(uuid.uuid4())]
     reports = queue.Queue()

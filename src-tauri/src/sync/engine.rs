@@ -4139,18 +4139,22 @@ pub async fn set_profile_sync_mode(
   apply_profile_sync_mode(app_handle, profile_id, new_mode, false).await
 }
 
-/// Enroll existing profiles once. An explicit exclusion stays disabled on later unlocks.
+/// Enroll the initial catalog and profiles created locally between account sessions.
 pub(super) async fn enroll_catalog_once() -> Result<(), String> {
   let marker = crate::app_dirs::settings_dir().join("account-catalog-enrolled");
-  if marker.is_file() {
-    return Ok(());
-  }
+  let first_enrollment = !marker.is_file();
   let manager = ProfileManager::instance();
   let profiles = manager
     .list_profiles()
     .map_err(|e| crate::backend_error_with_detail("INTERNAL_ERROR", e))?;
   for profile in profiles {
     if profile.ephemeral || profile.temporary || profile.is_cross_os() {
+      continue;
+    }
+    let pending = crate::profile::origin::pending_account_sync(
+      &manager.get_profiles_dir().join(profile.id.to_string()),
+    );
+    if !first_enrollment && !pending.is_file() {
       continue;
     }
     manager
@@ -4162,6 +4166,11 @@ pub(super) async fn enroll_catalog_once() -> Result<(), String> {
         true
       })
       .map_err(|e| crate::backend_error_with_detail("INTERNAL_ERROR", e))?;
+    match std::fs::remove_file(pending) {
+      Ok(()) => {}
+      Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+      Err(e) => return Err(crate::backend_error_with_detail("INTERNAL_ERROR", e)),
+    }
     if let Some(scheduler) = super::get_global_scheduler() {
       scheduler.queue_profile_sync(profile.id.to_string()).await;
     }

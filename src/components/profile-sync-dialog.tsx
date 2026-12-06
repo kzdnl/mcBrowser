@@ -15,7 +15,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useCloudAuth } from "@/hooks/use-cloud-auth";
-import { effectivePlanOf, getEntitlements } from "@/lib/entitlements";
+import { getEntitlements } from "@/lib/entitlements";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 import type { BrowserProfile, SyncMode, SyncSettings } from "@/types";
 import { isSyncEnabled } from "@/types";
@@ -37,10 +37,7 @@ export function ProfileSyncDialog({
   const { user: cloudUser } = useCloudAuth();
   const isCloudSyncEligible = getEntitlements(cloudUser).cloudBackup;
   // Encryption available to everyone except team members who aren't owners
-  const canUseEncryption =
-    cloudUser == null ||
-    effectivePlanOf(cloudUser) !== "team" ||
-    cloudUser.teamRole === "owner";
+  const canUseEncryption = !cloudUser?.teamId || cloudUser.teamRole === "owner";
   const [isSaving, setIsSaving] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncMode, setSyncMode] = useState<SyncMode>(
@@ -98,7 +95,7 @@ export function ProfileSyncDialog({
       }
 
       if (newMode === "Encrypted" && !canUseEncryption) {
-        showErrorToast(t("settings.encryption.requiresProOrOwner"));
+        showErrorToast(t("settings.encryption.teamOwnerOnly"));
         return;
       }
 
@@ -256,7 +253,7 @@ export function ProfileSyncDialog({
                         <p className="text-sm text-muted-foreground">
                           {canUseEncryption
                             ? t("sync.mode.encryptedDescription")
-                            : t("settings.encryption.requiresProOrOwner")}
+                            : t("settings.encryption.teamOwnerOnly")}
                         </p>
                       </Label>
                     </div>

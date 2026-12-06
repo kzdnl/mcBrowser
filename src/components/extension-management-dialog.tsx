@@ -53,6 +53,7 @@ import {
   type SyncStatus,
   TickingCount,
 } from "@/components/entity-page";
+import { ExtensionCatalog } from "@/components/extension-catalog";
 import {
   configureEntityColumns,
   ManagedDataTable,
@@ -78,7 +79,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ProBadge } from "@/components/ui/pro-badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Tooltip,
@@ -152,23 +152,23 @@ function StagePanel({ slot, children }: { slot: string; children: ReactNode }) {
 interface ExtensionManagementDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  limitedMode: boolean;
+  onCreateProfile?: () => void;
   subPage?: boolean;
-  /** Which tab is displayed when the dialog mounts; defaults to "extensions". */
-  initialTab?: "extensions" | "groups";
+
+  initialTab?: "catalog" | "extensions" | "groups";
 }
 
 export function ExtensionManagementDialog({
   isOpen,
   onClose,
-  limitedMode,
+  onCreateProfile,
   subPage,
-  initialTab = "extensions",
+  initialTab = "catalog",
 }: ExtensionManagementDialogProps) {
   const { t } = useTranslation();
   const [extensions, setExtensions] = useState<Extension[]>([]);
   const [extensionGroups, setExtensionGroups] = useState<ExtensionGroup[]>([]);
-  const [isLoading, setIsLoading] = useState(!limitedMode);
+  const [isLoading, setIsLoading] = useState(true);
 
   // Extension import state
   const [isUploading, setIsUploading] = useState(false);
@@ -259,12 +259,11 @@ export function ExtensionManagementDialog({
 
   // Tab — keyed off `initialTab` so remounting the dialog with a new initial
   // tab (e.g. via the Mod+E shortcut toggle) jumps to that tab.
-  const [activeTab, setActiveTab] = useState<"extensions" | "groups">(
-    initialTab,
-  );
+  const [activeTab, setActiveTab] = useState<
+    "catalog" | "extensions" | "groups"
+  >(initialTab);
 
   const loadData = useCallback(async () => {
-    if (limitedMode) return;
     setIsLoading(true);
     try {
       const [exts, groups] = await Promise.all([
@@ -273,14 +272,14 @@ export function ExtensionManagementDialog({
       ]);
       setExtensions(exts);
       setExtensionGroups(groups);
-    } catch {
-      // User may not have pro subscription
+    } catch (error) {
+      showErrorToast(translateBackendError(t, error));
       setExtensions([]);
       setExtensionGroups([]);
     } finally {
       setIsLoading(false);
     }
-  }, [limitedMode]);
+  }, [t]);
 
   const loadIcons = useCallback(async (exts: Extension[]) => {
     const icons: Record<string, string> = {};
@@ -1241,7 +1240,7 @@ export function ExtensionManagementDialog({
     onColumnSizingChange: extTableTools.view.setSizing,
     columnResizeMode: "onChange",
     onRowSelectionChange: setExtRowSelection,
-    enableRowSelection: () => !limitedMode,
+    enableRowSelection: true,
     getSortedRowModel: getSortedRowModel(),
     getCoreRowModel: getCoreRowModel(),
     getRowId: (row) => row.id,
@@ -1429,7 +1428,7 @@ export function ExtensionManagementDialog({
     onColumnSizingChange: groupTableTools.view.setSizing,
     columnResizeMode: "onChange",
     onRowSelectionChange: setGroupRowSelection,
-    enableRowSelection: () => !limitedMode,
+    enableRowSelection: true,
     getSortedRowModel: getSortedRowModel(),
     getCoreRowModel: getCoreRowModel(),
     getRowId: (row) => row.id,
@@ -1444,7 +1443,6 @@ export function ExtensionManagementDialog({
               <DialogTitle className="flex items-center gap-2">
                 <LuPuzzle className="size-5" />
                 {t("extensions.title")}
-                {limitedMode && <ProBadge />}
               </DialogTitle>
               <DialogDescription>
                 {t("extensions.description")}
@@ -1453,43 +1451,27 @@ export function ExtensionManagementDialog({
           )}
 
           <div className="@container relative flex min-h-0 w-full flex-1 flex-col">
-            {limitedMode && (
-              <>
-                <div className="absolute inset-0 z-1 bg-background/30 backdrop-blur-[6px]" />
-                <div className="absolute inset-y-0 left-0 z-2 w-6 bg-linear-to-r from-background to-transparent" />
-                <div className="absolute inset-y-0 right-0 z-2 w-6 bg-linear-to-l from-background to-transparent" />
-                <div className="absolute inset-x-0 top-0 z-2 h-6 bg-linear-to-b from-background to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 z-2 h-6 bg-linear-to-t from-background to-transparent" />
-                <div className="absolute inset-0 z-3 flex items-center justify-center">
-                  <div className="flex items-center gap-2 rounded-lg bg-background/80 px-3 py-1.5">
-                    <ProBadge />
-                    <span className="text-sm font-medium text-muted-foreground">
-                      {t("extensions.proRequired")}
-                    </span>
-                  </div>
-                </div>
-              </>
-            )}
-
             <AnimatedTabs
               key={initialTab}
               value={activeTab}
-              onValueChange={(v) => setActiveTab(v as "extensions" | "groups")}
+              onValueChange={(v) =>
+                setActiveTab(v as "catalog" | "extensions" | "groups")
+              }
               className="flex min-h-0 flex-1 flex-col"
             >
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
                 <AnimatedTabsList>
-                  <AnimatedTabsTrigger
-                    value="extensions"
-                    disabled={limitedMode}
-                  >
+                  <AnimatedTabsTrigger value="catalog">
+                    {t("extensions.catalog.title")}
+                  </AnimatedTabsTrigger>
+                  <AnimatedTabsTrigger value="extensions">
                     <span>{t("extensions.extensionsTab")}</span>
                     <TickingCount
                       value={extensions.length}
                       className="text-xs"
                     />
                   </AnimatedTabsTrigger>
-                  <AnimatedTabsTrigger value="groups" disabled={limitedMode}>
+                  <AnimatedTabsTrigger value="groups">
                     <span>{t("extensions.groupsTab")}</span>
                     <TickingCount
                       value={extensionGroups.length}
@@ -1513,7 +1495,7 @@ export function ExtensionManagementDialog({
                             />
                           }
                           label={t("extensions.updates.check")}
-                          disabled={limitedMode || checkingUpdates}
+                          disabled={checkingUpdates}
                           onClick={() => void checkUpdates()}
                         />
                       )}
@@ -1521,7 +1503,6 @@ export function ExtensionManagementDialog({
                         icon={<LuGlobe className="size-4" />}
                         label={t("extensions.fromUrl")}
                         tooltip={t("extensions.fromUrlTooltip")}
-                        disabled={limitedMode}
                         onClick={() => {
                           setShowUrlForm((open) => !open);
                         }}
@@ -1530,36 +1511,35 @@ export function ExtensionManagementDialog({
                         icon={<LuFolderOpen className="size-4" />}
                         label={t("extensions.loadUnpacked")}
                         tooltip={t("extensions.loadUnpackedTooltip")}
-                        disabled={limitedMode}
                         onClick={() => void handleLoadUnpacked()}
                       />
                       <PageAction
                         primary
                         icon={<LuUpload className="size-4" />}
                         label={t("extensions.upload")}
-                        disabled={limitedMode}
                         onClick={pickArchive}
                       />
                     </>
-                  ) : (
+                  ) : activeTab === "groups" ? (
                     <PageAction
                       primary
                       icon={<LuPlus className="size-4" />}
                       label={t("extensions.newGroup")}
-                      disabled={limitedMode}
                       onClick={() => setShowCreateGroup(true)}
                     />
-                  )}
+                  ) : null}
                 </div>
               </div>
 
-              <p className="mt-3 flex shrink-0 items-start gap-2 text-xs leading-relaxed text-muted-foreground">
-                <LuInfo
-                  aria-hidden="true"
-                  className="mt-0.5 size-3.5 shrink-0"
-                />
-                {t("extensions.managedNotice")}
-              </p>
+              {activeTab !== "catalog" && (
+                <p className="mt-3 flex shrink-0 items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+                  <LuInfo
+                    aria-hidden="true"
+                    className="mt-0.5 size-3.5 shrink-0"
+                  />
+                  {t("extensions.managedNotice")}
+                </p>
+              )}
 
               <Input
                 id="ext-file-input"
@@ -1567,9 +1547,17 @@ export function ExtensionManagementDialog({
                 accept=".crx,.zip"
                 className="hidden"
                 onChange={handleFileSelect}
-                disabled={limitedMode}
               />
 
+              <AnimatedTabsContent
+                value="catalog"
+                className="flex min-h-0 flex-1 flex-col"
+              >
+                <ExtensionCatalog
+                  profiles={referencedProfiles}
+                  onCreate={onCreateProfile}
+                />
+              </AnimatedTabsContent>
               <AnimatedTabsContent
                 value="extensions"
                 className="mt-4 min-h-0 flex-1 flex-col data-[state=active]:flex"
@@ -1762,7 +1750,6 @@ export function ExtensionManagementDialog({
                           <RippleButton
                             size="sm"
                             className="gap-2"
-                            disabled={limitedMode}
                             onClick={pickArchive}
                           >
                             <LuUpload className="size-4" />
@@ -1772,7 +1759,6 @@ export function ExtensionManagementDialog({
                             size="sm"
                             variant="soft"
                             className="gap-2"
-                            disabled={limitedMode}
                             onClick={() => {
                               setShowUrlForm(true);
                             }}
@@ -1855,7 +1841,6 @@ export function ExtensionManagementDialog({
                           <RippleButton
                             size="sm"
                             className="gap-2"
-                            disabled={limitedMode}
                             onClick={() => setShowCreateGroup(true)}
                           >
                             <LuPlus className="size-4" />

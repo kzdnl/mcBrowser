@@ -36,7 +36,6 @@ export const commandCoverage = {
       "release_inline_tip",
       "note_tip_feature_used",
       "set_tips_auto_show",
-      "observe_cloud_plan",
       "settings_manager::set_interface_zoom",
       "whats_new::take_whats_new",
     ],
@@ -340,9 +339,6 @@ export const commandCoverage = {
     suite: "integrations",
     level: "contract",
     commands: [
-      "get_commercial_trial_status",
-      "acknowledge_trial_expiration",
-      "has_acknowledged_trial_expiration",
       "sync::settings_history::cloud_settings_history",
       "sync::settings_history::cloud_save_settings_revision",
       "sync::settings_history::cloud_restore_settings_revision",

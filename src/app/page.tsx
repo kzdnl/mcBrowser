@@ -23,7 +23,6 @@ import type { AgentView } from "@/components/agent-page";
 import { CloneProfileDialog } from "@/components/clone-profile-dialog";
 import { CloseConfirmDialog } from "@/components/close-confirm-dialog";
 import { CommandPalette } from "@/components/command-palette";
-import { CommercialTrialModal } from "@/components/commercial-trial-modal";
 import type { CookieBotTab } from "@/components/cookie-bot-page";
 import { CookieCopyDialog } from "@/components/cookie-copy-dialog";
 import { CookieManagementDialog } from "@/components/cookie-management-dialog";
@@ -42,7 +41,6 @@ import { LeavePromptDialog } from "@/components/leave-prompt-dialog";
 import { MoveProfilesDialog } from "@/components/move-profiles-dialog";
 import { OnboardingTour } from "@/components/onboarding-tour";
 import { PageTransition } from "@/components/page-transition";
-import { PaidWelcomeDialog } from "@/components/paid-welcome-dialog";
 import { PermissionDialog } from "@/components/permission-dialog";
 import {
   type GateDecision,
@@ -65,7 +63,6 @@ import { ProxyManagementDialog } from "@/components/proxy-management-dialog";
 import { type AppPage, pageDirection, RailNav } from "@/components/rail-nav";
 import { SettingsDialog } from "@/components/settings-dialog";
 import { ShortcutsPage } from "@/components/shortcuts-page";
-import { SyncAllDialog } from "@/components/sync-all-dialog";
 import { SyncConfigDialog } from "@/components/sync-config-dialog";
 import { SyncFollowerDialog } from "@/components/sync-follower-dialog";
 import { SynchronizerPanel } from "@/components/synchronizer-panel";
@@ -85,7 +82,6 @@ import { useAgentInbox } from "@/hooks/use-agent-inbox";
 import { useAgentAvailability } from "@/hooks/use-agent-tasks";
 import { useAppUpdateNotifications } from "@/hooks/use-app-update-notifications";
 import { useCloudAuth } from "@/hooks/use-cloud-auth";
-import { useCommercialTrial } from "@/hooks/use-commercial-trial";
 import { cookieBotScopeFor, useCookieBot } from "@/hooks/use-cookie-bot";
 import { useGroupEvents } from "@/hooks/use-group-events";
 import { useInterfaceZoom } from "@/hooks/use-interface-zoom";
@@ -146,6 +142,7 @@ import { playUiSound } from "@/lib/ui-sounds";
 import type {
   BrowserProfile,
   ConsistencyResult,
+  DesktopBrowserId,
   ExtensionGroup,
   PreLaunchChecks,
   SyncSettings,
@@ -197,7 +194,7 @@ function consistencyFromErrorParams(
   };
 }
 
-type BrowserTypeString = "wayfern" | "firefox";
+type BrowserTypeString = "wayfern" | DesktopBrowserId;
 
 interface PendingUrl {
   id: string;
@@ -358,30 +355,11 @@ export default function Home() {
     isLoading: termsLoading,
     checkTerms,
   } = useWayfernTerms();
-  const {
-    trialStatus,
-    hasAcknowledged: trialAcknowledged,
-    checkTrialStatus,
-  } = useCommercialTrial();
 
   // Cloud auth for cross-OS unlock
-  const {
-    user: cloudUser,
-    loggedInAt: cloudLoggedInAt,
-    isLoading: cloudAuthLoading,
-  } = useCloudAuth();
+  const { user: cloudUser, isLoading: cloudAuthLoading } = useCloudAuth();
   const crossOsUnlocked = getEntitlements(cloudUser).crossOsFingerprints;
-  // Shown once when the commercial trial runs out; modal, so it goes first.
-  const commercialTrialModalOpen =
-    !termsLoading &&
-    termsAccepted === true &&
-    trialStatus?.type === "Expired" &&
-    !trialAcknowledged &&
-    !crossOsUnlocked;
-  // Bulk run/stop is a paid (browser automation) feature, matching the
-  // /v1/profiles/batch/run API gate. Free/solo users see the bulk Run/Stop
-  // actions disabled with a Pro badge.
-  const automationUnlocked = getEntitlements(cloudUser).browserAutomation;
+  const cookieBotAvailable = canUseCookieBot(cloudUser);
   // The rail needs to show a live run from every page, so the shell subscribes
   // to the shared cookie-bot store too. It is a module singleton, so this costs
   // one more listener and no extra request. This is also what starts the event
@@ -390,7 +368,7 @@ export default function Home() {
     liveSessions: cookieBotLiveSessions,
     schedules: cookieBotSchedules,
     isLoading: cookieBotLoading,
-  } = useCookieBot(canUseCookieBot(cloudUser), cookieBotScopeFor(cloudUser));
+  } = useCookieBot(cookieBotAvailable, cookieBotScopeFor(cloudUser));
 
   const [selfHostedSyncConfigured, setSelfHostedSyncConfigured] =
     useState(false);
@@ -413,7 +391,7 @@ export default function Home() {
   const cloudBackupUnlocked = getEntitlements(cloudUser).cloudBackup;
   const syncUnlocked = cloudBackupUnlocked || selfHostedSyncConfigured;
 
-  // Feature tips and the paid-plan welcome wait for a settled app: not the
+  // Feature tips wait for a settled app: not the
   // first-run session, terms accepted, nothing modal in the way. The usage
   // lists let the inline tip skip a feature the user already has in use.
   const tipUsage = useMemo(
@@ -465,7 +443,7 @@ export default function Home() {
     "proxies" | "vpns"
   >("proxies");
   const [extensionManagementInitialTab, setExtensionManagementInitialTab] =
-    useState<"extensions" | "groups">("extensions");
+    useState<"catalog" | "extensions" | "groups">("catalog");
   const [integrationsInitialTab, setIntegrationsInitialTab] = useState<
     "api" | "remote"
   >("api");
@@ -592,7 +570,6 @@ export default function Home() {
   const [isTakingOver, setIsTakingOver] = useState(false);
   const [syncConfigDialogOpen, setSyncConfigDialogOpen] = useState(false);
   const [deviceCodeDialogOpen, setDeviceCodeDialogOpen] = useState(false);
-  const [syncAllDialogOpen, setSyncAllDialogOpen] = useState(false);
   const [profileSyncDialogOpen, setProfileSyncDialogOpen] = useState(false);
   const [currentProfileForSync, setCurrentProfileForSync] =
     useState<BrowserProfile | null>(null);
@@ -661,69 +638,80 @@ export default function Home() {
     });
   }, []);
 
-  const navigateNow = useCallback((page: AppPage) => {
-    // Always reset every sub-page-able dialog before opening the next one,
-    // so navigating from one rail item to another doesn't stack two
-    // sub-pages on top of each other.
-    setSettingsDialogOpen(false);
-    setProxyManagementDialogOpen(false);
-    setExtensionManagementDialogOpen(false);
-    setGroupManagementDialogOpen(false);
-    setIntegrationsDialogOpen(false);
-    setImportProfileDialogOpen(false);
-    setAccountDialogOpen(false);
-    setCookieBotDialogOpen(false);
-    setAgentDialogOpen(false);
-    setTrashPageOpen(false);
-    setSettingsInitialSection(null);
+  const navigateNow = useCallback(
+    (page: AppPage) => {
+      if (page === "cookieBot" && !cookieBotAvailable) return;
+      if (
+        page === "agent" &&
+        !agent.entitled &&
+        !canUseRemoteControl(cloudUser)
+      )
+        return;
+      // Always reset every sub-page-able dialog before opening the next one,
+      // so navigating from one rail item to another doesn't stack two
+      // sub-pages on top of each other.
+      setSettingsDialogOpen(false);
+      setProxyManagementDialogOpen(false);
+      setExtensionManagementDialogOpen(false);
+      setGroupManagementDialogOpen(false);
+      setIntegrationsDialogOpen(false);
+      setImportProfileDialogOpen(false);
+      setAccountDialogOpen(false);
+      setCookieBotDialogOpen(false);
+      setAgentDialogOpen(false);
+      setTrashPageOpen(false);
+      setSettingsInitialSection(null);
 
-    setCurrentPage(page);
-    switch (page) {
-      case "profiles":
-        break;
-      case "settings":
-        setSettingsDialogOpen(true);
-        break;
-      case "proxies":
-        setProxyManagementInitialTab("proxies");
-        setProxyManagementDialogOpen(true);
-        break;
-      case "extensions":
-        setExtensionManagementDialogOpen(true);
-        break;
-      case "groups":
-        setGroupManagementDialogOpen(true);
-        break;
-      case "cookieBot":
-        setCookieBotDialogOpen(true);
-        break;
-      case "agent":
-        setAgentDialogOpen(true);
-        break;
-      case "integrations":
-        setIntegrationsDialogOpen(true);
-        break;
-      case "import":
-        setImportProfileDialogOpen(true);
-        break;
-      case "vpns":
-        // VPNs share the proxy management page; pre-select the VPN tab so
-        // the user lands directly on the right list.
-        setProxyManagementInitialTab("vpns");
-        setProxyManagementDialogOpen(true);
-        break;
-      case "account":
-        setAccountDialogOpen(true);
-        break;
-      case "trash":
-        setTrashPageOpen(true);
-        break;
-      case "shortcuts":
-      case "previews":
-        // Plain page render — nothing else to open.
-        break;
-    }
-  }, []);
+      setCurrentPage(page);
+      switch (page) {
+        case "profiles":
+          break;
+        case "settings":
+          setSettingsDialogOpen(true);
+          break;
+        case "proxies":
+          setProxyManagementInitialTab("proxies");
+          setProxyManagementDialogOpen(true);
+          break;
+        case "extensions":
+          setExtensionManagementInitialTab("catalog");
+          setExtensionManagementDialogOpen(true);
+          break;
+        case "groups":
+          setGroupManagementDialogOpen(true);
+          break;
+        case "cookieBot":
+          setCookieBotDialogOpen(true);
+          break;
+        case "agent":
+          setAgentDialogOpen(true);
+          break;
+        case "integrations":
+          setIntegrationsDialogOpen(true);
+          break;
+        case "import":
+          setImportProfileDialogOpen(true);
+          break;
+        case "vpns":
+          // VPNs share the proxy management page; pre-select the VPN tab so
+          // the user lands directly on the right list.
+          setProxyManagementInitialTab("vpns");
+          setProxyManagementDialogOpen(true);
+          break;
+        case "account":
+          setAccountDialogOpen(true);
+          break;
+        case "trash":
+          setTrashPageOpen(true);
+          break;
+        case "shortcuts":
+        case "previews":
+          // Plain page render — nothing else to open.
+          break;
+      }
+    },
+    [cookieBotAvailable, agent.entitled, cloudUser],
+  );
 
   const handleRailNavigate = useCallback(
     (page: AppPage) => {
@@ -823,12 +811,10 @@ export default function Home() {
     !welcomeOpen &&
     launchTour === "off" &&
     !termsLoading &&
-    termsAccepted === true &&
-    !commercialTrialModalOpen;
+    termsAccepted === true;
   const tipsFlow = useTips({
     cloudUser,
     accountLoading: cloudAuthLoading,
-    loggedInAt: cloudLoggedInAt,
     ready: settledLaunch,
     inlineHeld: agentIntroDue || agentIntroActive,
     usage: tipUsage,
@@ -969,7 +955,11 @@ export default function Home() {
           // Mod+E: flip extensions↔groups tab inside the dialog when already there.
           if (currentPage === "extensions") {
             setExtensionManagementInitialTab((cur) =>
-              cur === "extensions" ? "groups" : "extensions",
+              cur === "catalog"
+                ? "extensions"
+                : cur === "extensions"
+                  ? "groups"
+                  : "catalog",
             );
           } else {
             handleRailNavigate("extensions");
@@ -3183,6 +3173,8 @@ export default function Home() {
             onOpenFeedback={() => {
               setFeedbackDialogOpen(true);
             }}
+            cookieBotAvailable={cookieBotAvailable}
+            agentAvailable={agent.entitled || canUseRemoteControl(cloudUser)}
             cookieBotRunning={Object.keys(cookieBotLiveSessions).length > 0}
             agentRequests={
               agentConsole.openRequests.length + agentInbox.waits.length
@@ -3268,7 +3260,6 @@ export default function Home() {
                     onRunAgentTask={
                       agent.entitled ? handleRunAgentTask : undefined
                     }
-                    bulkActionsUnlocked={automationUnlocked}
                     onBulkExtensionGroupAssignment={
                       handleBulkExtensionGroupAssignment
                     }
@@ -3319,7 +3310,6 @@ export default function Home() {
                   <ProfilePreviewsPage
                     profiles={profiles}
                     runningProfileIds={runningProfiles}
-                    unlocked={automationUnlocked}
                   />
                 </div>
               )}
@@ -3388,7 +3378,8 @@ export default function Home() {
                   onClose={() => {
                     closeSubPage(() => setExtensionManagementDialogOpen(false));
                   }}
-                  limitedMode={false}
+                  key={extensionManagementInitialTab}
+                  onCreateProfile={teamReadOnly ? undefined : openCreateProfile}
                   subPage={currentPage === "extensions"}
                   initialTab={extensionManagementInitialTab}
                 />
@@ -3418,12 +3409,6 @@ export default function Home() {
                     cloudUser={cloudUser}
                     onOpenProfileSync={handleOpenProfileSyncDialog}
                     onAssignProxy={handleAssignProfilesToProxy}
-                    onOpenSignIn={() => {
-                      closeSubPage(() => {
-                        setCookieBotDialogOpen(false);
-                        setDeviceCodeDialogOpen(true);
-                      });
-                    }}
                   />
                 </Suspense>
               )}
@@ -3631,7 +3616,6 @@ export default function Home() {
               !welcomeOpen &&
               launchTour === "off" &&
               termsAccepted === true &&
-              !commercialTrialModalOpen &&
               tipsFlow.pageTip === null
             }
             visible={currentPage === "profiles"}
@@ -3661,18 +3645,6 @@ export default function Home() {
           onAction={runTipAction}
           onShowMe={(id) => {
             goToProfilesThen(() => tipsFlow.showOnPage(id));
-          }}
-        />
-        <PaidWelcomeDialog
-          open={tipsFlow.paidWelcome.open}
-          plan={tipsFlow.paidWelcome.plan}
-          tips={tipsFlow.planTips}
-          onOpenChange={(open) => {
-            if (!open) tipsFlow.dismissPaidWelcome();
-          }}
-          onOpenTip={(id) => {
-            tipsFlow.dismissPaidWelcome();
-            openTips(id);
           }}
         />
 
@@ -3868,7 +3840,7 @@ export default function Home() {
             setSyncConfigDialogOpen(false);
             void checkSelfHostedSync();
             if (loginOccurred) {
-              setSyncAllDialogOpen(true);
+              navigateNow("account");
             }
           }}
           onLoginStarted={() => {
@@ -3888,18 +3860,11 @@ export default function Home() {
             onClose={(loginOccurred) => {
               setDeviceCodeDialogOpen(false);
               if (loginOccurred) {
-                setSyncAllDialogOpen(true);
+                navigateNow("account");
               }
             }}
           />
         )}
-
-        <SyncAllDialog
-          isOpen={syncAllDialogOpen}
-          onClose={() => {
-            setSyncAllDialogOpen(false);
-          }}
-        />
 
         <ProfileSyncDialog
           isOpen={profileSyncDialogOpen}
@@ -3917,12 +3882,6 @@ export default function Home() {
         <WayfernTermsDialog
           isOpen={!termsLoading && termsAccepted === false}
           onAccepted={checkTerms}
-        />
-
-        {/* Commercial Trial Modal - shown once when trial expires (skip for paid users) */}
-        <CommercialTrialModal
-          isOpen={commercialTrialModalOpen}
-          onClose={checkTrialStatus}
         />
 
         <WindowResizeWarningDialog

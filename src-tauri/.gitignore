@@ -13,4 +13,5 @@
 /runtime/firefox/*
 /runtime/WebView2/*
 /runtime/optional/*
+/runtime/chromium/*
 !/runtime/*/.gitkeep

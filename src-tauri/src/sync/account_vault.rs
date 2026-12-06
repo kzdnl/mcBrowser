@@ -43,6 +43,21 @@ async fn fetch() -> Result<Option<Envelope>, String> {
   .map_err(|e| e.to_error_json())
 }
 
+#[tauri::command]
+pub async fn cloud_account_vault_state() -> Result<&'static str, String> {
+  if !own_account().await {
+    return Err(crate::backend_error("CLOUD_NOT_SIGNED_IN"));
+  }
+  if unlocked() {
+    return Ok("ready");
+  }
+  Ok(if fetch().await?.is_some() {
+    "locked"
+  } else {
+    "new"
+  })
+}
+
 pub(crate) async fn verify(password: &str) -> Result<bool, String> {
   let envelope = fetch()
     .await?

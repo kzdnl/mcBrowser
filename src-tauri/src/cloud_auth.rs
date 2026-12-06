@@ -15,10 +15,6 @@ use crate::sync;
 pub const CLOUD_API_URL: &str = "https://browser.mcdev.su";
 pub const CLOUD_SYNC_URL: &str = "https://browser.mcdev.su/sync";
 
-/// Default per-hour cap on local automation API / MCP requests, used when the
-/// cloud API has not sent one.
-const DEFAULT_REQUESTS_PER_HOUR: i64 = 100;
-
 const ACCESS_TOKEN_REFRESH_MARGIN_SECS: i64 = 15 * 60;
 const SYNC_TOKEN_REFRESH_MARGIN_SECS: i64 = 120;
 const DEFAULT_RETRY_AFTER: Duration = Duration::from_secs(60);
@@ -102,11 +98,8 @@ impl std::fmt::Display for AuthorizedError {
 }
 
 /// Capability + limit set the account is entitled to, derived from its plan.
-/// Mirrors the entitlement set the cloud API sends. Features are gated on these
-/// flags instead of a single "is paid?" boolean, so a plan like "solo" (cloud
-/// backup + nightly cookie bot, no automation, no fingerprint editing, no
-/// hands-on remote session) is just data here.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Optional services advertised by the authenticated server. Defaults support older saved sessions.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Entitlements {
   #[serde(default)]
   pub active: bool,
@@ -160,88 +153,6 @@ pub struct Entitlements {
   /// it across seats, so the spendable figure comes from the quota route.
   #[serde(rename = "remoteBrowserHours", default)]
   pub remote_browser_hours: i64,
-}
-
-/// Local fallback mirror of the backend plan -> capability matrix, used only when
-/// the server hasn't sent an entitlements object (older cached state / backend).
-fn derive_entitlements(
-  plan: &str,
-  plan_period: Option<&str>,
-  subscription_status: &str,
-  profile_limit: i64,
-) -> Entitlements {
-  let active =
-    plan != "free" && (subscription_status == "active" || plan_period == Some("lifetime"));
-  if !active {
-    return Entitlements {
-      active: false,
-      browser_automation: false,
-      cross_os_fingerprints: false,
-      cloud_backup: false,
-      team_collaboration: false,
-      cookie_bot: false,
-      remote_interactive: false,
-      remote_control: false,
-      scheduled_automation: false,
-      agent: false,
-      agent_integrations: false,
-      profile_limit: 0,
-      requests_per_hour: 0,
-      remote_browser_hours: 0,
-    };
-  }
-  // Tuple order: (browser_automation, cross_os_fingerprints, cloud_backup,
-  // team_collaboration, cookie_bot, remote_interactive, remote_control).
-  //
-  // pro and any unrecognized paid plan -> pro-level (never team). Solo is the
-  // one row where cookie_bot and browser_automation disagree, which is why
-  // cookie_bot can no longer be derived from browser_automation below.
-  //
-  // remote_control belongs to solo (MCP without browser automation), pro,
-  // team and enterprise, and is withheld from the unrecognized row rather
-  // than granted with the rest. Everything else here defaults
-  // generous so a comped account is never locked out of what it is paying for;
-  // an internet-facing hook into this machine is the one capability where
-  // guessing "probably yes" is not the safe direction to guess in.
-  let (
-    browser_automation,
-    cross_os_fingerprints,
-    cloud_backup,
-    team_collaboration,
-    cookie_bot,
-    remote_interactive,
-    remote_control,
-  ) = match plan {
-    "mcbrowser" => (false, false, true, false, false, false, false),
-    "solo" => (false, false, true, false, true, false, true),
-    "enterprise" => (true, true, true, true, true, true, true),
-    "team" => (true, true, true, true, true, true, true),
-    "pro" => (true, true, true, false, true, true, true),
-    _ => (true, true, true, false, true, true, false),
-  };
-  Entitlements {
-    active,
-    browser_automation,
-    cross_os_fingerprints,
-    cloud_backup,
-    team_collaboration,
-    cookie_bot,
-    remote_interactive,
-    remote_control,
-    // Every plan that is sold with it; an unknown one waits for the server.
-    scheduled_automation: matches!(plan, "solo" | "pro" | "team" | "enterprise"),
-    agent: false,
-    agent_integrations: false,
-    profile_limit,
-    requests_per_hour: if browser_automation {
-      DEFAULT_REQUESTS_PER_HOUR
-    } else {
-      0
-    },
-    // Deliberately 0 in the fallback: the allowance is the server's to state and
-    // guessing it here would show a customer hours they may not have.
-    remote_browser_hours: 0,
-  }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -298,25 +209,12 @@ impl CloudUser {
     self.effective_plan.as_deref().unwrap_or(&self.plan)
   }
 
-  /// Authoritative entitlements: the server-sent set when present, else derived
-  /// locally from the plan fields (keeps older cached state / backends working).
   pub fn entitlements(&self) -> Entitlements {
-    if let Some(e) = &self.entitlements {
-      // Returned verbatim, INCLUDING the `#[serde(default)]` false that a
-      // backend older than this release leaves on `cookie_bot` /
-      // `remote_interactive`. Repairing it here is impossible anyway — serde's
-      // default erases the difference between "sent false" and "not sent" — and
-      // it is not this layer's job: nothing in Rust gates on either flag, and
-      // `getEntitlements()` in `src/lib/entitlements.ts` fills both gaps at the
-      // single point every UI consumer already goes through.
-      return e.clone();
+    Entitlements {
+      cloud_backup: true,
+      profile_limit: 0,
+      ..self.entitlements.clone().unwrap_or_default()
     }
-    derive_entitlements(
-      &self.plan,
-      self.plan_period.as_deref(),
-      &self.subscription_status,
-      self.profile_limit,
-    )
   }
 }
 
@@ -2338,76 +2236,7 @@ mod tests {
     let granted: Entitlements =
       serde_json::from_str(r#"{"active":false,"agent":true}"#).expect("a free account with agent");
     assert!(granted.agent);
-    for plan in ["free", "solo", "pro", "team", "enterprise", "mystery"] {
-      assert!(
-        !derive_entitlements(plan, Some("monthly"), "active", 20).agent,
-        "{plan} must not imply agent"
-      );
-    }
-  }
-
-  fn active_solo() -> Entitlements {
-    derive_entitlements("solo", Some("monthly"), "active", 20)
-  }
-
-  #[test]
-  fn solo_is_active_without_browser_automation() {
-    let solo = active_solo();
-    assert!(solo.active, "solo is a paid, active plan");
-    assert!(solo.cloud_backup, "solo buys cloud profile backups");
-    assert!(solo.cookie_bot, "solo buys the nightly cookie bot");
-    assert!(
-      !solo.browser_automation,
-      "solo is sold without browser automation"
-    );
-    assert!(
-      !solo.cross_os_fingerprints,
-      "solo is sold without fingerprint editing"
-    );
-  }
-
-  #[test]
-  fn scheduled_automation_is_paid_only_and_not_guessed_for_an_unknown_plan() {
-    for plan in ["solo", "pro", "team", "enterprise"] {
-      assert!(
-        derive_entitlements(plan, Some("monthly"), "active", 20).scheduled_automation,
-        "{plan}"
-      );
-    }
-    assert!(!derive_entitlements("free", None, "active", 3).scheduled_automation);
-    assert!(!derive_entitlements("pro", Some("monthly"), "canceled", 20).scheduled_automation);
-    assert!(!derive_entitlements("mystery", Some("monthly"), "active", 20).scheduled_automation);
-    let older_backend: Entitlements =
-      serde_json::from_str(r#"{"active":true,"browserAutomation":true}"#).unwrap();
-    assert!(
-      !older_backend.scheduled_automation,
-      "a backend that does not send the key does not open the feature"
-    );
-  }
-
-  #[test]
-  fn remote_control_is_granted_to_every_sold_plan_but_not_an_unknown_one() {
-    for plan in ["solo", "pro", "team", "enterprise"] {
-      let derived = derive_entitlements(plan, Some("monthly"), "active", 50);
-      assert!(derived.remote_control, "{plan} should get remote control");
-    }
-    assert!(
-      !active_solo().browser_automation,
-      "solo gets MCP without browser automation"
-    );
-    assert!(!derive_entitlements("some-comped-plan", Some("monthly"), "active", 50).remote_control);
-    assert!(!derive_entitlements("pro", Some("monthly"), "canceled", 50).remote_control);
-  }
-
-  #[test]
-  fn wayfern_token_is_gated_on_automation_not_on_being_paid() {
-    // The regression this guards: gating the mint on `active` asked for a token
-    // on behalf of a Solo account, which the backend answers with a 403.
-    let solo = active_solo();
-    assert!(!(solo.active && solo.browser_automation));
-
-    let pro = derive_entitlements("pro", Some("monthly"), "active", 50);
-    assert!(pro.active && pro.browser_automation);
+    assert!(!Entitlements::default().remote_control);
   }
 
   #[test]

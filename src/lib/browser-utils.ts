@@ -10,7 +10,6 @@ import {
   FaApple,
   FaChrome,
   FaEdge,
-  FaExclamationTriangle,
   FaFire,
   FaFirefox,
   FaLinux,
@@ -29,6 +28,12 @@ export function getBrowserDisplayName(browserType: string): string {
   const browserNames: Record<string, string> = {
     wayfern: "Wayfern",
     firefox: "Firefox",
+    chromium: "Chromium",
+    chrome: "Google Chrome",
+    edge: "Microsoft Edge",
+    brave: "Brave",
+    yandex: "Yandex Browser",
+    vivaldi: "Vivaldi",
   };
 
   return browserNames[browserType] || browserType;
@@ -40,14 +45,7 @@ export function getBrowserDisplayName(browserType: string): string {
  * Other browsers get a warning icon to indicate they're not anti-detect
  */
 export function getBrowserIcon(browserType: string) {
-  switch (browserType) {
-    case "firefox":
-      return FaFirefox;
-    case "wayfern":
-      return FaChrome;
-    default:
-      return FaExclamationTriangle;
-  }
+  return getSourceBrowserIcon(browserType);
 }
 
 /** Source browsers are identities, not warnings about the destination runtime. */

@@ -45,7 +45,7 @@ fn team_context(role: TeamRole) -> UserContext {
   UserContext {
     mode: Mode::Cloud,
     prefix: OWNER_PREFIX.to_string(),
-    profile_limit: 0.0,
+
     sub: None,
     team_role: Some(role),
     group_ids: None,
@@ -233,7 +233,7 @@ fn limited() -> UserContext {
   UserContext {
     mode: Mode::Cloud,
     prefix: OWNER_PREFIX.to_string(),
-    profile_limit: 0.0,
+
     sub: None,
     team_role: Some(TeamRole::Member),
     group_ids: Some(vec!["g1".to_string()]),
@@ -487,146 +487,6 @@ async fn a_launcher_and_a_root_that_is_not_one_profile_are_refused() {
   }
 }
 
-// --- the profile limit -------------------------------------------------------
-
-fn cloud_with_limit() -> UserContext {
-  UserContext {
-    mode: Mode::Cloud,
-    prefix: OWNER_PREFIX.to_string(),
-    profile_limit: 2.0,
-    sub: Some("u1".to_string()),
-    team_role: None,
-    group_ids: None,
-  }
-}
-
-fn with_stored_profiles(ids: &[&str]) -> SyncService {
-  let ids: Vec<String> = ids.iter().map(|id| id.to_string()).collect();
-  service_with(Arc::new(MemoryStore {
-    list_hook: Some(Box::new(move |input| {
-      if input.prefix.as_deref() == Some(&format!("{OWNER_PREFIX}profiles/")) {
-        ListOutput {
-          common_prefixes: ids
-            .iter()
-            .map(|id| format!("{OWNER_PREFIX}profiles/{id}/"))
-            .collect(),
-          ..Default::default()
-        }
-      } else {
-        ListOutput::default()
-      }
-    })),
-    ..Default::default()
-  }))
-}
-
-#[tokio::test]
-async fn a_full_plan_keeps_syncing_its_profiles_and_settings_but_adds_none() {
-  let service = with_stored_profiles(&["p1", "p2"]);
-  let ctx = cloud_with_limit();
-  for key in [
-    "profiles/p1/files/Default/Cookies",
-    "profiles/p2/metadata.json",
-    "proxies/x.json",
-    "groups/g.json",
-  ] {
-    service
-      .presign_upload(&body(json!({ "key": key })), &ctx, ORIGIN)
-      .await
-      .unwrap();
-  }
-  let error = service
-    .presign_upload(
-      &body(json!({ "key": "profiles/p3/metadata.json" })),
-      &ctx,
-      ORIGIN,
-    )
-    .await
-    .unwrap_err();
-  assert_eq!(error.status(), 403);
-  assert_eq!(
-    error.body()["message"],
-    json!("Profile limit reached (2). Upgrade your plan for more profiles.")
-  );
-  let error = service
-    .presign_upload_batch(
-      &body(
-        json!({ "items": [{ "key": "profiles/p1/files/a" }, { "key": "profiles/p3/files/a" }] }),
-      ),
-      &ctx,
-      ORIGIN,
-    )
-    .await
-    .unwrap_err();
-  assert_eq!(error.status(), 403);
-}
-
-#[tokio::test]
-async fn a_batch_counts_its_new_profiles_together() {
-  let service = with_stored_profiles(&["p1"]);
-  let ctx = cloud_with_limit();
-  service
-    .presign_upload_batch(
-      &body(
-        json!({ "items": [{ "key": "profiles/p2/files/a" }, { "key": "profiles/p2/files/b" }] }),
-      ),
-      &ctx,
-      ORIGIN,
-    )
-    .await
-    .unwrap();
-  let error = service
-    .presign_upload_batch(
-      &body(
-        json!({ "items": [{ "key": "profiles/p2/files/a" }, { "key": "profiles/p3/files/a" }] }),
-      ),
-      &ctx,
-      ORIGIN,
-    )
-    .await
-    .unwrap_err();
-  assert_eq!(error.status(), 403);
-}
-
-#[tokio::test]
-async fn the_profile_limit_applies_in_the_cloud_only() {
-  let service = with_stored_profiles(&["p1", "p2", "p3"]);
-  let ctx = cloud_with_limit();
-  assert_eq!(
-    service
-      .presign_upload(&body(json!({ "key": "profiles/p1/files/a" })), &ctx, ORIGIN)
-      .await
-      .unwrap_err()
-      .status(),
-    403
-  );
-  service
-    .presign_upload(&body(json!({ "key": "proxies/x.json" })), &ctx, ORIGIN)
-    .await
-    .unwrap();
-  service
-    .presign_upload(
-      &body(json!({ "key": "profiles/p9/files/a" })),
-      &UserContext::self_hosted(),
-      ORIGIN,
-    )
-    .await
-    .unwrap();
-  service
-    .presign_upload(
-      &body(json!({ "key": "profiles/p9/files/a" })),
-      &UserContext {
-        mode: Mode::Account,
-        ..ctx
-      },
-      ORIGIN,
-    )
-    .await
-    .unwrap();
-}
-
-// --- request bodies the original read loosely ------------------------------
-
 #[tokio::test]
 async fn missing_fields_fail_as_they_did() {
   let store = Arc::new(MemoryStore::default());
@@ -691,67 +551,4 @@ async fn presigned_uploads_echo_only_the_metadata_sync_uses() {
   assert!(url.contains("X-Amz-SignedHeaders=host%3Bx-amz-meta-updated-at&"));
   assert!(url.ends_with("&x-id=PutObject"));
   assert!(!url.contains("checksum"));
-}
-
-/// Profile ages survive the migration's rewrite: cleanup still removes the
-/// newest excess profiles, not the ones the migration touched last.
-#[tokio::test]
-async fn cleanup_orders_migrated_profiles_by_their_time_before_the_migration() {
-  let raw = Arc::new(MemoryStore::default());
-  // Created oldest first; key order is the reverse, and the migration walks
-  // keys in order, so it rewrites the newest profile first.
-  for id in ["pd", "pc", "pb", "pa"] {
-    raw.set(&format!("users/u1/profiles/{id}/metadata.json"), "{}");
-  }
-  let keyring = Arc::new(
-    crate::at_rest::Keyring::parse("k1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=").unwrap(),
-  );
-  let options = crate::migrate::Options {
-    concurrency: 1,
-    ..Default::default()
-  };
-  let report = crate::migrate::migrate(raw.clone(), keyring.clone(), &options)
-    .await
-    .unwrap();
-  assert_eq!(report.sealed, 4);
-  let sealed = crate::served_store(raw.clone(), Some(&keyring));
-  let service = service_on(sealed, Some(TransferSigner::new(&keyring)));
-  let out = service.cleanup_excess_profiles("u1", 2).await.unwrap();
-  assert_eq!(out["deletedProfiles"], json!(["pa", "pb"]));
-}
-
-/// After a rollback (sealed, unsealed, key removed) profile ages are still
-/// the ones from before any rewrite.
-#[tokio::test]
-async fn cleanup_keeps_the_original_order_after_a_rollback() {
-  let raw = Arc::new(MemoryStore::default());
-  for id in ["pd", "pc", "pb", "pa"] {
-    raw.set(&format!("users/u1/profiles/{id}/metadata.json"), "{}");
-  }
-  let sealing = Arc::new(
-    crate::at_rest::Keyring::parse("k1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=").unwrap(),
-  );
-  let options = crate::migrate::Options {
-    concurrency: 1,
-    ..Default::default()
-  };
-  crate::migrate::migrate(raw.clone(), sealing, &options)
-    .await
-    .unwrap();
-  let unsealing = Arc::new(
-    crate::at_rest::Keyring::parse("unseal,k1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
-      .unwrap(),
-  );
-  let unseal = crate::migrate::Options {
-    unseal: true,
-    ..options
-  };
-  let report = crate::migrate::migrate(raw.clone(), unsealing, &unseal)
-    .await
-    .unwrap();
-  assert_eq!(report.unsealed, 4);
-  // The key is gone: the plain service, as the server runs without it.
-  let service = service_on(crate::served_store(raw.clone(), None), None);
-  let out = service.cleanup_excess_profiles("u1", 2).await.unwrap();
-  assert_eq!(out["deletedProfiles"], json!(["pa", "pb"]));
 }

@@ -219,51 +219,6 @@ test("fresh app renders, completes onboarding, persists settings, and never touc
       const quiet = await app.invoke("set_tips_auto_show", { enabled: false });
       assert.equal(quiet.auto_show, false);
       assert.equal(quiet.auto_due, false);
-      assert.equal(
-        await app.invoke("observe_cloud_plan", {
-          userId: "acct-free",
-          paid: false,
-          freshLogin: true,
-        }),
-        false,
-        "a free account is never greeted",
-      );
-      assert.equal(
-        await app.invoke("observe_cloud_plan", {
-          userId: "acct-free",
-          paid: true,
-          freshLogin: false,
-        }),
-        true,
-        "free to paid is the upgrade the welcome exists for",
-      );
-      assert.equal(
-        await app.invoke("observe_cloud_plan", {
-          userId: "acct-free",
-          paid: true,
-          freshLogin: true,
-        }),
-        false,
-        "and it is greeted once",
-      );
-      assert.equal(
-        await app.invoke("observe_cloud_plan", {
-          userId: "acct-web",
-          paid: true,
-          freshLogin: true,
-        }),
-        true,
-        "a paid account first seen right after signing in came from checkout",
-      );
-      assert.equal(
-        await app.invoke("observe_cloud_plan", {
-          userId: "acct-old",
-          paid: true,
-          freshLogin: false,
-        }),
-        false,
-        "a paid account in an old session is not new to its plan",
-      );
 
       await app.restart();
       const afterRestart = await app.invoke("get_app_settings");

@@ -37,8 +37,6 @@ pub struct UserContext {
   /// The effective namespace: `""` for self-hosted, else the user's own
   /// `users/{sub}/` or, for a team member, the team owner's.
   pub prefix: String,
-  /// 0 is unlimited.
-  pub profile_limit: f64,
   pub sub: Option<String>,
   pub team_role: Option<TeamRole>,
   /// The profile groups this member may reach, when the owner limited them.
@@ -51,7 +49,7 @@ impl UserContext {
     Self {
       mode: Mode::SelfHosted,
       prefix: String::new(),
-      profile_limit: 0.0,
+
       sub: None,
       team_role: None,
       group_ids: None,
@@ -90,16 +88,11 @@ fn single_segment(s: &str) -> bool {
 
 /// A user's effective namespace: their own, or for a team member the shared
 /// owner namespace with the team's role, group access and limit.
-pub fn scoped_context(
-  mode: Mode,
-  sub: &str,
-  profile_limit: f64,
-  scope: Option<&TeamScope>,
-) -> UserContext {
+pub fn scoped_context(mode: Mode, sub: &str, scope: Option<&TeamScope>) -> UserContext {
   let mut context = UserContext {
     mode,
     prefix: format!("users/{sub}/"),
-    profile_limit,
+
     sub: Some(sub.to_string()),
     team_role: None,
     group_ids: None,
@@ -127,11 +120,6 @@ pub fn scoped_context(
         .map(str::to_string)
         .collect(),
     );
-  }
-  if let Some(limit) = scope.get("teamProfileLimit").and_then(Value::as_f64)
-    && limit > 0.0
-  {
-    context.profile_limit = limit;
   }
   context
 }
@@ -229,7 +217,6 @@ impl Guard {
           return Ok(scoped_context(
             Mode::Account,
             &account.sub,
-            account.profile_limit,
             account.team.as_ref(),
           ));
         }
@@ -281,10 +268,6 @@ impl Guard {
     // A team member's requests are scoped to the shared team owner namespace.
     // The JWT carries no team data: the backend is the only authority. On any
     // resolver error this fails closed, to the user's own namespace.
-    let own_limit = claims
-      .get("profileLimit")
-      .and_then(Value::as_f64)
-      .unwrap_or(0.0);
     let mut scope = None;
     if let Some(backend) = self.backend.as_ref().filter(|_| !sub.is_empty()) {
       match backend.team_scope(&sub).await {
@@ -295,7 +278,7 @@ impl Guard {
         ),
       }
     }
-    let mut context = scoped_context(Mode::Cloud, &sub, own_limit, scope.as_ref());
+    let mut context = scoped_context(Mode::Cloud, &sub, scope.as_ref());
     if scope.is_none() {
       context.prefix = own_prefix;
     }
@@ -320,7 +303,7 @@ fn account_jwt_context(
     .and_then(Value::as_str)
     .ok_or("Missing account id")?;
   let id = uuid::Uuid::parse_str(sub).map_err(|_| "Invalid account id")?;
-  Ok(scoped_context(Mode::Cloud, &id.to_string(), 0.0, None))
+  Ok(scoped_context(Mode::Cloud, &id.to_string(), None))
 }
 
 fn is_user_namespace(prefix: &str) -> bool {
@@ -344,21 +327,19 @@ mod tests {
       "role": "superuser",
       "groupIds": ["g1", "bad/id", 7]
     }));
-    let context = scoped_context(Mode::Cloud, "u1", 5.0, Some(&scope));
+    let context = scoped_context(Mode::Cloud, "u1", Some(&scope));
     assert_eq!(context.prefix, "users/owner-1/");
-    assert_eq!(context.profile_limit, 50.0);
     assert_eq!(context.team_role, Some(TeamRole::Member));
     assert_eq!(context.group_ids, Some(vec!["g1".to_string()]));
 
     let every_group = TeamScope(json!({ "ownerId": "o", "role": "launcher", "groupIds": null }));
-    let context = scoped_context(Mode::Account, "u1", 5.0, Some(&every_group));
+    let context = scoped_context(Mode::Account, "u1", Some(&every_group));
     assert_eq!(context.team_role, Some(TeamRole::Launcher));
     assert_eq!(context.group_ids, None);
-    assert_eq!(context.profile_limit, 5.0);
 
     let malformed = TeamScope(json!({ "ownerId": "a/b" }));
     assert_eq!(
-      scoped_context(Mode::Cloud, "u1", 5.0, Some(&malformed)).prefix,
+      scoped_context(Mode::Cloud, "u1", Some(&malformed)).prefix,
       "users/u1/"
     );
   }

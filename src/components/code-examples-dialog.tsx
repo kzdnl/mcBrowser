@@ -18,7 +18,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ProBadge } from "@/components/ui/pro-badge";
 import { SECTION_LABEL_CLASS } from "@/components/ui/settings-panel";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
 import type { SnippetLanguage } from "@/lib/api-examples";
@@ -154,7 +153,6 @@ export function CodeExamplesDialog({
                     <span className="min-w-0 flex-1 truncate">
                       {example.title}
                     </span>
-                    {example.paid && <ProBadge />}
                   </TabsPrimitive.Trigger>
                 );
               })}

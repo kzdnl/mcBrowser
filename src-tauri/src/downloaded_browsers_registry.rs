@@ -140,9 +140,10 @@ impl DownloadedBrowsersRegistry {
   pub fn is_browser_downloaded(&self, browser: &str, version: &str) -> bool {
     use crate::browser::{create_browser, BrowserType};
 
-    if browser == "firefox" {
-      return create_browser(BrowserType::Firefox)
-        .is_version_downloaded(version, &crate::app_dirs::binaries_dir());
+    if let Ok(kind @ (BrowserType::Firefox | BrowserType::Chromium(_))) =
+      BrowserType::from_str(browser)
+    {
+      return create_browser(kind).is_version_downloaded(version, &crate::app_dirs::binaries_dir());
     }
 
     // First check if browser is registered
@@ -859,7 +860,7 @@ impl DownloadedBrowsersRegistry {
 
     for profile in profiles {
       // Firefox acquires its verified runtime only when a person opens a profile.
-      if profile.browser == "firefox"
+      if crate::native_browser::supports(&profile.browser)
         || (profile.browser == "wayfern" && crate::api_client::wayfern_manifest().is_none())
       {
         continue;

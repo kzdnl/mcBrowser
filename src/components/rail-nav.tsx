@@ -283,6 +283,8 @@ interface RailNavProps {
    * see from where you are standing may as well not be observable at all.
    */
   cookieBotRunning?: boolean;
+  cookieBotAvailable: boolean;
+  agentAvailable: boolean;
   /** Open agent questions and help requests waiting for the person. */
   agentRequests?: number;
 }
@@ -461,6 +463,8 @@ export function RailNav({
   onOpenAbout,
   onOpenTips,
   onOpenFeedback,
+  cookieBotAvailable,
+  agentAvailable,
   cookieBotRunning = false,
   agentRequests = 0,
 }: RailNavProps) {
@@ -564,6 +568,11 @@ export function RailNav({
 
       <div className="flex min-h-0 w-full scrollbar-none flex-col items-center gap-1 overflow-y-auto [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden [@media(max-height:460px)]:gap-0.5">
         {TOP_ITEMS.map(({ page, labelKey, anchor }) => {
+          if (
+            (page === "cookieBot" && !cookieBotAvailable) ||
+            (page === "agent" && !agentAvailable)
+          )
+            return null;
           const Icon = PAGE_ICONS[page];
           const active =
             currentPage === page ||

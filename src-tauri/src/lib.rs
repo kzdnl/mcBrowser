@@ -194,7 +194,6 @@ mod extraction;
 mod feedback;
 mod file_stamp;
 mod fingerprint_consistency;
-mod firefox;
 mod fs_secure;
 mod geoip_downloader;
 mod geolocation;
@@ -206,6 +205,7 @@ mod indexed_db;
 mod ip_utils;
 mod launch_gate;
 mod launch_gate_prefs;
+mod native_browser;
 
 mod log_redaction;
 pub mod log_streak;
@@ -257,7 +257,6 @@ mod autostart;
 mod cloud_api;
 pub mod cloud_auth;
 mod cloud_errors;
-mod commercial_license;
 mod cookie_bot;
 mod cookie_bot_exit;
 mod cookie_health;
@@ -328,8 +327,8 @@ use downloader::{cancel_download, download_browser};
 use settings_manager::{
   complete_onboarding, dismiss_window_resize_warning, get_app_settings, get_onboarding_completed,
   get_sync_settings, get_system_info, get_system_language, get_table_preferences, get_tips_state,
-  get_window_resize_warning_dismissed, mark_tip_seen, note_tip_feature_used, observe_cloud_plan,
-  open_log_directory, read_log_files, release_inline_tip, save_app_settings, save_sync_settings,
+  get_window_resize_warning_dismissed, mark_tip_seen, note_tip_feature_used, open_log_directory,
+  read_log_files, release_inline_tip, save_app_settings, save_sync_settings,
   save_table_preferences, set_tips_auto_show, show_inline_tip,
 };
 
@@ -785,27 +784,6 @@ async fn accept_wayfern_terms() -> Result<(), String> {
   wayfern_terms::WayfernTermsManager::instance()
     .accept_terms()
     .await
-}
-
-#[tauri::command]
-async fn get_commercial_trial_status(
-  app_handle: tauri::AppHandle,
-) -> Result<commercial_license::TrialStatus, String> {
-  commercial_license::CommercialLicenseManager::instance()
-    .get_trial_status(&app_handle)
-    .await
-}
-
-#[tauri::command]
-async fn acknowledge_trial_expiration(app_handle: tauri::AppHandle) -> Result<(), String> {
-  commercial_license::CommercialLicenseManager::instance()
-    .acknowledge_expiration(&app_handle)
-    .await
-}
-
-#[tauri::command]
-fn has_acknowledged_trial_expiration(app_handle: tauri::AppHandle) -> Result<bool, String> {
-  commercial_license::CommercialLicenseManager::instance().has_acknowledged(&app_handle)
 }
 
 #[derive(serde::Deserialize)]
@@ -3590,6 +3568,7 @@ pub fn run_with_builder(
       proxy_rotation::rotate_proxy_ip,
       proxy_rotation::rotate_proxy_ips,
       check_browser_status,
+      native_browser::available_profile_browsers,
       kill_browser_profile,
       browser_runner::get_profile_debug_endpoint,
       network_capture::start_network_capture,
@@ -3617,7 +3596,6 @@ pub fn run_with_builder(
       release_inline_tip,
       note_tip_feature_used,
       set_tips_auto_show,
-      observe_cloud_plan,
       clear_all_version_cache_and_refetch,
       is_default_browser,
       open_url_with_profile,
@@ -3735,6 +3713,7 @@ pub fn run_with_builder(
       set_extension_group_sync_enabled,
       get_unsynced_entity_counts,
       enable_sync_for_all_entities,
+      sync::account_vault::cloud_account_vault_state,
       set_e2e_password,
       check_has_e2e_password,
       verify_e2e_password,
@@ -3749,9 +3728,6 @@ pub fn run_with_builder(
       check_wayfern_terms_accepted,
       check_wayfern_downloaded,
       accept_wayfern_terms,
-      get_commercial_trial_status,
-      acknowledge_trial_expiration,
-      has_acknowledged_trial_expiration,
       list_mcp_agents,
       add_mcp_to_agent,
       remove_mcp_from_agent,

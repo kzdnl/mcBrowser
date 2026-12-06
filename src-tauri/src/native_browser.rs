@@ -1,6 +1,8 @@
-//! Interactive, unmodified Firefox with a separate native profile for each mcBrowser profile.
+//! Local interactive browsers with a separate on-disk directory per profile.
+pub mod chromium;
 use crate::browser::BrowserEngineProvider;
 use crate::profile::{BrowserProfile, ProfileManager};
+use chromium::ChromiumBrowser;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -28,6 +30,13 @@ struct Packages {
   #[cfg_attr(target_os = "windows", serde(rename = "win32"))]
   #[cfg_attr(target_os = "linux", serde(rename = "linux"))]
   firefox: Distribution,
+  #[cfg(not(target_os = "linux"))]
+  #[serde(rename = "chromiumVersion")]
+  chromium_version: String,
+  #[cfg(not(target_os = "linux"))]
+  #[cfg_attr(target_os = "macos", serde(rename = "chromiumMac"))]
+  #[cfg_attr(windows, serde(rename = "chromiumWindows"))]
+  chromium: Distribution,
 }
 
 static PACKAGES: std::sync::LazyLock<Packages> = std::sync::LazyLock::new(|| {
@@ -191,18 +200,52 @@ async fn executable(resources: &Path) -> Result<PathBuf, Error> {
   let archive = resources
     .join("runtime/firefox")
     .join(&PACKAGES.firefox.archive);
-  let file_path = archive.clone();
-  if tokio::task::spawn_blocking(move || crate::checksum::sha256_file(&file_path)).await??
-    != PACKAGES.firefox.sha256
-  {
-    return Err("Mozilla Firefox distribution checksum mismatch".into());
-  }
+  verify_archive(&archive, &PACKAGES.firefox.sha256).await?;
   unpack(&archive, work.path(), &stage).await?;
   if !stage.join(EXECUTABLE).is_file() {
     return Err("The verified Firefox package did not contain its executable".into());
   }
   tokio::fs::rename(stage, &installed).await?;
   Ok(installed.join(EXECUTABLE))
+}
+
+async fn verify_archive(archive: &Path, expected: &str) -> Result<(), Error> {
+  let file = archive.to_path_buf();
+  if tokio::task::spawn_blocking(move || crate::checksum::sha256_file(&file)).await?? != expected {
+    return Err("The bundled browser distribution failed its checksum check".into());
+  }
+  Ok(())
+}
+
+pub fn supports(id: &str) -> bool {
+  id == "firefox" || ChromiumBrowser::from_id(id).is_some()
+}
+
+#[derive(serde::Serialize)]
+pub struct BrowserChoice {
+  id: &'static str,
+  name: &'static str,
+  bundled: bool,
+}
+
+#[tauri::command]
+pub fn available_profile_browsers() -> Vec<BrowserChoice> {
+  let mut result = vec![BrowserChoice {
+    id: "firefox",
+    name: "Firefox",
+    bundled: !cfg!(target_os = "linux"),
+  }];
+  result.extend(
+    ChromiumBrowser::ALL
+      .into_iter()
+      .filter(|browser| browser.bundled() || browser.installed().is_some())
+      .map(|browser| BrowserChoice {
+        id: browser.id(),
+        name: browser.name(),
+        bundled: browser.bundled(),
+      }),
+  );
+  result
 }
 
 fn data_path(profile: &BrowserProfile) -> PathBuf {
@@ -212,7 +255,40 @@ fn data_path(profile: &BrowserProfile) -> PathBuf {
   )
 }
 
-fn is_main_process(name: &OsStr, args: &[std::ffi::OsString], path: &Path) -> bool {
+fn is_main_process(browser: &str, name: &OsStr, args: &[std::ffi::OsString], path: &Path) -> bool {
+  if ChromiumBrowser::from_id(browser).is_some() {
+    // All Chromium children carry --type. Some also inherit the profile directory.
+    let mut profile_arg = std::ffi::OsString::from("--user-data-dir=");
+    profile_arg.push(path);
+    return args.contains(&profile_arg)
+      && !args
+        .iter()
+        .any(|arg| arg.to_string_lossy().starts_with("--type="))
+      && name
+        .to_string_lossy()
+        .to_ascii_lowercase()
+        .contains(match browser {
+          "edge" => {
+            if cfg!(target_os = "macos") {
+              "edge"
+            } else {
+              "msedge"
+            }
+          }
+          "brave" => "brave",
+          "yandex" => {
+            if cfg!(windows) {
+              "browser"
+            } else {
+              "yandex"
+            }
+          }
+          "vivaldi" => "vivaldi",
+          "chromium" if cfg!(target_os = "macos") => "chromium",
+          "chromium" if cfg!(target_os = "linux") => "chrom",
+          _ => "chrome",
+        });
+  }
   let name = name.to_string_lossy().to_ascii_lowercase();
   matches!(name.as_str(), "firefox" | "firefox.exe" | "firefox-esr")
     && !args.iter().any(|a| a == "-contentproc")
@@ -234,7 +310,7 @@ pub fn running(profile: &BrowserProfile) -> Option<u32> {
   system
     .processes()
     .iter()
-    .find(|(_, proc)| is_main_process(proc.name(), proc.cmd(), &path))
+    .find(|(_, proc)| is_main_process(&profile.browser, proc.name(), proc.cmd(), &path))
     .map(|(pid, _)| pid.as_u32())
 }
 
@@ -313,12 +389,14 @@ async fn started_pid(
   child: &mut tokio::process::Child,
   _profile: &BrowserProfile,
 ) -> Result<u32, Error> {
-  let pid = child.id().ok_or("Firefox did not return a process ID")?;
+  let pid = child
+    .id()
+    .ok_or("The browser did not return a process ID")?;
   #[cfg(windows)]
   if let Ok(status) = tokio::time::timeout(Duration::from_secs(2), child.wait()).await {
     // The Windows launcher exits after handing this profile to the browser.
     if !status?.success() {
-      return Err("Firefox could not start the selected profile".into());
+      return Err("The browser could not start the selected profile".into());
     }
     return tokio::time::timeout(Duration::from_secs(20), async {
       loop {
@@ -329,7 +407,7 @@ async fn started_pid(
       }
     })
     .await
-    .map_err(|_| "Firefox did not open the selected profile".into());
+    .map_err(|_| "The browser did not open the selected profile".into());
   }
   Ok(pid)
 }
@@ -352,7 +430,7 @@ pub async fn launch(
     .load_settings()
     .map_err(|e| e.to_string())?;
   if settings.require_route_for_launch || settings.ask_route_for_launch {
-    return Err("The connection policy requires a managed route or a route confirmation. Firefox uses the system connection.".into());
+    return Err("The connection policy requires a managed route or a route confirmation. This browser uses the system connection.".into());
   }
   if profile.proxy_id.is_some()
     || profile.vpn_id.is_some()
@@ -363,7 +441,7 @@ pub async fn launch(
     || profile.clear_on_close
     || profile.extension_group_id.is_some()
   {
-    return Err("Firefox uses its native network, extension and history settings. Remove incompatible profile overrides before opening it.".into());
+    return Err("This browser uses its native network, extension and history settings. Remove incompatible profile overrides before opening it.".into());
   }
   let explicit = url.is_some();
   let pages = crate::profile::manager::checked_start_urls(
@@ -371,7 +449,12 @@ pub async fn launch(
       .map(|u| vec![u])
       .unwrap_or_else(|| profile.start_urls.clone()),
   )?;
-  let binary = executable(&app.path().resource_dir()?).await?;
+  let resources = app.path().resource_dir()?;
+  let chromium = ChromiumBrowser::from_id(&profile.browser);
+  let binary = match chromium {
+    Some(engine) => engine.executable(&resources).await?,
+    None => executable(&resources).await?,
+  };
   let current = running(profile);
   let manager = ProfileManager::instance();
   let id = profile.id.to_string();
@@ -391,13 +474,23 @@ pub async fn launch(
   };
   tokio::fs::create_dir_all(&path).await?;
   let mut command = tokio::process::Command::new(binary);
-  if current.is_none() {
-    // An ordinary launch must not hand the URL to another profile's window.
-    command.arg("-new-instance");
-  }
-  command.arg("-profile").arg(&path);
-  for page in pages {
-    command.arg("-url").arg(page);
+  if chromium.is_some() {
+    let mut profile_dir = std::ffi::OsString::from("--user-data-dir=");
+    profile_dir.push(&path);
+    command.arg(profile_dir).args([
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--disable-background-mode",
+    ]);
+    command.args(&pages);
+  } else {
+    if current.is_none() {
+      command.arg("-new-instance");
+    }
+    command.arg("-profile").arg(&path);
+    for page in pages {
+      command.arg("-url").arg(page);
+    }
   }
   command
     .stdin(Stdio::null())
@@ -408,7 +501,7 @@ pub async fn launch(
       .await??
       .success()
     {
-      return Err("Firefox could not open the link in this profile".into());
+      return Err("The browser could not open the link in this profile".into());
     }
     return manager.find_profile(&id).map_err(|e| e.to_string().into());
   }
@@ -462,9 +555,9 @@ pub async fn stop(profile: &BrowserProfile) -> Result<(), Error> {
       let app = objc2_app_kit::NSRunningApplication::runningApplicationWithProcessIdentifier(
         i32::try_from(pid)?,
       )
-      .ok_or("The Firefox process is no longer available")?;
+      .ok_or("The browser process is no longer available")?;
       if !app.terminate() {
-        return Err("Close the Firefox window to finish saving this profile.".into());
+        return Err("Close the browser window to finish saving this profile.".into());
       }
     }
     #[cfg(target_os = "linux")]
@@ -478,7 +571,7 @@ pub async fn stop(profile: &BrowserProfile) -> Result<(), Error> {
     while running(profile) == Some(pid) {
       if tokio::time::Instant::now() >= until {
         return Err(
-          "Firefox is still saving the profile. Close the browser window and retry.".into(),
+          "The browser is still saving the profile. Close the browser window and retry.".into(),
         );
       }
       tokio::time::sleep(Duration::from_millis(200)).await;
@@ -495,4 +588,46 @@ pub async fn stop(profile: &BrowserProfile) -> Result<(), Error> {
   crate::profile::activity::stopped(&saved.id.to_string());
   emit_state(&saved);
   Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+  use super::is_main_process;
+  use std::{
+    ffi::{OsStr, OsString},
+    path::Path,
+  };
+
+  #[test]
+  fn matches_only_the_main_process_of_the_selected_profile() {
+    let path = Path::new("/data/mc/first");
+    let args = ["--user-data-dir=/data/mc/first"].map(OsString::from);
+    assert!(is_main_process("chrome", OsStr::new("Chrome"), &args, path));
+    assert!(!is_main_process(
+      "chrome",
+      OsStr::new("Chrome"),
+      &args,
+      Path::new("/data/mc/other")
+    ));
+    let child = ["--type=renderer", "--user-data-dir=/data/mc/first"].map(OsString::from);
+    assert!(!is_main_process(
+      "chrome",
+      OsStr::new("Chrome"),
+      &child,
+      path
+    ));
+    let firefox = ["-profile", "/data/mc/first"].map(OsString::from);
+    assert!(is_main_process(
+      "firefox",
+      OsStr::new("firefox"),
+      &firefox,
+      path
+    ));
+    assert!(!is_main_process(
+      "firefox",
+      OsStr::new("firefox"),
+      &firefox,
+      Path::new("/data/mc/other")
+    ));
+  }
 }

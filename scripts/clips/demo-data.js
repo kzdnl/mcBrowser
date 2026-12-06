@@ -346,8 +346,6 @@
     api_port: 10108,
     api_token: null,
     sync_server_url: null,
-    first_launch_timestamp: now - 60 * DAY,
-    commercial_trial_acknowledged: true,
     mcp_remote_enabled: false,
     language: "en",
     window_resize_warning_dismissed: true,
@@ -505,8 +503,6 @@
     check_wayfern_downloaded: true,
     check_browser_exists: true,
     ensure_active_browsers_downloaded: [],
-    get_commercial_trial_status: { type: "Expired" },
-    has_acknowledged_trial_expiration: true,
     get_tips_state: () => ({
       auto_show: settings.tips_auto_show,
       seen: settings.tips_seen,

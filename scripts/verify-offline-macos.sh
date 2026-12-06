@@ -20,7 +20,8 @@ echo "block return out quick on ! lo0 proto { tcp udp } all group $gid" | sudo -
 
 # Use the logged-in GUI user with a group used only by these test processes.
 # A numeric endpoint also checks the filter independently of DNS.
-as_test=(sudo -n -u "$(id -un)" -g "$group")
+# Hosted runners grant passwordless sudo to root. Root can select the temporary group.
+as_test=(sudo -n /usr/bin/sudo -n -u "$(id -un)" -g "$group")
 probe=(/usr/bin/curl --noproxy '*' -sS -o /dev/null --connect-timeout 4 https://1.1.1.1/)
 "${probe[@]}"
 if "${as_test[@]}" "${probe[@]}"; then

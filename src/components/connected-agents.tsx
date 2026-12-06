@@ -37,7 +37,6 @@ import {
   PopoverAnchor,
   PopoverContent,
 } from "@/components/ui/popover";
-import { ProBadge } from "@/components/ui/pro-badge";
 import { Textarea } from "@/components/ui/textarea";
 import type { AgentConsole } from "@/hooks/use-agent-console";
 import { MAX_TEXT_CHARS, profileRollup, quotaLeft } from "@/lib/agent-console";
@@ -407,7 +406,6 @@ function PlanPanel({
   return (
     <SetupPanel testId={testId} icon={<LuLock />} title={title} body={body}>
       <div className="flex items-center gap-2">
-        <ProBadge />
         <Button
           size="sm"
           variant="soft"

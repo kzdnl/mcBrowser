@@ -1446,7 +1446,7 @@ function ProfileInfoLayout({
                   </div>
                 </div>
 
-                {profile.browser !== "firefox" &&
+                {profile.browser === "wayfern" &&
                   !profile.ephemeral &&
                   !profile.password_protected && (
                     <ClearOnCloseToggle
@@ -2832,7 +2832,6 @@ function FingerprintSectionInline({
           forceAdvanced={true}
           readOnly={isDisabled}
           crossOsUnlocked={crossOsUnlocked}
-          limitedMode={false}
           profileVersion={profile.version}
           profileBrowser={profile.browser}
           profileId={profile.id}

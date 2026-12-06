@@ -388,6 +388,7 @@ export type BackendErrorCode =
   | "RECORDING_ALREADY_RUNNING"
   | "PROFILE_NOT_RUNNING"
   | "PROFILE_WINDOW_UNAVAILABLE"
+  | "PROFILE_BROWSER_UNAVAILABLE"
   | "NETWORK_CAPTURE_FAILED"
   | "NETWORK_CAPTURE_NOT_RUNNING"
   | "BROWSER_UPDATE_REQUIRED"
@@ -1377,6 +1378,10 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.profileNotRunning");
     case "PROFILE_WINDOW_UNAVAILABLE":
       return t("backendErrors.profileWindowUnavailable");
+    case "PROFILE_BROWSER_UNAVAILABLE":
+      return t("backendErrors.profileBrowserUnavailable", {
+        browser: parsed.params?.detail ?? "",
+      });
     case "NETWORK_CAPTURE_FAILED":
       return t("backendErrors.networkCaptureFailed", {
         detail: parsed.params?.detail ?? "",

@@ -175,7 +175,6 @@
       "passwordSaved": "Mot de passe de chiffrement défini",
       "passwordMismatch": "Les mots de passe ne correspondent pas",
       "passwordTooShort": "Le mot de passe doit contenir au moins 8 caractères",
-      "requiresProOrOwner": "Le chiffrement des profils est disponible pour les utilisateurs Pro et les propriétaires d'équipe.",
       "validatePassword": "Valider",
       "validateDialog": {
         "title": "Valider le mot de passe de chiffrement",
@@ -185,16 +184,8 @@
         "mismatchToast": "Le mot de passe ne correspond pas"
       },
       "ruleLength": "Au moins {{min}} caractères",
-      "ruleMatch": "Les mots de passe correspondent"
-    },
-    "commercial": {
-      "title": "Licence commerciale",
-      "trialActive": "Essai: {{days}} jours, {{hours}} heures restantes",
-      "trialActiveDescription": "L'utilisation commerciale est gratuite pendant l'essai. À l'expiration, toutes les fonctionnalités continuent de fonctionner. L'utilisation personnelle reste gratuite. Seule l'utilisation commerciale nécessitera une licence.",
-      "trialExpired": "Essai expiré",
-      "trialExpiredDescription": "L'utilisation personnelle reste gratuite. L'utilisation commerciale nécessite une licence.",
-      "subscriptionActive": "L'offre {{plan}} est active",
-      "subscriptionActiveDescription": "Votre abonnement mcBrowser est actif. L'usage commercial est licencié pendant toute la durée de votre formule."
+      "ruleMatch": "Les mots de passe correspondent",
+      "teamOwnerOnly": "Seul le propriétaire de l’équipe peut gérer la clé de chiffrement partagée."
     },
     "advanced": {
       "title": "Avancé",
@@ -501,7 +492,6 @@
       "copyCookies": "Copier les cookies",
       "runSelected": "Lancer la sélection",
       "stopSelected": "Arrêter la sélection",
-      "proRequired": "Plan Pro requis pour le lancement/arrêt groupé",
       "distributeProxies": "Répartir les proxys",
       "runCount": "Lancer {{count}}",
       "stopCount": "Arrêter {{count}}",
@@ -552,7 +542,8 @@
     "lockedToast": "« {{name}} » est verrouillé"
   },
   "createProfile": {
-    "firefoxRuntime": "Chaque profil possède sa propre fenêtre Firefox, ses onglets et ses données de sites.",
+    "bundledBrowser": "inclus",
+    "deviceBrowser": "sur cet appareil",
     "title": "Créer un nouveau profil",
     "configureTitle": "Créer un nouveau profil {{browser}}",
     "antiDetect": {
@@ -1815,7 +1806,6 @@
     "extensionsTab": "Extensions",
     "groupsTab": "Groupes",
     "managedNotice": "Les extensions gérées ici remplaceront toutes les extensions installées manuellement dans les profils lors du lancement.",
-    "proRequired": "La gestion des extensions est une fonctionnalité Pro",
     "empty": "Aucune extension téléchargée pour l'instant.",
     "createGroup": "Créer un Groupe",
     "newGroup": "Nouveau groupe",
@@ -1915,16 +1905,21 @@
       "consentTitle": "Mettre à jour {{name}} ?",
       "consentBody": "La nouvelle version demande plus d'accès : {{permissions}}",
       "update": "Mettre à jour"
+    },
+    "catalog": {
+      "title": "Catalogue",
+      "search": "Rechercher une extension",
+      "profile": "Profil du navigateur",
+      "select": "Choisir un profil",
+      "needProfile": "Créez un profil pour installer des extensions.",
+      "hint": "La boutique s’ouvre dans le profil choisi. Vous pouvez y vérifier les autorisations et installer l’extension.",
+      "open": "Ouvrir la boutique",
+      "empty": "Aucune extension trouvée",
+      "bitwarden": "Gérer les mots de passe et les clés d’accès.",
+      "darkReader": "Afficher les sites avec un thème sombre.",
+      "languageTool": "Vérifier l’orthographe, la grammaire et le style.",
+      "singleFile": "Enregistrer une page dans un fichier HTML."
     }
-  },
-  "pro": {
-    "badge": "PRO",
-    "fingerprintLocked": "La modification d'empreinte est une fonctionnalité Pro",
-    "cookieCopyLocked": "La copie de cookies est une fonctionnalité Pro",
-    "cookieImportLocked": "L'importation de cookies est une fonctionnalité Pro",
-    "cookieExportLocked": "L'exportation de cookies est une fonctionnalité Pro",
-    "cookieManagementLocked": "La gestion des cookies est une fonctionnalité Pro",
-    "seePlans": "Fonction Pro. Voir les offres"
   },
   "dnsBlocklist": {
     "title": "Liste de blocage DNS",
@@ -2317,14 +2312,6 @@
     "acceptButton": "J'accepte",
     "acceptSuccess": "Conditions acceptées avec succès",
     "acceptFailed": "Échec de l'acceptation des conditions",
-    "tryAgain": "Réessayez"
-  },
-  "commercialTrial": {
-    "title": "Période d'essai commerciale expirée",
-    "description": "Votre période d'essai commercial de 2 semaines est terminée.",
-    "body": "Si vous utilisez mcBrowser à des fins professionnelles, vous devez acheter une licence commerciale pour continuer. Vous pouvez toujours l'utiliser gratuitement à des fins personnelles.",
-    "understandButton": "J'ai compris",
-    "failed": "Échec de l'enregistrement de la confirmation",
     "tryAgain": "Réessayez"
   },
   "permissionDialog": {
@@ -2775,6 +2762,7 @@
     "recordingAlreadyRunning": "Un enregistrement est déjà en cours. Arrêtez-le avant d'en commencer un autre.",
     "profileNotRunning": "Le navigateur de ce profil n'est pas lancé. Démarrez-le d'abord.",
     "profileWindowUnavailable": "Le profil est actif. Accédez à sa fenêtre depuis la barre des tâches ou le Dock.",
+    "profileBrowserUnavailable": "Le navigateur de ce profil ({{browser}}) est indisponible sur cet appareil.",
     "browserUpdateRequired": "Mettez à jour le navigateur pour lancer ce profil.",
     "recordingFailed": "L'enregistrement n'a pas pu démarrer. {{detail}}",
     "mcpRemoteRequiresSignIn": "Connectez-vous à votre compte mcBrowser avant d'activer le contrôle à distance.",
@@ -3171,6 +3159,15 @@
       "backup": "Gardez une copie chiffrée de vos profils dans le cloud",
       "team": "Partagez des profils avec votre équipe",
       "remote": "Lancez des profils dans le cloud et gardez leurs cookies à jour avec Cookie Bot"
+    },
+    "local": {
+      "guest": "Invité sur cet ordinateur",
+      "guestHint": "Vos profils sont enregistrés ici. Connectez-vous pour les synchroniser avec vos autres appareils.",
+      "cloud": "Synchronisation chiffrée",
+      "ready": "La synchronisation est activée. Les modifications sont envoyées à la fermeture du navigateur.",
+      "createKey": "Créez un mot de passe de synchronisation (8 caractères minimum)",
+      "unlock": "Saisissez votre mot de passe de synchronisation",
+      "connect": "Connecter le cloud"
     }
   },
   "shortcutsPage": {
@@ -3428,10 +3425,6 @@
       "schedule": "Planification",
       "activity": "Activité",
       "team": "Équipe"
-    },
-    "locked": {
-      "title": "Cookie Bot",
-      "hint": "Cookie Bot chauffe vos profils sur une machine distante aux heures que vous choisissez : ils conservent leurs cookies et leur historique sans que votre ordinateur soit allumé."
     },
     "empty": {
       "title": "Aucun profil inscrit",
@@ -5054,12 +5047,6 @@
     },
     "showMe": "Montrez-moi"
   },
-  "paidWelcome": {
-    "title": "Bienvenue dans {{plan}}",
-    "body": "Votre offre vient de débloquer ceci. Chaque astuce montre une fonction en action.",
-    "cta": "Montrez-moi",
-    "later": "Plus tard"
-  },
   "tables": {
     "search": "Rechercher des lignes",
     "filters": "Filtres",
@@ -5455,8 +5442,6 @@
   },
   "previews": {
     "description": "Cliquez sur un aperçu pour mettre sa fenêtre au premier plan.",
-    "locked": "Les aperçus en direct des profils lancés font partie de Pro et des forfaits supérieurs.",
-    "seePlans": "Voir les forfaits",
     "empty": "Aucun profil n'est lancé",
     "emptyBody": "Lancez un profil pour voir sa fenêtre ici."
   },

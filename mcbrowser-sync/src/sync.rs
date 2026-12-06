@@ -62,10 +62,6 @@ static LAUNCHER_WRITABLE: LazyLock<Regex> = LazyLock::new(|| {
   Regex::new("^(teams/[^/]+/)?profiles/[^/]+/(files/[^\n\r\u{2028}\u{2029}]+|manifest\\.json)$")
     .unwrap()
 });
-/// A key inside a profile that counts against the plan, relative to the namespace.
-static COUNTED_PROFILE_KEY: LazyLock<Regex> =
-  LazyLock::new(|| Regex::new(r"^profiles/([^/]+)/").unwrap());
-
 /// A profile's group, read from its metadata object.
 #[derive(Clone, Debug, PartialEq)]
 enum Group {
@@ -534,9 +530,6 @@ impl SyncService {
     self
       .assert_group_write(ctx, key.as_deref(), metadata.as_deref())
       .await?;
-    self
-      .check_profile_limit(ctx, std::slice::from_ref(&key))
-      .await?;
 
     let expires_in = clamp_expires_in(body.field("expiresIn")?);
     let now = time::now_ms();
@@ -730,7 +723,6 @@ impl SyncService {
       .iter()
       .map(|raw| self.scope_key(ctx, *raw))
       .collect();
-    self.check_profile_limit(ctx, &keys).await?;
 
     let expires_in = clamp_expires_in(body.field("expiresIn")?);
     let now = time::now_ms();
@@ -1188,181 +1180,6 @@ impl SyncService {
       ),
     );
     Ok(json!({ "restored": kept.len(), "removed": stale.len() }))
-  }
-
-  // --- the backend's cleanup -------------------------------------------------
-
-  pub async fn cleanup_excess_profiles(
-    &self,
-    user_id: &str,
-    max_profiles: usize,
-  ) -> Result<Value, ApiError> {
-    let user_prefix = format!("users/{user_id}/");
-    let profile_prefix = format!("{user_prefix}profiles/");
-
-    let mut profiles: Vec<(String, i64)> = Vec::new();
-    let mut token = None;
-    loop {
-      let page = self
-        .store
-        .list_objects_v2(&ListInput {
-          prefix: Some(profile_prefix.clone()),
-          max_keys: Some("1000".to_string()),
-          continuation_token: token.clone(),
-          delimiter: Some("/".to_string()),
-          start_after: None,
-        })
-        .await
-        .map_err(store_error)?;
-      for common in &page.common_prefixes {
-        let id = common
-          .replacen(&profile_prefix, "", 1)
-          .strip_suffix('/')
-          .map(str::to_string)
-          .unwrap_or_else(|| common.replacen(&profile_prefix, "", 1));
-        // The profile's age is its first object's.
-        let first = self
-          .store
-          .list_objects_v2(&ListInput {
-            prefix: Some(common.clone()),
-            max_keys: Some("1".to_string()),
-            continuation_token: None,
-            delimiter: None,
-            start_after: None,
-          })
-          .await
-          .map_err(store_error)?;
-        let mut last_modified = first.contents.first().and_then(|o| o.last_modified_ms);
-        // A migrated object's time from before the migration is in its
-        // metadata, which only a HEAD reads; it stays there after the key is
-        // removed.
-        if let Some(object) = first.contents.first() {
-          last_modified = self
-            .store
-            .head_object(&object.key)
-            .await
-            .map_err(store_error)?
-            .last_modified_ms
-            .or(last_modified);
-        }
-        let last_modified = last_modified.unwrap_or(0);
-        profiles.push((id, last_modified));
-      }
-      token = page.next_continuation_token;
-      if token.is_none() {
-        break;
-      }
-    }
-
-    if profiles.len() <= max_profiles {
-      return Ok(json!({ "deletedProfiles": [], "remaining": profiles.len() }));
-    }
-
-    // Newest first: the newest excess profiles go.
-    profiles.sort_by_key(|profile| std::cmp::Reverse(profile.1));
-    let excess = profiles.len() - max_profiles;
-    let mut deleted = Vec::new();
-    for (id, _) in profiles.iter().take(excess) {
-      let prefix = format!("{profile_prefix}{id}/");
-      let mut token = None;
-      loop {
-        let page = self
-          .store
-          .list_objects_v2(&ListInput {
-            prefix: Some(prefix.clone()),
-            max_keys: Some("1000".to_string()),
-            continuation_token: token.clone(),
-            delimiter: None,
-            start_after: None,
-          })
-          .await
-          .map_err(store_error)?;
-        let keys: Vec<String> = page.contents.iter().map(|o| o.key.clone()).collect();
-        if !keys.is_empty() {
-          self
-            .store
-            .delete_objects(&keys)
-            .await
-            .map_err(store_error)?;
-        }
-        token = page.next_continuation_token;
-        if token.is_none() {
-          break;
-        }
-      }
-      let record = json!({
-        "prefix": format!("profiles/{id}/"),
-        "deleted_at": time::iso_from_ms(time::now_ms()),
-        "reason": "excess_profile_cleanup",
-      });
-      self
-        .store
-        .put_object(
-          &format!("{user_prefix}tombstones/profiles/{id}"),
-          record.to_string().into_bytes(),
-          "application/json",
-          &[],
-        )
-        .await
-        .map_err(store_error)?;
-      deleted.push(id.clone());
-      log::log(CONTEXT, &format!("Cleaned up excess profile {id}"));
-    }
-
-    let remaining = profiles.len() - deleted.len();
-    match &self.backend {
-      Some(backend) => {
-        if let Err(e) = backend.report_profile_usage(user_id, remaining).await {
-          log::warn(
-            CONTEXT,
-            &format!("Failed to report usage after cleanup: {e}"),
-          );
-        }
-      }
-      None => log::warn(
-        CONTEXT,
-        "Failed to report usage after cleanup: BACKEND_INTERNAL_URL is not set",
-      ),
-    }
-    Ok(json!({ "deletedProfiles": deleted, "remaining": remaining }))
-  }
-
-  // --- the plan's profile limit ----------------------------------------------
-
-  /// Refuses writes that would store more profiles than the plan allows. Only
-  /// a new profile counts: a stored profile keeps syncing at the limit, and
-  /// settings never count. Over the limit (after a downgrade), nothing under
-  /// `profiles/` is written until profiles are removed.
-  async fn check_profile_limit(
-    &self,
-    ctx: &UserContext,
-    keys: &[Option<String>],
-  ) -> Result<(), ApiError> {
-    if ctx.mode != Mode::Cloud || ctx.profile_limit <= 0.0 || ctx.profile_limit.is_nan() {
-      return Ok(());
-    }
-    let mut written = HashSet::new();
-    for key in keys.iter().flatten() {
-      if let Some(found) = COUNTED_PROFILE_KEY.captures(self.relative(ctx, key)) {
-        written.insert(found[1].to_string());
-      }
-    }
-    if written.is_empty() {
-      return Ok(());
-    }
-    let stored = self.stored_profile_ids(ctx).await?;
-    let total = stored.len() + written.iter().filter(|id| !stored.contains(*id)).count();
-    if total as f64 > ctx.profile_limit {
-      return Err(ApiError::forbidden(&format!(
-        "Profile limit reached ({}). Upgrade your plan for more profiles.",
-        crate::jsval::js_number(ctx.profile_limit)
-      )));
-    }
-    Ok(())
-  }
-
-  async fn stored_profile_ids(&self, ctx: &UserContext) -> Result<HashSet<String>, ApiError> {
-    stored_profile_ids(self.store.as_ref(), &ctx.prefix).await
   }
 
   /// Counts the namespace's profiles and reports them, in the background. The

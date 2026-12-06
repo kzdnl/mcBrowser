@@ -4332,7 +4332,11 @@ test("a launcher seat opens the team's profiles but cannot change them, and an o
         );
       };
 
-      const launcherSeat = path.join(app.root, "mcbrowser", "e2e-team-read-only");
+      const launcherSeat = path.join(
+        app.root,
+        "mcbrowser",
+        "e2e-team-read-only",
+      );
       await writeFile(launcherSeat, "");
       await signIn("launcher");
       await closeWelcome();
@@ -4880,7 +4884,7 @@ test("the agent page guides setup, then shows agents, requests, notes, take-over
         await restoreStubs(app);
       }
     },
-    { settings: { paid_welcome_seen_for: ["ui-agent"] } },
+    {},
   );
 });
 
@@ -6891,122 +6895,6 @@ test("Show me in the catalog points the tip at its feature without spending the 
   });
 });
 
-test("a freshly paid account is welcomed once and walked to its plan tips", async () => {
-  await withApp("ui-paid-welcome", async (app) => {
-    await app.waitForText("No profiles yet");
-    try {
-      // A pro account that signed in a moment ago, as the desktop would hold
-      // it after a device-code login. Only the IPC read of the cached user is
-      // stubbed; the plan observation and the tips state run for real.
-      await stubCommand(app, "cloud_get_user", {
-        logged_in_at: new Date().toISOString(),
-        user: {
-          id: "ui-paid-welcome",
-          email: "paid@example.test",
-          plan: "pro",
-          planPeriod: "monthly",
-          subscriptionStatus: "active",
-          profileLimit: 50,
-          cloudProfilesUsed: 0,
-          proxyBandwidthLimitMb: 0,
-          proxyBandwidthUsedMb: 0,
-          proxyBandwidthExtraMb: 0,
-          isPrimaryDevice: true,
-        },
-      });
-      await app.invoke("plugin:event|emit", {
-        event: "cloud-auth-changed",
-        payload: null,
-      });
-      await app.waitFor(
-        () =>
-          app.execute(
-            `return Boolean(document.querySelector('[data-slot="paid-welcome"]'));`,
-          ),
-        { description: "the paid welcome" },
-      );
-      assert.ok(
-        await app.visibleTextIncludes(
-          en.paidWelcome.title.replace("{{plan}}", "Pro"),
-        ),
-      );
-      assert.deepEqual(
-        await app.execute(
-          `return [...document.querySelectorAll('[data-slot="paid-welcome-item"]')].map((node) => node.dataset.tipId);`,
-        ),
-        [
-          "cloudBackup",
-          "cookieBot",
-          "crossOs",
-          "synchronizer",
-          "automation",
-          "agent",
-          "remoteControl",
-        ],
-        "every capability the plan grants, in catalog order, and nothing it lacks",
-      );
-      await app.capture("paid-welcome");
-
-      // A row opens the catalog on that tip, with the plan tips now listed.
-      await app.clickSelector(
-        '[data-slot="paid-welcome-item"][data-tip-id="cookieBot"]',
-      );
-      await app.waitFor(
-        () =>
-          app.execute(
-            `return document.querySelector('[data-slot="tip-detail"]')?.dataset.tipId === "cookieBot";`,
-          ),
-        { description: "the Cookie Bot tip" },
-      );
-      // The welcome leaves after its short exit, under the catalog.
-      await app.waitFor(
-        () =>
-          app.execute(
-            `return !document.querySelector('[data-slot="paid-welcome"]');`,
-          ),
-        { timeoutMs: 2000, description: "the paid welcome to leave" },
-      );
-      const listed = await app.execute(
-        `return [...document.querySelectorAll('[data-slot="tips-list-item"]')].map((node) => node.dataset.tipId);`,
-      );
-      assert.ok(listed.includes("cookieBot") && listed.includes("agent"));
-      assert.ok(listed.includes("dnsBlocklist"));
-      await app.capture("tips-plan-catalog");
-      await dismissSurface(app);
-      await app.waitFor(
-        () =>
-          app.execute(`return !document.querySelector(arguments[0]);`, [
-            TIPS_DIALOG,
-          ]),
-        { description: "the catalog closed" },
-      );
-
-      // Greeted once: the same account signing in again is not welcomed twice.
-      await app.invoke("plugin:event|emit", {
-        event: "cloud-auth-changed",
-        payload: null,
-      });
-      await new Promise((resolve) => setTimeout(resolve, 1_500));
-      assert.equal(
-        await app.execute(
-          `return Boolean(document.querySelector('[data-slot="paid-welcome"]'));`,
-        ),
-        false,
-      );
-      assert.equal(
-        await app.invoke("observe_cloud_plan", {
-          userId: "ui-paid-welcome",
-          paid: true,
-          freshLogin: true,
-        }),
-        false,
-      );
-    } finally {
-      await restoreStubs(app);
-    }
-  });
-});
-
 test("profile statuses start from a common set and are picked from the table", async () => {
   await withApp("ui-profile-statuses", async (app) => {
     const profile = await createUiProfile(app, "Profile With Status");
@@ -8579,7 +8467,7 @@ test("the template gallery searches, filters by category, and a pick fills the b
         { description: "the post template, once, as a chat" },
       );
     },
-    { settings: { paid_welcome_seen_for: ["ui-agent"] } },
+    {},
   );
 });
 
@@ -9163,27 +9051,7 @@ test("routines hold a template's blanks, fire on schedule by themselves, and exp
       const ids = profiles.map((profile) => profile.id);
       await signInWithAgent(app, scheduledAgentUser());
       await app.waitForText("Cirrus");
-      // The account turned paid: its welcome comes first; Later closes it.
-      await app.waitFor(
-        () =>
-          app.execute(
-            `return Boolean(document.querySelector('[data-slot="paid-welcome"]'));`,
-          ),
-        { description: "the paid welcome" },
-      );
-      await app.execute(
-        `[...document.querySelectorAll('[data-slot="paid-welcome"] button')]
-           .find((button) => button.innerText.trim() === arguments[0])
-           .click();`,
-        [en.paidWelcome.later],
-      );
-      await app.waitFor(
-        () =>
-          app.execute(
-            `return !document.querySelector('[data-slot="dialog-overlay"]');`,
-          ),
-        { description: "the welcome closed" },
-      );
+
       await app.execute(`document.querySelector(arguments[0]).click();`, [
         `[aria-label="${en.rail.agent}"]`,
       ]);

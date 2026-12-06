@@ -263,10 +263,6 @@ pub struct AppSettings {
   /// `set_account_sync_server`, never by a settings save.
   #[serde(default)]
   pub sync_source: Option<crate::sync::account_server::SyncSourceKind>,
-  #[serde(default)]
-  pub first_launch_timestamp: Option<u64>, // Unix epoch seconds when app was first launched
-  #[serde(default)]
-  pub commercial_trial_acknowledged: bool, // Has user dismissed the trial expiration modal
   /// Let McBrowser cloud drive this installation's MCP tools over an outbound
   /// bridge, so an agent on the website can control this browser.
   ///
@@ -341,13 +337,6 @@ pub struct AppSettings {
   /// feedback command writes it; the feedback tip is not offered once set.
   #[serde(default)]
   pub feedback_sent_at: Option<u64>,
-  /// Cloud user ids that have had the paid-plan welcome.
-  #[serde(default)]
-  pub paid_welcome_seen_for: Vec<String>,
-  /// The plan status last observed per cloud user id, `"free"` or `"paid"`.
-  /// A change from free to paid is what earns the paid-plan welcome.
-  #[serde(default)]
-  pub cloud_plan_memory: std::collections::HashMap<String, String>,
   /// Refuse every launch that would reach the internet without a proxy or
   /// VPN: a profile with no route, and one whose proxy or VPN is gone.
   #[serde(default)]
@@ -579,10 +568,6 @@ where
 /// another a few minutes later, just after midnight.
 pub const TIPS_INLINE_MIN_GAP_SECS: u64 = 12 * 60 * 60;
 
-/// The plan status remembered per cloud user.
-const PLAN_STATUS_PAID: &str = "paid";
-const PLAN_STATUS_FREE: &str = "free";
-
 impl Default for AppSettings {
   fn default() -> Self {
     Self {
@@ -595,8 +580,6 @@ impl Default for AppSettings {
       sync_server_url: None,
       account_sync_server_url: None,
       sync_source: None,
-      first_launch_timestamp: None,
-      commercial_trial_acknowledged: false,
       mcp_remote_enabled: false,
       mcp_remote_key: None,
       mcp_remote_key_id: None,
@@ -614,8 +597,6 @@ impl Default for AppSettings {
       tips_inline: None,
       tips_used: Vec::new(),
       feedback_sent_at: None,
-      paid_welcome_seen_for: Vec::new(),
-      cloud_plan_memory: std::collections::HashMap::new(),
       require_route_for_launch: false,
       ask_route_for_launch: false,
       trash_retention_days: DEFAULT_TRASH_RETENTION_DAYS,
@@ -1516,50 +1497,6 @@ fn keep_tips_state(settings: &mut AppSettings, current: &AppSettings) {
   settings.tips_inline = current.tips_inline.clone();
   settings.tips_last_auto_shown_at = current.tips_last_auto_shown_at;
   settings.tips_next_auto_show_at = current.tips_next_auto_show_at;
-  settings.paid_welcome_seen_for = current.paid_welcome_seen_for.clone();
-  settings.cloud_plan_memory = current.cloud_plan_memory.clone();
-}
-
-/// Records the plan status seen for a cloud account and answers whether the
-/// paid-plan welcome is due for it.
-///
-/// The welcome is for an account that just became paid: one this desktop last
-/// saw as free, or one it sees for the first time right after the user signed
-/// in (they bought a plan on the website and came back). An account that was
-/// already paid the last time anybody looked, or that turns up paid in an old
-/// session after an app update, is not new to its plan and is recorded as
-/// greeted without a dialog.
-fn paid_welcome_due(
-  settings: &mut AppSettings,
-  user_id: &str,
-  paid: bool,
-  fresh_login: bool,
-) -> bool {
-  let status = if paid {
-    PLAN_STATUS_PAID
-  } else {
-    PLAN_STATUS_FREE
-  };
-  let previous = settings
-    .cloud_plan_memory
-    .insert(user_id.to_string(), status.to_string());
-  if !paid {
-    return false;
-  }
-  if settings
-    .paid_welcome_seen_for
-    .iter()
-    .any(|id| id == user_id)
-  {
-    return false;
-  }
-  let due = match previous.as_deref() {
-    Some(PLAN_STATUS_FREE) => true,
-    Some(_) => false,
-    None => fresh_login,
-  };
-  settings.paid_welcome_seen_for.push(user_id.to_string());
-  due
 }
 
 #[tauri::command]
@@ -1630,26 +1567,6 @@ pub(crate) fn note_feedback_sent() {
 #[tauri::command]
 pub async fn set_tips_auto_show(enabled: bool) -> Result<TipsState, String> {
   update_tips(|settings, now| apply_tips_auto_show(settings, enabled, now, &chrono::Local))
-}
-
-#[tauri::command]
-pub async fn observe_cloud_plan(
-  user_id: String,
-  paid: bool,
-  fresh_login: bool,
-) -> Result<bool, String> {
-  let _serial = TIPS_WRITE
-    .lock()
-    .unwrap_or_else(|poisoned| poisoned.into_inner());
-  let manager = SettingsManager::instance();
-  let mut settings = manager
-    .load_settings()
-    .map_err(|e| format!("Failed to load settings: {e}"))?;
-  let due = paid_welcome_due(&mut settings, &user_id, paid, fresh_login);
-  manager
-    .save_settings(&settings)
-    .map_err(|e| format!("Failed to save settings: {e}"))?;
-  Ok(due)
 }
 
 #[tauri::command]
@@ -1945,7 +1862,6 @@ mod tests {
     assert!(pin_inline_tip(&mut stored, "vpn", MIDNIGHT));
     record_tip_seen(&mut stored, "groups", MIDNIGHT, &chrono::Utc);
     note_feature_used(&mut stored, "commandPalette", MIDNIGHT, &chrono::Utc);
-    assert!(paid_welcome_due(&mut stored, "u1", true, true));
 
     // The copy the Settings page loaded before any of that.
     let mut saved = AppSettings {
@@ -1958,18 +1874,6 @@ mod tests {
     assert_eq!(saved.tips_seen, vec!["groups".to_string()]);
     assert_eq!(saved.tips_used, vec!["commandPalette".to_string()]);
     assert_eq!(saved.tips_last_auto_shown_at, Some(MIDNIGHT));
-    assert_eq!(saved.paid_welcome_seen_for, vec!["u1".to_string()]);
-    assert!(
-      !paid_welcome_due(&mut saved, "u1", true, true),
-      "the welcome is not shown twice"
-    );
-
-    let mut off = stored.clone();
-    off.tips_auto_show = false;
-    off.tips_next_auto_show_at = Some(MIDNIGHT + DAY);
-    keep_tips_state(&mut saved, &off);
-    assert!(!saved.tips_auto_show);
-    assert_eq!(saved.tips_next_auto_show_at, Some(MIDNIGHT + DAY));
   }
 
   #[test]
@@ -1993,47 +1897,6 @@ mod tests {
       "a wait drawn by the old flow still holds"
     );
     assert!(TipsState::of(&drawn, 500_000).auto_due);
-  }
-
-  #[test]
-  fn paid_welcome_is_due_once_when_an_account_turns_paid() {
-    let mut settings = AppSettings::default();
-    assert!(!paid_welcome_due(&mut settings, "u1", false, true));
-    assert!(
-      settings.paid_welcome_seen_for.is_empty(),
-      "a free account is not greeted, so nothing is recorded"
-    );
-    assert!(
-      paid_welcome_due(&mut settings, "u1", true, false),
-      "free to paid is the upgrade the welcome exists for"
-    );
-    assert!(!paid_welcome_due(&mut settings, "u1", true, true), "once");
-    assert_eq!(settings.paid_welcome_seen_for, vec!["u1".to_string()]);
-  }
-
-  #[test]
-  fn paid_welcome_greets_a_fresh_sign_in_but_not_an_old_paid_session() {
-    let mut settings = AppSettings::default();
-    assert!(
-      paid_welcome_due(&mut settings, "bought-on-web", true, true),
-      "first sight right after signing in: they came back from checkout"
-    );
-
-    assert!(
-      !paid_welcome_due(&mut settings, "long-paid", true, false),
-      "an app update on a machine that was already paid is not a new plan"
-    );
-    assert!(
-      !paid_welcome_due(&mut settings, "long-paid", true, true),
-      "and it is recorded as greeted, so it never fires later"
-    );
-    assert_eq!(
-      settings
-        .cloud_plan_memory
-        .get("long-paid")
-        .map(String::as_str),
-      Some(PLAN_STATUS_PAID)
-    );
   }
 
   #[test]
@@ -2197,8 +2060,6 @@ mod tests {
       sync_server_url: None,
       account_sync_server_url: None,
       sync_source: None,
-      first_launch_timestamp: None,
-      commercial_trial_acknowledged: false,
       mcp_remote_enabled: false,
       mcp_remote_key: None,
       mcp_remote_key_id: None,
@@ -2216,8 +2077,6 @@ mod tests {
       tips_inline: None,
       tips_used: Vec::new(),
       feedback_sent_at: None,
-      paid_welcome_seen_for: Vec::new(),
-      cloud_plan_memory: std::collections::HashMap::new(),
       require_route_for_launch: true,
       ask_route_for_launch: false,
       trash_retention_days: 7,

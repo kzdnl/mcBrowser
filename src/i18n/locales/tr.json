@@ -175,7 +175,6 @@
       "passwordSaved": "Şifreleme parolası ayarlandı",
       "passwordMismatch": "Parolalar eşleşmiyor",
       "passwordTooShort": "Parola en az 8 karakter olmalıdır",
-      "requiresProOrOwner": "Profil şifrelemesi Pro kullanıcıları ve ekip sahipleri için kullanılabilir.",
       "validatePassword": "Doğrula",
       "validateDialog": {
         "title": "Şifreleme parolasını doğrula",
@@ -185,16 +184,8 @@
         "mismatchToast": "Parola eşleşmiyor"
       },
       "ruleLength": "En az {{min}} karakter",
-      "ruleMatch": "Parolalar eşleşiyor"
-    },
-    "commercial": {
-      "title": "Ticari lisans",
-      "trialActive": "Deneme: {{days}} gün, {{hours}} saat kaldı",
-      "trialActiveDescription": "Deneme süresince ticari kullanım ücretsizdir. Süre sona erdiğinde tüm özellikler çalışmaya devam eder. Kişisel kullanım ücretsiz kalır, yalnızca ticari kullanım lisans gerektirir.",
-      "trialExpired": "Deneme süresi doldu",
-      "trialExpiredDescription": "Kişisel kullanım ücretsiz kalır. Ticari kullanım lisans gerektirir.",
-      "subscriptionActive": "{{plan}} planı etkin",
-      "subscriptionActiveDescription": "mcBrowser aboneliğiniz etkin. Ticari kullanım, planınızın süresi boyunca lisanslıdır."
+      "ruleMatch": "Parolalar eşleşiyor",
+      "teamOwnerOnly": "Paylaşılan anahtarı yalnızca ekip sahibi yönetebilir."
     },
     "advanced": {
       "title": "Gelişmiş",
@@ -500,7 +491,6 @@
       "copyCookies": "Çerezleri kopyala",
       "runSelected": "Seçilenleri çalıştır",
       "stopSelected": "Seçilenleri durdur",
-      "proRequired": "Toplu çalıştırma/durdurma için Pro plan gerekli",
       "distributeProxies": "Proxy'leri dağıt",
       "runCount": "{{count}} çalıştır",
       "stopCount": "{{count}} durdur",
@@ -551,7 +541,8 @@
     "lockedToast": "\"{{name}}\" kilitlendi"
   },
   "createProfile": {
-    "firefoxRuntime": "Her profilin kendi Firefox penceresi, sekmeleri ve site verileri vardır.",
+    "bundledBrowser": "pakete dahil",
+    "deviceBrowser": "bu cihazda",
     "title": "Yeni profil oluştur",
     "configureTitle": "Yeni {{browser}} Profili Oluştur",
     "antiDetect": {
@@ -1804,7 +1795,6 @@
     "extensionsTab": "Uzantılar",
     "groupsTab": "Gruplar",
     "managedNotice": "Burada yönetilen uzantılar, profiller başlatıldığında elle yüklenmiş uzantıların yerini alır.",
-    "proRequired": "Uzantı yönetimi bir Pro özelliğidir",
     "empty": "Henüz uzantı yüklenmedi.",
     "createGroup": "Grup Oluştur",
     "newGroup": "Yeni grup",
@@ -1904,16 +1894,21 @@
       "consentTitle": "{{name}} güncellensin mi?",
       "consentBody": "Yeni sürüm daha fazla erişim istiyor: {{permissions}}",
       "update": "Güncelle"
+    },
+    "catalog": {
+      "title": "Katalog",
+      "search": "Uzantı ara",
+      "profile": "Tarayıcı profili",
+      "select": "Profil seçin",
+      "needProfile": "Uzantı yüklemek için bir profil oluşturun.",
+      "hint": "Mağaza seçili profilde açılır. İzinleri inceleyip uzantıyı yükleyebilirsiniz.",
+      "open": "Mağazada aç",
+      "empty": "Eşleşen uzantı yok",
+      "bitwarden": "Parolaları ve geçiş anahtarlarını yönetin.",
+      "darkReader": "Sitelerde koyu temayı açın.",
+      "languageTool": "Yazım, dil bilgisi ve anlatımı denetleyin.",
+      "singleFile": "Sayfayı tek bir HTML dosyasına kaydedin."
     }
-  },
-  "pro": {
-    "badge": "PRO",
-    "fingerprintLocked": "Parmak izi düzenleme bir Pro özelliğidir",
-    "cookieCopyLocked": "Çerez kopyalama bir Pro özelliğidir",
-    "cookieImportLocked": "Çerez içe aktarma bir Pro özelliğidir",
-    "cookieExportLocked": "Çerez dışa aktarma bir Pro özelliğidir",
-    "cookieManagementLocked": "Çerez yönetimi bir Pro özelliğidir",
-    "seePlans": "Pro özelliği. Planları gör"
   },
   "dnsBlocklist": {
     "title": "DNS engel listesi",
@@ -2298,14 +2293,6 @@
     "acceptButton": "Kabul Ediyorum",
     "acceptSuccess": "Şartlar başarıyla kabul edildi",
     "acceptFailed": "Şartlar kabul edilemedi",
-    "tryAgain": "Yeniden deneyin"
-  },
-  "commercialTrial": {
-    "title": "Ticari Deneme Süresi Doldu",
-    "description": "2 haftalık ticari deneme süreniz sona erdi.",
-    "body": "mcBrowser'ı iş amaçlı kullanıyorsanız devam etmek için ticari lisans satın almanız gerekir. Kişisel kullanım için ücretsiz olarak kullanmaya devam edebilirsiniz.",
-    "understandButton": "Anladım",
-    "failed": "Onay kaydedilemedi",
     "tryAgain": "Yeniden deneyin"
   },
   "permissionDialog": {
@@ -2756,6 +2743,7 @@
     "recordingAlreadyRunning": "Zaten bir kayıt sürüyor. Yenisine başlamadan önce durdurun.",
     "profileNotRunning": "Bu profilin tarayıcısı çalışmıyor. Önce başlatın.",
     "profileWindowUnavailable": "Profil çalışıyor. Görev çubuğundan veya Dock’tan penceresine geçin.",
+    "profileBrowserUnavailable": "Bu profilin tarayıcısı ({{browser}}) bu cihazda kullanılamıyor.",
     "browserUpdateRequired": "Bu profili başlatmak için tarayıcıyı güncelleyin.",
     "recordingFailed": "Kayıt başlatılamadı. {{detail}}",
     "mcpRemoteRequiresSignIn": "Uzaktan kontrolü açmadan önce mcBrowser hesabınıza giriş yapın.",
@@ -3151,6 +3139,15 @@
       "backup": "Profillerinizin şifreli bir kopyasını bulutta saklayın",
       "team": "Profilleri ekibinizle paylaşın",
       "remote": "Profilleri bulutta çalıştırın ve çerezlerini Cookie Bot ile canlı tutun"
+    },
+    "local": {
+      "guest": "Bu bilgisayarda misafir",
+      "guestHint": "Profiller bu bilgisayarda saklanır. Diğer cihazlarla eşitlemek için oturum açın.",
+      "cloud": "Şifreli eşitleme",
+      "ready": "Eşitleme etkin. Değişiklikler tarayıcı kapandıktan sonra gönderilir.",
+      "createKey": "Eşitleme parolası oluşturun (en az 8 karakter)",
+      "unlock": "Mevcut eşitleme parolanızı girin",
+      "connect": "Buluta bağlan"
     }
   },
   "shortcutsPage": {
@@ -3408,10 +3405,6 @@
       "schedule": "Zamanlama",
       "activity": "Etkinlik",
       "team": "Ekip"
-    },
-    "locked": {
-      "title": "Cookie Bot",
-      "hint": "Cookie Bot, profillerinizi seçtiğiniz saatlerde uzak bir makinede ısıtır; böylece bilgisayarınız açık olmadan çerezlerini ve geçmişlerini korurlar."
     },
     "empty": {
       "title": "Kayıtlı profil yok",
@@ -5001,12 +4994,6 @@
     },
     "showMe": "Göster"
   },
-  "paidWelcome": {
-    "title": "{{plan}} planına hoş geldiniz",
-    "body": "Planınız bunların kilidini açtı. Her ipucu birini çalışırken gösterir.",
-    "cta": "Göster",
-    "later": "Sonra"
-  },
   "tables": {
     "search": "Satırlarda ara",
     "filters": "Filtreler",
@@ -5399,8 +5386,6 @@
   },
   "previews": {
     "description": "Penceresini öne getirmek için bir önizlemeye tıklayın.",
-    "locked": "Çalışan profillerin canlı önizlemeleri Pro ve üstü planlara dahildir.",
-    "seePlans": "Planları gör",
     "empty": "Çalışan profil yok",
     "emptyBody": "Penceresini burada görmek için bir profil çalıştırın."
   },

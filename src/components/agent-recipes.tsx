@@ -22,7 +22,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { ProBadge } from "@/components/ui/pro-badge";
 import { RippleButton } from "@/components/ui/ripple";
 import {
   Select,
@@ -550,7 +549,6 @@ function RecipeRunButton({
                 <SelectItem value="desktop" disabled={!canRunOnDesktop}>
                   <span className="flex items-center gap-2">
                     {t("agent.schedules.targetDesktop")}
-                    {!canRunOnDesktop && <ProBadge />}
                   </span>
                 </SelectItem>
                 <SelectItem value="fleet">

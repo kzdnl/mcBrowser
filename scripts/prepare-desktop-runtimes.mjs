@@ -85,12 +85,63 @@ async function prepareWebView() {
   }
 }
 
+async function prepareMacChromium() {
+  const pin = pins.chromiumMac;
+  const dir = path.join(root, "chromium");
+  const file = path.join(dir, pin.archive);
+  const cache = path.join(root, "cache", "mac-chromium");
+  const receipt = path.join(cache, "seal");
+  const recorded = (await readFile(receipt, "utf8").catch(() => ""))
+    .trim()
+    .split(" ");
+  if (
+    recorded[0] === pin.sha256 &&
+    (await digest(file).catch(() => "")) === recorded[1]
+  )
+    return;
+  if (checkOnly) throw new Error("Missing or damaged signed Chromium bundle");
+  const original = await archive(pin, cache);
+  const stage = await mkdtemp(path.join(cache, "sign-"));
+  try {
+    execFileSync("/usr/bin/ditto", ["-x", "-k", original, stage]);
+    const payload = path.join(stage, "chrome-mac");
+    const app = path.join(payload, "Chromium.app");
+    // Upstream snapshots have linker signatures on Mach-O files, but no app resource seal.
+    execFileSync("/usr/bin/codesign", [
+      "--force",
+      "--deep",
+      "--sign",
+      process.env.APPLE_SIGNING_IDENTITY || "-",
+      "--timestamp=none",
+      "--preserve-metadata=entitlements,flags",
+      app,
+    ]);
+    execFileSync("/usr/bin/codesign", ["--verify", "--deep", "--strict", app]);
+    const signed = path.join(stage, "signed.zip");
+    execFileSync("/usr/bin/ditto", [
+      "-c",
+      "-k",
+      "--keepParent",
+      payload,
+      signed,
+    ]);
+    const hash = await digest(signed);
+    await mkdir(dir, { recursive: true });
+    await rename(signed, file);
+    await writeFile(receipt, `${pin.sha256} ${hash}\n`);
+  } finally {
+    await rm(stage, { recursive: true, force: true });
+  }
+}
+
 if (process.platform === "win32" || process.platform === "darwin") {
   if (process.platform === "win32" && process.arch !== "x64") {
     throw new Error("The Windows desktop release requires an x64 build host");
   }
   await archive(pins[process.platform], path.join(root, "firefox"));
+  if (process.platform === "darwin") await prepareMacChromium();
   if (process.platform === "win32") {
+    await archive(pins.chromiumWindows, path.join(root, "chromium"));
     await prepareWebView();
     await archive(pins.winfsp, path.join(root, "optional"));
   }

@@ -175,7 +175,6 @@
       "passwordSaved": "Encryption password set",
       "passwordMismatch": "Passwords do not match",
       "passwordTooShort": "Password must be at least 8 characters",
-      "requiresProOrOwner": "Profile encryption is available for Pro users and team owners.",
       "validatePassword": "Validate",
       "validateDialog": {
         "title": "Validate encryption password",
@@ -185,16 +184,8 @@
         "mismatchToast": "Password does not match"
       },
       "ruleLength": "At least {{min}} characters",
-      "ruleMatch": "Passwords match"
-    },
-    "commercial": {
-      "title": "Commercial license",
-      "trialActive": "Trial: {{days}} days, {{hours}} hours remaining",
-      "trialActiveDescription": "Commercial use is free during the trial. When the trial ends, all features keep working. Personal use stays free. Only commercial use needs a license.",
-      "trialExpired": "Trial expired",
-      "trialExpiredDescription": "Personal use remains free. Commercial use requires a license.",
-      "subscriptionActive": "{{plan}} plan is active",
-      "subscriptionActiveDescription": "Your mcBrowser subscription is active. Commercial use is licensed for the duration of your plan."
+      "ruleMatch": "Passwords match",
+      "teamOwnerOnly": "Only the team owner can manage the shared encryption key."
     },
     "advanced": {
       "title": "Advanced",
@@ -500,7 +491,6 @@
       "copyCookies": "Copy cookies",
       "runSelected": "Run selected",
       "stopSelected": "Stop selected",
-      "proRequired": "Pro plan required for bulk run/stop",
       "distributeProxies": "Distribute proxies",
       "runCount": "Run {{count}}",
       "stopCount": "Stop {{count}}",
@@ -551,7 +541,8 @@
     "lockedToast": "\"{{name}}\" is locked"
   },
   "createProfile": {
-    "firefoxRuntime": "Each profile has its own Firefox window, tabs and site data.",
+    "bundledBrowser": "included",
+    "deviceBrowser": "on this device",
     "title": "Create new profile",
     "configureTitle": "Create New {{browser}} Profile",
     "antiDetect": {
@@ -1804,7 +1795,6 @@
     "extensionsTab": "Extensions",
     "groupsTab": "Groups",
     "managedNotice": "Extensions managed here will replace any manually installed extensions in profiles when launched.",
-    "proRequired": "Extension management is a Pro feature",
     "empty": "No extensions uploaded yet.",
     "createGroup": "Create Group",
     "newGroup": "New group",
@@ -1904,16 +1894,21 @@
       "consentTitle": "Update {{name}}?",
       "consentBody": "The new version asks for more access: {{permissions}}",
       "update": "Update"
+    },
+    "catalog": {
+      "title": "Catalog",
+      "search": "Find an extension",
+      "profile": "Browser profile",
+      "select": "Choose a profile",
+      "needProfile": "Create a browser profile to install extensions.",
+      "hint": "The store opens in the selected profile, where you can review permissions and install the extension.",
+      "open": "Open in store",
+      "empty": "No matching extensions",
+      "bitwarden": "Manage passwords and passkeys.",
+      "darkReader": "Change bright websites to a dark theme.",
+      "languageTool": "Check spelling, grammar and style while writing.",
+      "singleFile": "Save a complete page as one HTML file."
     }
-  },
-  "pro": {
-    "badge": "PRO",
-    "fingerprintLocked": "Fingerprint editing is a Pro feature",
-    "cookieCopyLocked": "Cookie copying is a Pro feature",
-    "cookieImportLocked": "Cookie import is a Pro feature",
-    "cookieExportLocked": "Cookie export is a Pro feature",
-    "cookieManagementLocked": "Cookie management is a Pro feature",
-    "seePlans": "Pro feature. See plans"
   },
   "dnsBlocklist": {
     "title": "DNS blocklist",
@@ -2298,14 +2293,6 @@
     "acceptButton": "I Accept",
     "acceptSuccess": "Terms accepted successfully",
     "acceptFailed": "Could not accept terms",
-    "tryAgain": "Try again"
-  },
-  "commercialTrial": {
-    "title": "Commercial Trial Expired",
-    "description": "Your 2-week commercial trial period has ended.",
-    "body": "If you are using mcBrowser for business purposes, you need to purchase a commercial license to continue. You can still use it for personal use for free.",
-    "understandButton": "I Understand",
-    "failed": "Could not save acknowledgment",
     "tryAgain": "Try again"
   },
   "permissionDialog": {
@@ -2756,6 +2743,7 @@
     "recordingAlreadyRunning": "A recording is already running. Stop it before starting another.",
     "profileNotRunning": "This profile's browser is not running. Start it first.",
     "profileWindowUnavailable": "The profile is running. Switch to its window from the taskbar or Dock.",
+    "profileBrowserUnavailable": "This profile’s browser ({{browser}}) is unavailable on this device.",
     "browserUpdateRequired": "Update the browser to start this profile.",
     "recordingFailed": "The recording could not be started. {{detail}}",
     "mcpRemoteRequiresSignIn": "Sign in to your mcBrowser account before enabling remote control.",
@@ -3151,6 +3139,15 @@
       "backup": "Keep an encrypted copy of your profiles in the cloud",
       "team": "Share profiles with your team",
       "remote": "Run profiles in the cloud and keep their cookies warm with Cookie Bot"
+    },
+    "local": {
+      "guest": "Guest on this computer",
+      "guestHint": "Your profiles are saved on this computer. Sign in to sync them with your other devices.",
+      "cloud": "Encrypted cloud sync",
+      "ready": "Sync is enabled. Profile changes are saved to the cloud after the browser closes.",
+      "createKey": "Create a sync password (at least 8 characters)",
+      "unlock": "Enter your existing sync password",
+      "connect": "Connect cloud sync"
     }
   },
   "shortcutsPage": {
@@ -3408,10 +3405,6 @@
       "schedule": "Schedule",
       "activity": "Activity",
       "team": "Team"
-    },
-    "locked": {
-      "title": "Cookie Bot",
-      "hint": "Cookie Bot warms your profiles on a remote machine at the times you pick, so they keep their cookies and their history without your computer being on."
     },
     "empty": {
       "title": "No profiles are enrolled",
@@ -5001,12 +4994,6 @@
     },
     "showMe": "Show me"
   },
-  "paidWelcome": {
-    "title": "Welcome to {{plan}}",
-    "body": "Your plan just unlocked these. Each tip shows one of them working.",
-    "cta": "Show me",
-    "later": "Later"
-  },
   "tables": {
     "search": "Search rows",
     "filters": "Filters",
@@ -5399,8 +5386,6 @@
   },
   "previews": {
     "description": "Click a preview to bring its window to the front.",
-    "locked": "Live previews of running profiles are part of Pro and higher plans.",
-    "seePlans": "See plans",
     "empty": "No profile is running",
     "emptyBody": "Run a profile to see its window here."
   },

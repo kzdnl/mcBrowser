@@ -425,7 +425,7 @@ impl BrowserRunner {
     if profile.browser == "wayfern" {
       if option_env!("STABLE_RELEASE").is_some() && crate::api_client::wayfern_manifest().is_none()
       {
-        return Err("This edition opens regular Firefox profiles. A licensed engine is required to open this older profile.".into());
+        return Err("This profile needs its original browser engine. Create a Firefox or Chromium profile to use a bundled browser.".into());
       }
       let launch_started = std::time::Instant::now();
       let profile = &crate::wayfern_manager::on_supported_version(&app_handle, profile)
@@ -1117,8 +1117,8 @@ impl BrowserRunner {
       .find(|p| p.id == profile.id)
       .unwrap_or_else(|| profile.clone());
 
-    if updated_profile.browser == "firefox" {
-      return crate::firefox::launch(&app_handle, &updated_profile, url).await;
+    if crate::native_browser::supports(&updated_profile.browser) {
+      return crate::native_browser::launch(&app_handle, &updated_profile, url).await;
     }
 
     // Check if browser is already running
@@ -1275,8 +1275,8 @@ impl BrowserRunner {
     app_handle: tauri::AppHandle,
     profile: &BrowserProfile,
   ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    if profile.browser == "firefox" {
-      return crate::firefox::stop(profile).await;
+    if crate::native_browser::supports(&profile.browser) {
+      return crate::native_browser::stop(profile).await;
     }
     // Handle Wayfern profiles using WayfernManager
     if profile.browser == "wayfern" {
@@ -1892,7 +1892,9 @@ async fn launch_browser_profile_tracked(
   } = options;
   emit_launch_stage(&profile, "preparing", None);
 
-  if profile.browser == "firefox" && (force_new || headless || remote_debugging_port.is_some()) {
+  if crate::native_browser::supports(&profile.browser)
+    && (force_new || headless || remote_debugging_port.is_some())
+  {
     return Err("Firefox profiles open in an interactive browser window".into());
   }
   if let Some(refusal) = local_os_refusal(&profile) {

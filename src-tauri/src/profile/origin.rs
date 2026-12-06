@@ -37,6 +37,17 @@ pub fn record_in(profile_dir: &Path, origin: Origin) {
     let _ = std::fs::create_dir_all(parent);
   }
   let _ = std::fs::write(file, origin.label());
+  if origin != Origin::SyncedDown && !crate::sync::account_vault::unlocked() {
+    if let Err(error) = std::fs::write(pending_account_sync(profile_dir), b"1") {
+      log::warn!("Could not record pending account sync: {error}");
+    }
+  }
+}
+
+pub fn pending_account_sync(profile_dir: &Path) -> PathBuf {
+  profile_dir
+    .join(".mcbrowser-sync")
+    .join("pending-account-sync")
 }
 
 pub fn read_in(profile_dir: &Path) -> &'static str {

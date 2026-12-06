@@ -5,18 +5,12 @@ import { listAgentChats } from "@/lib/agent-chat";
 import { getAgentConsole } from "@/lib/agent-console";
 import { listAgentBatches, listAgentRoutines } from "@/lib/agent-tasks";
 import { COACH_MARK_EXIT_MS } from "@/lib/coach-mark";
-import {
-  effectivePlanOf,
-  getEntitlements,
-  isTeamLauncher,
-} from "@/lib/entitlements";
+import { getEntitlements, isTeamLauncher } from "@/lib/entitlements";
 import { getCurrentOS } from "@/lib/platform";
 import { parseProfileSearch } from "@/lib/profile-search";
 import {
   type FeatureUsage,
-  FRESH_LOGIN_WINDOW_MS,
   INLINE_TIP_DELAY_MS,
-  isPlanTip,
   type NotedFeature,
   pickInlineTip,
   pinnedTipFate,
@@ -240,11 +234,6 @@ export interface TipsDialogState {
   session: number;
 }
 
-interface PaidWelcomeState {
-  plan: string;
-  status: "pending" | "open" | "done";
-}
-
 interface InlineState {
   id: TipId;
   leaving: boolean;
@@ -265,7 +254,6 @@ interface UseTipsOptions {
   cloudUser: CloudUser | null;
   /** The account is still loading, so the plan's tips are not known yet. */
   accountLoading: boolean;
-  loggedInAt: string | null;
   /**
    * The app is settled enough to show something unasked: not the first-run
    * session, terms accepted, nothing else blocking.
@@ -287,7 +275,6 @@ interface UseTipsOptions {
 export function useTips({
   cloudUser,
   accountLoading,
-  loggedInAt,
   ready,
   inlineHeld = false,
   usage,
@@ -299,7 +286,6 @@ export function useTips({
     initialTipId: null,
     session: 0,
   });
-  const [paidWelcome, setPaidWelcome] = useState<PaidWelcomeState | null>(null);
   const [inline, setInline] = useState<InlineState | null>(null);
   const [preview, setPreview] = useState<InlineState | null>(null);
   const [clock, setClock] = useState(() => Date.now());
@@ -310,7 +296,6 @@ export function useTips({
     () => tipsFor(entitlements, launcher),
     [entitlements, launcher],
   );
-  const planTips = useMemo(() => tips.filter(isPlanTip), [tips]);
   const inTeam = Boolean(cloudUser?.teamId);
 
   useEffect(() => {
@@ -348,38 +333,6 @@ export function useTips({
       previous.open ? { ...previous, open: false } : previous,
     );
   }, []);
-
-  // One observation per account and plan status. The backend remembers the
-  // status and answers whether this is the moment to greet a new paid plan.
-  const observedRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!cloudUser) return;
-    const paid = entitlements.active;
-    const key = `${cloudUser.id}:${paid ? "paid" : "free"}`;
-    if (observedRef.current === key) return;
-    observedRef.current = key;
-    const freshLogin =
-      loggedInAt !== null &&
-      Date.now() - Date.parse(loggedInAt) < FRESH_LOGIN_WINDOW_MS;
-    invoke<boolean>("observe_cloud_plan", {
-      userId: cloudUser.id,
-      paid,
-      freshLogin,
-    })
-      .then((due) => {
-        if (!due) return;
-        setPaidWelcome({ plan: effectivePlanOf(cloudUser), status: "pending" });
-      })
-      .catch((error: unknown) => {
-        console.error("Failed to record the cloud plan:", error);
-      });
-  }, [cloudUser, entitlements.active, loggedInAt]);
-
-  // The welcome waits for a quiet moment: the app settled and no tips open.
-  useEffect(() => {
-    if (!ready || dialog.open || paidWelcome?.status !== "pending") return;
-    setPaidWelcome({ plan: paidWelcome.plan, status: "open" });
-  }, [ready, dialog.open, paidWelcome]);
 
   // Features with no trace in the data are noted once, as they are used.
   const notingRef = useRef(new Set<string>());
@@ -466,7 +419,6 @@ export function useTips({
     (state.next_auto_show_at === null ||
       clock / 1000 >= state.next_auto_show_at);
   const onProfiles = activity.page === "profiles" && usage.profiles.length > 0;
-  const welcomeBusy = paidWelcome !== null && paidWelcome.status !== "done";
 
   // The inline tip: the pinned one comes back after a restart, and a new one
   // is picked at most once a day. Both wait until the Profiles page has sat
@@ -474,7 +426,7 @@ export function useTips({
   useEffect(() => {
     if (!ready || inlineHeld || accountLoading || !usage.loaded) return;
     if (!state?.auto_show || inline) return;
-    if (!onProfiles || dialog.open || welcomeBusy || preview) return;
+    if (!onProfiles || dialog.open || preview) return;
     if (!pinned && !due) return;
     if (!pinned && attemptedAtRef.current === clock) return;
     let cancelled = false;
@@ -565,7 +517,6 @@ export function useTips({
     inline,
     onProfiles,
     dialog.open,
-    welcomeBusy,
     preview,
     pinned,
     due,
@@ -699,15 +650,8 @@ export function useTips({
     }
   }, []);
 
-  const dismissPaidWelcome = useCallback(() => {
-    setPaidWelcome((previous) =>
-      previous ? { ...previous, status: "done" } : previous,
-    );
-  }, []);
-
   return {
     tips,
-    planTips,
     seen: state?.seen ?? [],
     autoShow: state?.auto_show ?? true,
     dialog,
@@ -718,11 +662,6 @@ export function useTips({
     pageTip,
     dismissPageTip,
     showOnPage,
-    paidWelcome: {
-      open: paidWelcome?.status === "open",
-      plan: paidWelcome?.plan ?? "",
-    },
-    dismissPaidWelcome,
   };
 }
 

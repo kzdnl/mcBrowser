@@ -1268,8 +1268,8 @@ pub async fn show_profile_window(profile_id: String) -> Result<(), String> {
   let profile = crate::profile::ProfileManager::instance()
     .find_profile(&profile_id)
     .map_err(|_| crate::backend_error("PROFILE_NOT_FOUND"))?;
-  if profile.browser == "firefox" {
-    return crate::firefox::show_window(&profile).await;
+  if crate::native_browser::supports(&profile.browser) {
+    return crate::native_browser::show_window(&profile).await;
   }
   crate::mcp_server::McpServer::instance()
     .bring_profile_to_front(&profile_id)

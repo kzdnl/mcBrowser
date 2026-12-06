@@ -133,7 +133,7 @@ export function EncryptionSettings({
             </RowIcon>
           }
           label={t("settings.encryption.noPassword")}
-          description={t("settings.encryption.requiresProOrOwner")}
+          description={t("settings.encryption.teamOwnerOnly")}
         />
       </SettingsCard>
     );

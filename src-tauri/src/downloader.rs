@@ -243,7 +243,9 @@ impl Downloader {
     download_info: &DownloadInfo,
   ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
     match browser_type {
-      BrowserType::Firefox => Err("Firefox is installed from Mozilla on first launch".into()),
+      BrowserType::Firefox | BrowserType::Chromium(_) => {
+        Err("This browser is managed by the desktop installer or the operating system".into())
+      }
       BrowserType::Wayfern => {
         // For Wayfern, get the download URL from version.json
         let version_info = self

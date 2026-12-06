@@ -38,7 +38,7 @@ fn user(sub: &str) -> UserContext {
   UserContext {
     mode: Mode::Cloud,
     prefix: "users/owner/".to_string(),
-    profile_limit: 0.0,
+
     sub: Some(sub.to_string()),
     team_role: None,
     group_ids: None,

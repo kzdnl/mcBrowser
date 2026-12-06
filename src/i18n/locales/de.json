@@ -175,7 +175,6 @@
       "passwordSaved": "Verschlüsselungspasswort festgelegt",
       "passwordMismatch": "Die Passwörter stimmen nicht überein",
       "passwordTooShort": "Das Passwort muss mindestens 8 Zeichen lang sein",
-      "requiresProOrOwner": "Die Profilverschlüsselung ist für Pro-Nutzer und Team-Inhaber verfügbar.",
       "validatePassword": "Prüfen",
       "validateDialog": {
         "title": "Verschlüsselungspasswort prüfen",
@@ -185,16 +184,8 @@
         "mismatchToast": "Das Passwort stimmt nicht überein"
       },
       "ruleLength": "Mindestens {{min}} Zeichen",
-      "ruleMatch": "Passwörter stimmen überein"
-    },
-    "commercial": {
-      "title": "Kommerzielle Lizenz",
-      "trialActive": "Testphase: noch {{days}} Tage, {{hours}} Stunden",
-      "trialActiveDescription": "Die kommerzielle Nutzung ist während der Testphase kostenlos. Danach funktionieren alle Funktionen weiter: Die private Nutzung bleibt kostenlos, nur für die kommerzielle Nutzung ist dann eine Lizenz nötig.",
-      "trialExpired": "Testphase abgelaufen",
-      "trialExpiredDescription": "Die private Nutzung bleibt kostenlos. Für die kommerzielle Nutzung ist eine Lizenz erforderlich.",
-      "subscriptionActive": "{{plan}}-Tarif ist aktiv",
-      "subscriptionActiveDescription": "Ihr Abonnement für mcBrowser ist aktiv. Die kommerzielle Nutzung ist für die Laufzeit Ihres Tarifs lizenziert."
+      "ruleMatch": "Passwörter stimmen überein",
+      "teamOwnerOnly": "Nur der Teaminhaber kann den gemeinsamen Schlüssel verwalten."
     },
     "advanced": {
       "title": "Erweitert",
@@ -500,7 +491,6 @@
       "copyCookies": "Cookies kopieren",
       "runSelected": "Ausgewählte starten",
       "stopSelected": "Ausgewählte stoppen",
-      "proRequired": "Pro-Tarif für Massenstart/-stopp erforderlich",
       "distributeProxies": "Proxys verteilen",
       "runCount": "{{count}} starten",
       "stopCount": "{{count}} stoppen",
@@ -551,7 +541,8 @@
     "lockedToast": "„{{name}}“ ist gesperrt"
   },
   "createProfile": {
-    "firefoxRuntime": "Jedes Profil hat ein eigenes Firefox-Fenster, eigene Tabs und eigene Websitedaten.",
+    "bundledBrowser": "enthalten",
+    "deviceBrowser": "auf diesem Gerät",
     "title": "Neues Profil erstellen",
     "configureTitle": "Neues {{browser}}-Profil erstellen",
     "antiDetect": {
@@ -1804,7 +1795,6 @@
     "extensionsTab": "Erweiterungen",
     "groupsTab": "Gruppen",
     "managedNotice": "Hier verwaltete Erweiterungen ersetzen beim Start alle manuell in Profilen installierten Erweiterungen.",
-    "proRequired": "Die Erweiterungsverwaltung ist eine Pro-Funktion",
     "empty": "Noch keine Erweiterungen hochgeladen.",
     "createGroup": "Gruppe erstellen",
     "newGroup": "Neue Gruppe",
@@ -1904,16 +1894,21 @@
       "consentTitle": "{{name}} aktualisieren?",
       "consentBody": "Die neue Version verlangt mehr Zugriff: {{permissions}}",
       "update": "Aktualisieren"
+    },
+    "catalog": {
+      "title": "Katalog",
+      "search": "Erweiterung suchen",
+      "profile": "Browserprofil",
+      "select": "Profil auswählen",
+      "needProfile": "Erstellen Sie ein Browserprofil für Erweiterungen.",
+      "hint": "Im ausgewählten Profil können Sie die Berechtigungen prüfen und die Erweiterung installieren.",
+      "open": "Im Store öffnen",
+      "empty": "Keine passenden Erweiterungen",
+      "bitwarden": "Passwörter und Passkeys verwalten.",
+      "darkReader": "Dunkle Darstellung für Websites.",
+      "languageTool": "Rechtschreibung, Grammatik und Stil prüfen.",
+      "singleFile": "Eine Seite als HTML-Datei speichern."
     }
-  },
-  "pro": {
-    "badge": "PRO",
-    "fingerprintLocked": "Die Bearbeitung des Fingerprints ist eine Pro-Funktion",
-    "cookieCopyLocked": "Das Kopieren von Cookies ist eine Pro-Funktion",
-    "cookieImportLocked": "Der Cookie-Import ist eine Pro-Funktion",
-    "cookieExportLocked": "Der Cookie-Export ist eine Pro-Funktion",
-    "cookieManagementLocked": "Die Cookie-Verwaltung ist eine Pro-Funktion",
-    "seePlans": "Pro-Funktion. Tarife ansehen"
   },
   "dnsBlocklist": {
     "title": "DNS-Sperrliste",
@@ -2298,14 +2293,6 @@
     "acceptButton": "Ich stimme zu",
     "acceptSuccess": "Bedingungen erfolgreich akzeptiert",
     "acceptFailed": "Die Bedingungen konnten nicht akzeptiert werden",
-    "tryAgain": "Versuchen Sie es erneut"
-  },
-  "commercialTrial": {
-    "title": "Kommerzielle Testphase abgelaufen",
-    "description": "Ihre zweiwöchige kommerzielle Testphase ist beendet.",
-    "body": "Wenn Sie mcBrowser geschäftlich nutzen, benötigen Sie für die weitere Nutzung eine kommerzielle Lizenz. Für die private Nutzung bleibt die App weiterhin kostenlos.",
-    "understandButton": "Verstanden",
-    "failed": "Die Bestätigung konnte nicht gespeichert werden",
     "tryAgain": "Versuchen Sie es erneut"
   },
   "permissionDialog": {
@@ -2756,6 +2743,7 @@
     "recordingAlreadyRunning": "Es läuft bereits eine Aufzeichnung. Stoppen Sie sie, bevor Sie eine neue starten.",
     "profileNotRunning": "Der Browser dieses Profils läuft nicht. Starten Sie ihn zuerst.",
     "profileWindowUnavailable": "Das Profil läuft. Wechsle über die Taskleiste oder das Dock zu seinem Fenster.",
+    "profileBrowserUnavailable": "Der Browser dieses Profils ({{browser}}) ist auf diesem Gerät nicht verfügbar.",
     "browserUpdateRequired": "Aktualisieren Sie den Browser, um dieses Profil zu starten.",
     "recordingFailed": "Die Aufzeichnung konnte nicht gestartet werden. {{detail}}",
     "mcpRemoteRequiresSignIn": "Melden Sie sich bei Ihrem mcBrowser-Konto an, bevor Sie die Fernsteuerung aktivieren.",
@@ -3151,6 +3139,15 @@
       "backup": "Eine verschlüsselte Kopie Ihrer Profile in der Cloud behalten",
       "team": "Profile mit Ihrem Team teilen",
       "remote": "Profile in der Cloud ausführen und ihre Cookies mit Cookie Bot frisch halten"
+    },
+    "local": {
+      "guest": "Gast auf diesem Computer",
+      "guestHint": "Ihre Profile bleiben auf diesem Computer. Melden Sie sich an, um sie mit anderen Geräten zu synchronisieren.",
+      "cloud": "Verschlüsselte Synchronisierung",
+      "ready": "Die Synchronisierung ist aktiv. Änderungen werden nach dem Schließen des Browsers gesendet.",
+      "createKey": "Synchronisierungspasswort erstellen (mindestens 8 Zeichen)",
+      "unlock": "Vorhandenes Synchronisierungspasswort eingeben",
+      "connect": "Cloud verbinden"
     }
   },
   "shortcutsPage": {
@@ -3408,10 +3405,6 @@
       "schedule": "Zeitplan",
       "activity": "Aktivität",
       "team": "Team"
-    },
-    "locked": {
-      "title": "Cookie Bot",
-      "hint": "Der Cookie Bot wärmt Ihre Profile zu den von Ihnen gewählten Zeiten auf einem entfernten Rechner auf, damit sie ihre Cookies und ihren Verlauf behalten, ohne dass Ihr Computer eingeschaltet sein muss."
     },
     "empty": {
       "title": "Keine Profile aufgenommen",
@@ -5001,12 +4994,6 @@
     },
     "showMe": "Zeig es mir"
   },
-  "paidWelcome": {
-    "title": "Willkommen bei {{plan}}",
-    "body": "Ihr Tarif hat gerade diese Funktionen freigeschaltet. Jeder Tipp zeigt eine davon in Aktion.",
-    "cta": "Zeig es mir",
-    "later": "Später"
-  },
   "tables": {
     "search": "Zeilen suchen",
     "filters": "Filter",
@@ -5399,8 +5386,6 @@
   },
   "previews": {
     "description": "Klicken Sie auf eine Vorschau, um ihr Fenster nach vorn zu holen.",
-    "locked": "Die Live-Vorschau laufender Profile gehört zu Pro und höheren Tarifen.",
-    "seePlans": "Tarife ansehen",
     "empty": "Kein Profil läuft",
     "emptyBody": "Starte ein Profil, um sein Fenster hier zu sehen."
   },

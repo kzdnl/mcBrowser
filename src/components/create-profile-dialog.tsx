@@ -72,7 +72,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { ProBadge } from "@/components/ui/pro-badge";
 import {
   Select,
   SelectContent,
@@ -105,6 +104,8 @@ import { cn } from "@/lib/utils";
 import type {
   BrowserReleaseTypes,
   BulkCreateResult,
+  DesktopBrowserChoice,
+  DesktopBrowserId,
   ProfileTemplate,
   ScreenSize,
   TemplateSettings,
@@ -143,7 +144,7 @@ interface CreateProfileDialogProps {
   onClose: () => void;
   onCreateProfile: (profileData: {
     name: string;
-    browserStr: "firefox" | "wayfern";
+    browserStr: DesktopBrowserId | "wayfern";
     version: string;
     releaseType: string;
     proxyId?: string;
@@ -179,6 +180,23 @@ function ProfileEngineDialog(props: CreateProfileDialogProps) {
   );
   const [pages, setPages] = useState("");
   const [saving, setSaving] = useState(false);
+  const [browserId, setBrowserId] = useState<DesktopBrowserId>("firefox");
+  const [browsers, setBrowsers] = useState<DesktopBrowserChoice[]>([
+    { id: "firefox", name: "Firefox", bundled: getCurrentOS() !== "linux" },
+  ]);
+  useEffect(() => {
+    let active = true;
+    invoke<DesktopBrowserChoice[]>("available_profile_browsers")
+      .then((choices) => {
+        if (active) setBrowsers(choices);
+      })
+      .catch((error: unknown) => {
+        if (active) showErrorToast(translateBackendError(t, error));
+      });
+    return () => {
+      active = false;
+    };
+  }, [t]);
 
   if (licensedEngine) return <LicensedProfileDialog {...props} />;
 
@@ -189,7 +207,7 @@ function ProfileEngineDialog(props: CreateProfileDialogProps) {
     try {
       await props.onCreateProfile({
         name: name.trim(),
-        browserStr: "firefox",
+        browserStr: browserId,
         version: "stable",
         releaseType: "stable",
         startUrls: linesFromText(pages),
@@ -232,6 +250,34 @@ function ProfileEngineDialog(props: CreateProfileDialogProps) {
             />
           </div>
           <div className="grid gap-2">
+            <Label htmlFor="regular-profile-browser">
+              {t("profileInfo.fields.browser")}
+            </Label>
+            <Select
+              value={browserId}
+              onValueChange={(id) => {
+                const choice = browsers.find((item) => item.id === id);
+                if (choice) setBrowserId(choice.id);
+              }}
+            >
+              <SelectTrigger id="regular-profile-browser" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {browsers.map((item) => (
+                  <SelectItem key={item.id} value={item.id}>
+                    {item.name} ·{" "}
+                    {t(
+                      item.bundled
+                        ? "createProfile.bundledBrowser"
+                        : "createProfile.deviceBrowser",
+                    )}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-2">
             <Label htmlFor="regular-start-pages">
               {t("profileInfo.sections.startPages")}
             </Label>
@@ -242,9 +288,6 @@ function ProfileEngineDialog(props: CreateProfileDialogProps) {
               onChange={(event) => setPages(event.target.value)}
             />
           </div>
-          <p className="text-sm text-muted-foreground">
-            {t("createProfile.firefoxRuntime")}
-          </p>
           <DialogFooter>
             {import.meta.env.VITE_HAS_LICENSED_ENGINE && (
               <Button
@@ -1016,7 +1059,6 @@ function LicensedProfileDialog({
                             <span className="truncate">
                               {getOSDisplayName(os)}
                             </span>
-                            {locked && <ProBadge className="ml-auto" />}
                           </CommandItem>
                         );
                       })}

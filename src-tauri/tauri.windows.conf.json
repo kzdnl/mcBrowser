@@ -2,7 +2,8 @@
   "bundle": {
     "resources": {
       "runtime/firefox": "runtime/firefox",
-      "runtime/optional": "runtime/optional"
+      "runtime/optional": "runtime/optional",
+      "runtime/chromium": "runtime/chromium"
     },
     "windows": {
       "webviewInstallMode": {

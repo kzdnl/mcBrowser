@@ -13,7 +13,6 @@ import { useTranslation } from "react-i18next";
 import {
   LuArrowUpRight,
   LuBell,
-  LuBriefcaseBusiness,
   LuCamera,
   LuCopy,
   LuEyeOff,
@@ -73,7 +72,6 @@ import { Input } from "@/components/ui/input";
 import { ScrollStrip } from "@/components/ui/scroll-strip";
 import { StatusLight } from "@/components/ui/settings-panel";
 import { useCloudAuth } from "@/hooks/use-cloud-auth";
-import { useCommercialTrial } from "@/hooks/use-commercial-trial";
 import { useInterfaceZoom } from "@/hooks/use-interface-zoom";
 import { useLanguage } from "@/hooks/use-language";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
@@ -81,14 +79,8 @@ import type { PermissionType } from "@/hooks/use-permissions";
 import { usePermissions } from "@/hooks/use-permissions";
 import type { SupportedLanguage } from "@/i18n";
 import { translateBackendError } from "@/lib/backend-errors";
-import { effectivePlanOf } from "@/lib/entitlements";
 import { INTERFACE_ZOOM_STEPS } from "@/lib/interface-zoom";
-import {
-  MOTION_DURATION,
-  MOTION_EASE_OUT,
-  MOTION_SPRING_POSITION,
-} from "@/lib/motion";
-import { planLabel } from "@/lib/plan-labels";
+import { MOTION_SPRING_POSITION } from "@/lib/motion";
 import {
   applyThemeColors,
   clearThemeColors,
@@ -103,8 +95,6 @@ import type { SetDefaultBrowserOutcome } from "@/types";
 /** The retention choices offered, in days. 0 turns the trash off. */
 const TRASH_RETENTION_DAYS = [0, 1, 7, 14, 30, 90] as const;
 const DEFAULT_TRASH_RETENTION_DAYS = 30;
-/** The commercial trial length, to draw how much of it is left. */
-const TRIAL_DAYS = 14;
 /** Saved defaults of the bulk launch pacing; the backend clamps the same way. */
 const DEFAULT_BULK_LAUNCH_DELAY_MS = 800;
 const DEFAULT_BULK_LAUNCH_CONCURRENCY = 3;
@@ -147,7 +137,6 @@ const SECTIONS: Array<{
       "settings.system",
       "settings.defaultBrowser",
       "settings.permissions",
-      "settings.commercial",
     ],
   },
   {
@@ -235,13 +224,7 @@ export function SettingsDialog({
   const sectionsRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  // The section the reader is in, so the nav can point at it. A click pins
-  // its target until the reader scrolls away, because the last sections can
-  // never reach the top of the scroller on their own.
-  const [activeSection, setActiveSection] = useState<string | null>(null);
-  const pinnedSectionRef = useRef<{ id: string; scrollTop: number } | null>(
-    null,
-  );
+  const [activeSection, setActiveSection] = useState("appearance");
   const animateNav = useMotionAllowed();
   const [isSettingDefault, setIsSettingDefault] = useState(false);
   const [isClearingCache, setIsClearingCache] = useState(false);
@@ -268,13 +251,9 @@ export function SettingsDialog({
   } = usePermissions(isOpen);
   const isMacOS = currentOS === "macos";
   const isLinux = currentOS === "linux";
-  const { trialStatus } = useCommercialTrial();
   const { user: cloudUser } = useCloudAuth();
   // Encryption is available to everyone except team members who aren't owners
-  const canUseEncryption =
-    cloudUser == null ||
-    effectivePlanOf(cloudUser) !== "team" ||
-    cloudUser.teamRole === "owner";
+  const canUseEncryption = !cloudUser?.teamId || cloudUser.teamRole === "owner";
   const {
     currentLanguage,
     changeLanguage,
@@ -495,7 +474,6 @@ export function SettingsDialog({
   });
   const sectionVisible = (id: string) =>
     matchingSections.some((section) => section.id === id);
-  const visibleSectionIds = matchingSections.map(({ id }) => id).join(",");
   const sectionProps = (id: string) => {
     const section = SECTIONS.find((entry) => entry.id === id);
     return {
@@ -503,46 +481,10 @@ export function SettingsDialog({
       icon: section?.icon,
       title: t(section?.title ?? id),
       active: activeSection === id,
-      hidden: !sectionVisible(id),
+      hidden:
+        !sectionVisible(id) || (!needle && !jumpTo && activeSection !== id),
     };
   };
-
-  const syncActiveSection = useCallback(() => {
-    const scroller = scrollerRef.current;
-    const root = sectionsRef.current;
-    if (!scroller || !root) return;
-    const nodes = [
-      ...root.querySelectorAll<HTMLElement>("[data-settings-section]"),
-    ].filter((node) => !node.hidden);
-    if (nodes.length === 0) {
-      setActiveSection(null);
-      return;
-    }
-    const pinned = pinnedSectionRef.current;
-    if (pinned && Math.abs(scroller.scrollTop - pinned.scrollTop) < 4) {
-      setActiveSection(pinned.id);
-      return;
-    }
-    pinnedSectionRef.current = null;
-    const atBottom =
-      scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
-    if (atBottom) {
-      setActiveSection(nodes[nodes.length - 1].dataset.settingsSection ?? null);
-      return;
-    }
-    const threshold = scroller.getBoundingClientRect().top + 12;
-    let current = nodes[0];
-    for (const node of nodes) {
-      if (node.getBoundingClientRect().top <= threshold) current = node;
-      else break;
-    }
-    setActiveSection(current.dataset.settingsSection ?? null);
-  }, []);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the section list changes with the search filter and the settings load, and the sync must run again then
-  useEffect(() => {
-    syncActiveSection();
-  }, [syncActiveSection, visibleSectionIds, isLoading]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a target row (the default browser, permissions) can appear only after the settings and system facts load
   useEffect(() => {
@@ -557,12 +499,6 @@ export function SettingsDialog({
     const section =
       target.closest<HTMLElement>("[data-settings-section]")?.dataset
         .settingsSection ?? jumpTo;
-    if (scrollerRef.current) {
-      pinnedSectionRef.current = {
-        id: section,
-        scrollTop: scrollerRef.current.scrollTop,
-      };
-    }
     setActiveSection(section);
     setJumpTo(null);
   }, [jumpTo, isLoading, systemInfo, isMacOS]);
@@ -578,7 +514,6 @@ export function SettingsDialog({
   const customColors = settings.custom_theme ?? {};
   const selectedPresetId = getThemeByColors(customColors)?.id ?? null;
 
-  const plan = cloudUser ? effectivePlanOf(cloudUser) : "free";
   const systemLine = systemInfo
     ? `mcBrowser ${systemInfo.app_version} · ${systemInfo.os} ${systemInfo.arch}${systemInfo.portable ? " (portable)" : ""}`
     : "";
@@ -691,7 +626,6 @@ export function SettingsDialog({
             ref={scrollerRef}
             data-slot="settings-scroller"
             data-save-state={saveState}
-            onScroll={syncActiveSection}
             className={cn(
               "min-h-0 flex-1 overflow-y-auto",
               subPage ? "py-2" : "py-4",
@@ -905,7 +839,6 @@ export function SettingsDialog({
                       </RowIcon>
                     }
                   />
-                  <CommercialRow plan={plan} trialStatus={trialStatus} />
                 </SettingsCard>
                 {isMacOS && (
                   <>
@@ -1324,94 +1257,5 @@ function SectionNote({ children }: { children: ReactNode }) {
     <p className="px-1 text-xs leading-relaxed text-pretty text-muted-foreground">
       {children}
     </p>
-  );
-}
-
-/**
- * The commercial license: a paid plan, the trial and how much of it is left,
- * or the expired trial.
- */
-function CommercialRow({
-  plan,
-  trialStatus,
-}: {
-  plan: string;
-  trialStatus: ReturnType<typeof useCommercialTrial>["trialStatus"];
-}) {
-  const { t } = useTranslation();
-  if (plan !== "free") {
-    // A paid plan supersedes the local trial; "Trial expired" reads like a
-    // billing error to a paying customer.
-    return (
-      <SettingRow
-        target="commercial"
-        label={t("settings.commercial.subscriptionActive", {
-          plan: planLabel(t, plan),
-        })}
-        description={t("settings.commercial.subscriptionActiveDescription")}
-        icon={
-          <RowIcon tone="success">
-            <LuBriefcaseBusiness />
-          </RowIcon>
-        }
-      />
-    );
-  }
-  if (trialStatus?.type === "Active") {
-    return (
-      <SettingRow
-        target="commercial"
-        label={t("settings.commercial.trialActive", {
-          days: trialStatus.days_remaining,
-          hours: trialStatus.hours_remaining,
-        })}
-        description={t("settings.commercial.trialActiveDescription")}
-        icon={
-          <RowIcon tone="primary">
-            <LuBriefcaseBusiness />
-          </RowIcon>
-        }
-      >
-        <TrialMeter remainingSeconds={trialStatus.remaining_seconds} />
-      </SettingRow>
-    );
-  }
-  return (
-    <SettingRow
-      target="commercial"
-      label={t("settings.commercial.trialExpired")}
-      description={t("settings.commercial.trialExpiredDescription")}
-      icon={
-        <RowIcon tone="warning">
-          <LuBriefcaseBusiness />
-        </RowIcon>
-      }
-    />
-  );
-}
-
-/** How much of the commercial trial is left, as a bar that fills in. */
-function TrialMeter({ remainingSeconds }: { remainingSeconds: number }) {
-  const animate = useMotionAllowed();
-  const share = Math.min(
-    1,
-    Math.max(0, remainingSeconds / (TRIAL_DAYS * 24 * 60 * 60)),
-  );
-  return (
-    <span
-      aria-hidden="true"
-      className="relative block h-1.5 w-32 overflow-hidden rounded-full bg-foreground/8"
-    >
-      <motion.span
-        className="absolute inset-0 origin-left rounded-full bg-primary"
-        initial={animate ? { scaleX: 0 } : false}
-        animate={{ scaleX: share }}
-        transition={
-          animate
-            ? { duration: MOTION_DURATION.draw, ease: MOTION_EASE_OUT }
-            : { duration: 0 }
-        }
-      />
-    </span>
   );
 }

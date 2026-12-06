@@ -1,5 +1,8 @@
 {
   "bundle": {
-    "resources": { "runtime/firefox": "runtime/firefox" }
+    "resources": {
+      "runtime/firefox": "runtime/firefox",
+      "runtime/chromium": "runtime/chromium"
+    }
   }
 }

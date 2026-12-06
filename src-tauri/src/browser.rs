@@ -18,6 +18,7 @@ pub struct ProxySettings {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum BrowserType {
   Firefox,
+  Chromium(crate::native_browser::chromium::ChromiumBrowser),
   Wayfern,
 }
 
@@ -25,6 +26,7 @@ impl BrowserType {
   pub fn as_str(&self) -> &'static str {
     match self {
       BrowserType::Firefox => "firefox",
+      BrowserType::Chromium(browser) => browser.id(),
       BrowserType::Wayfern => "wayfern",
     }
   }
@@ -34,6 +36,7 @@ impl BrowserType {
   pub fn display_name(&self) -> &'static str {
     match self {
       BrowserType::Firefox => "Firefox",
+      BrowserType::Chromium(browser) => browser.name(),
       BrowserType::Wayfern => "Wayfern",
     }
   }
@@ -42,7 +45,9 @@ impl BrowserType {
     match s {
       "firefox" => Ok(BrowserType::Firefox),
       "wayfern" => Ok(BrowserType::Wayfern),
-      _ => Err(format!("Unknown browser type: {s}")),
+      _ => crate::native_browser::chromium::ChromiumBrowser::from_id(s)
+        .map(Self::Chromium)
+        .ok_or_else(|| format!("Unknown browser type: {s}")),
     }
   }
 }
@@ -325,7 +330,8 @@ impl BrowserFactory {
 
   pub fn create_browser(&self, browser_type: BrowserType) -> Box<dyn BrowserEngineProvider> {
     match browser_type {
-      BrowserType::Firefox => Box::new(crate::firefox::Firefox),
+      BrowserType::Firefox => Box::new(crate::native_browser::Firefox),
+      BrowserType::Chromium(browser) => Box::new(browser),
       BrowserType::Wayfern => Box::new(WayfernBrowser::new()),
     }
   }

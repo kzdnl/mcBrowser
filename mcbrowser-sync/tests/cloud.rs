@@ -117,7 +117,7 @@ async fn put(
 }
 
 #[tokio::test]
-async fn sync_tokens_scope_requests_and_apply_the_plan() {
+async fn sync_tokens_scope_requests_without_profile_quotas() {
   let run = uuid::Uuid::new_v4().simple().to_string()[..8].to_string();
   let (server, backend) = start(&run).await;
   let client = http();
@@ -183,16 +183,7 @@ async fn sync_tokens_scope_requests_and_apply_the_plan() {
     json!(null),
   )
   .await;
-  assert_eq!(status, 403);
-  assert_eq!(
-    body,
-    json!({
-      "message": "Profile limit reached (2). Upgrade your plan for more profiles.",
-      "error": "Forbidden",
-      "statusCode": 403,
-    })
-  );
-  // Stored profiles and settings keep syncing at the limit.
+  assert_eq!(status, 200, "{body}");
   assert_eq!(
     put(
       &client,
@@ -219,7 +210,7 @@ async fn sync_tokens_scope_requests_and_apply_the_plan() {
     json!({ "prefix": "profiles/" }),
   )
   .await;
-  assert_eq!(list["objects"].as_array().unwrap().len(), 3);
+  assert_eq!(list["objects"].as_array().unwrap().len(), 4);
   assert!(
     list["objects"][0]["key"]
       .as_str()
@@ -340,7 +331,7 @@ async fn team_roles_and_groups_guard_the_owner_namespace() {
 }
 
 #[tokio::test]
-async fn the_backend_trims_an_account_to_its_plan() {
+async fn legacy_billing_requests_cannot_delete_profiles() {
   let run = uuid::Uuid::new_v4().simple().to_string()[..8].to_string();
   let (server, backend) = start(&run).await;
   let client = http();
@@ -357,45 +348,14 @@ async fn the_backend_trims_an_account_to_its_plan() {
     .await;
   }
   let cleanup = format!("{}/v1/internal/cleanup-excess-profiles", server.url);
-  let refused = client
-    .post(&cleanup)
-    .json(&json!({ "userId": user, "maxProfiles": 1 }))
-    .send()
-    .await
-    .unwrap();
-  assert_eq!(refused.status(), 401);
-  for (body, message) in [
-    (
-      json!({ "userId": "a/b", "maxProfiles": 1 }),
-      "Invalid userId",
-    ),
-    (
-      json!({ "userId": user, "maxProfiles": 1.5 }),
-      "Invalid maxProfiles",
-    ),
-  ] {
-    let response = client
-      .post(&cleanup)
-      .header("x-internal-key", INTERNAL_KEY)
-      .json(&body)
-      .send()
-      .await
-      .unwrap();
-    assert_eq!(response.status(), 400);
-    assert_eq!(response.json::<Value>().await.unwrap()["message"], message);
-  }
-  let trimmed: Value = client
-    .post(&cleanup)
+  let response = client
+    .post(cleanup)
     .header("x-internal-key", INTERNAL_KEY)
     .json(&json!({ "userId": user, "maxProfiles": 1 }))
     .send()
     .await
-    .unwrap()
-    .json()
-    .await
     .unwrap();
-  assert_eq!(trimmed["remaining"], 1);
-  assert_eq!(trimmed["deletedProfiles"].as_array().unwrap().len(), 2);
+  assert_eq!(response.status(), 404);
   let (_, list) = post(
     &client,
     &format!("{}/v1/objects/list", server.url),
@@ -414,7 +374,8 @@ async fn the_backend_trims_an_account_to_its_plan() {
         .starts_with("tombstones/profiles/")
     })
     .count();
-  assert_eq!(tombstones, 2);
+  assert_eq!(tombstones, 0);
+  assert_eq!(list["objects"].as_array().unwrap().len(), 3);
   let report = backend.calls_to("/api/auth/internal/profile-usage");
   assert!(report.contains(&json!({ "userId": user, "count": 1 })));
 }

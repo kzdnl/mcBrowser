@@ -10,6 +10,21 @@ export interface ProxySettings {
   vless_uri?: string;
 }
 
+export type DesktopBrowserId =
+  | "firefox"
+  | "chromium"
+  | "chrome"
+  | "edge"
+  | "brave"
+  | "yandex"
+  | "vivaldi";
+
+export interface DesktopBrowserChoice {
+  id: DesktopBrowserId;
+  name: string;
+  bundled: boolean;
+}
+
 export interface BrowserProfile {
   id: string; // UUID of the profile
   name: string;

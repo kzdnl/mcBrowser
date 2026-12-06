@@ -175,7 +175,6 @@
       "passwordSaved": "Đã thiết lập mật khẩu mã hóa",
       "passwordMismatch": "Mật khẩu không khớp",
       "passwordTooShort": "Mật khẩu phải có ít nhất 8 ký tự",
-      "requiresProOrOwner": "Mã hóa hồ sơ chỉ dành cho người dùng Pro và chủ nhóm.",
       "validatePassword": "Xác thực",
       "validateDialog": {
         "title": "Xác thực mật khẩu mã hóa",
@@ -185,16 +184,8 @@
         "mismatchToast": "Mật khẩu không khớp"
       },
       "ruleLength": "Ít nhất {{min}} ký tự",
-      "ruleMatch": "Mật khẩu khớp"
-    },
-    "commercial": {
-      "title": "Giấy phép thương mại",
-      "trialActive": "Dùng thử: còn {{days}} ngày, {{hours}} giờ",
-      "trialActiveDescription": "Sử dụng thương mại miễn phí trong thời gian dùng thử. Khi hết hạn, tất cả tính năng vẫn hoạt động. Sử dụng cá nhân miễn phí, chỉ sử dụng thương mại mới cần giấy phép.",
-      "trialExpired": "Đã hết hạn dùng thử",
-      "trialExpiredDescription": "Sử dụng cá nhân vẫn miễn phí. Sử dụng thương mại cần giấy phép.",
-      "subscriptionActive": "Gói {{plan}} đang hoạt động",
-      "subscriptionActiveDescription": "Đăng ký mcBrowser của bạn đang hoạt động. Sử dụng thương mại được cấp phép trong thời hạn gói."
+      "ruleMatch": "Mật khẩu khớp",
+      "teamOwnerOnly": "Chỉ chủ sở hữu nhóm mới có thể quản lý khóa mã hóa chung."
     },
     "advanced": {
       "title": "Nâng cao",
@@ -500,7 +491,6 @@
       "copyCookies": "Sao chép cookie",
       "runSelected": "Chạy mục đã chọn",
       "stopSelected": "Dừng mục đã chọn",
-      "proRequired": "Cần gói Pro để chạy/dừng hàng loạt",
       "distributeProxies": "Phân bổ proxy",
       "runCount": "Chạy {{count}}",
       "stopCount": "Dừng {{count}}",
@@ -551,7 +541,8 @@
     "lockedToast": "\"{{name}}\" đã khóa"
   },
   "createProfile": {
-    "firefoxRuntime": "Mỗi hồ sơ có cửa sổ Firefox, các thẻ và dữ liệu trang web riêng.",
+    "bundledBrowser": "đi kèm",
+    "deviceBrowser": "trên thiết bị",
     "title": "Tạo hồ sơ mới",
     "configureTitle": "Tạo hồ sơ {{browser}} mới",
     "antiDetect": {
@@ -1804,7 +1795,6 @@
     "extensionsTab": "Tiện ích",
     "groupsTab": "Nhóm",
     "managedNotice": "Tiện ích được quản lý tại đây sẽ thay thế bất kỳ tiện ích nào được cài đặt thủ công trong profile khi khởi chạy.",
-    "proRequired": "Quản lý tiện ích là tính năng Pro",
     "empty": "Chưa tải lên tiện ích nào.",
     "createGroup": "Tạo nhóm",
     "newGroup": "Nhóm mới",
@@ -1904,16 +1894,21 @@
       "consentTitle": "Cập nhật {{name}}?",
       "consentBody": "Phiên bản mới yêu cầu thêm quyền: {{permissions}}",
       "update": "Cập nhật"
+    },
+    "catalog": {
+      "title": "Danh mục",
+      "search": "Tìm tiện ích",
+      "profile": "Hồ sơ trình duyệt",
+      "select": "Chọn hồ sơ",
+      "needProfile": "Tạo hồ sơ để cài tiện ích.",
+      "hint": "Cửa hàng mở trong hồ sơ đã chọn. Bạn có thể kiểm tra quyền rồi cài tiện ích.",
+      "open": "Mở cửa hàng",
+      "empty": "Không tìm thấy tiện ích",
+      "bitwarden": "Quản lý mật khẩu và khóa truy cập.",
+      "darkReader": "Dùng giao diện tối cho trang web.",
+      "languageTool": "Kiểm tra chính tả, ngữ pháp và văn phong.",
+      "singleFile": "Lưu toàn bộ trang dưới dạng một tệp HTML."
     }
-  },
-  "pro": {
-    "badge": "PRO",
-    "fingerprintLocked": "Chỉnh sửa vân tay là tính năng Pro",
-    "cookieCopyLocked": "Sao chép cookie là tính năng Pro",
-    "cookieImportLocked": "Nhập cookie là tính năng Pro",
-    "cookieExportLocked": "Xuất cookie là tính năng Pro",
-    "cookieManagementLocked": "Quản lý cookie là tính năng Pro",
-    "seePlans": "Tính năng Pro. Xem các gói"
   },
   "dnsBlocklist": {
     "title": "Danh sách chặn DNS",
@@ -2298,14 +2293,6 @@
     "acceptButton": "Tôi chấp nhận",
     "acceptSuccess": "Chấp nhận điều khoản thành công",
     "acceptFailed": "Chấp nhận điều khoản thất bại",
-    "tryAgain": "Thử lại"
-  },
-  "commercialTrial": {
-    "title": "Thời gian dùng thử thương mại đã hết",
-    "description": "Thời gian dùng thử thương mại 2 tuần của bạn đã kết thúc.",
-    "body": "Nếu bạn sử dụng mcBrowser cho mục đích thương mại, bạn cần mua giấy phép thương mại để tiếp tục. Bạn vẫn có thể sử dụng miễn phí cho mục đích cá nhân.",
-    "understandButton": "Tôi hiểu",
-    "failed": "Lưu xác nhận thất bại",
     "tryAgain": "Thử lại"
   },
   "permissionDialog": {
@@ -2756,6 +2743,7 @@
     "recordingAlreadyRunning": "Đã có một bản ghi đang chạy. Hãy dừng nó trước khi bắt đầu bản mới.",
     "profileNotRunning": "Trình duyệt của hồ sơ này chưa chạy. Hãy khởi động nó trước.",
     "profileWindowUnavailable": "Hồ sơ đang chạy. Hãy chuyển đến cửa sổ của hồ sơ từ thanh tác vụ hoặc Dock.",
+    "profileBrowserUnavailable": "Trình duyệt của hồ sơ này ({{browser}}) không có trên thiết bị.",
     "browserUpdateRequired": "Hãy cập nhật trình duyệt để khởi chạy hồ sơ này.",
     "recordingFailed": "Không thể bắt đầu ghi. {{detail}}",
     "mcpRemoteRequiresSignIn": "Đăng nhập tài khoản mcBrowser trước khi bật điều khiển từ xa.",
@@ -3151,6 +3139,15 @@
       "backup": "Lưu bản sao mã hóa của hồ sơ trên đám mây",
       "team": "Chia sẻ hồ sơ với nhóm",
       "remote": "Chạy hồ sơ trên đám mây và giữ cookie bằng Cookie Bot"
+    },
+    "local": {
+      "guest": "Khách trên máy tính này",
+      "guestHint": "Hồ sơ được lưu trên máy tính này. Đăng nhập để đồng bộ với các thiết bị khác.",
+      "cloud": "Đồng bộ được mã hóa",
+      "ready": "Đã bật đồng bộ. Các thay đổi được gửi sau khi đóng trình duyệt.",
+      "createKey": "Tạo mật khẩu đồng bộ (ít nhất 8 ký tự)",
+      "unlock": "Nhập mật khẩu đồng bộ hiện có",
+      "connect": "Kết nối đám mây"
     }
   },
   "shortcutsPage": {
@@ -3408,10 +3405,6 @@
       "schedule": "Lịch chạy",
       "activity": "Hoạt động",
       "team": "Nhóm"
-    },
-    "locked": {
-      "title": "Cookie Bot",
-      "hint": "Cookie Bot làm ấm hồ sơ của bạn trên máy từ xa vào những giờ bạn chọn, giúp chúng giữ được cookie và lịch sử mà không cần bật máy tính của bạn."
     },
     "empty": {
       "title": "Chưa có hồ sơ nào được đăng ký",
@@ -5001,12 +4994,6 @@
     },
     "showMe": "Chỉ cho tôi"
   },
-  "paidWelcome": {
-    "title": "Chào mừng đến với {{plan}}",
-    "body": "Gói của bạn vừa mở khóa những tính năng này. Mỗi mẹo cho thấy một tính năng đang hoạt động.",
-    "cta": "Cho tôi xem",
-    "later": "Để sau"
-  },
   "tables": {
     "search": "Tìm hàng",
     "filters": "Bộ lọc",
@@ -5399,8 +5386,6 @@
   },
   "previews": {
     "description": "Nhấp vào một bản xem trước để đưa cửa sổ lên trước.",
-    "locked": "Xem trước trực tiếp các profile đang chạy có trong gói Pro trở lên.",
-    "seePlans": "Xem các gói",
     "empty": "Không có profile nào đang chạy",
     "emptyBody": "Chạy một hồ sơ để xem cửa sổ của nó tại đây."
   },

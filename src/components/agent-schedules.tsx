@@ -9,7 +9,6 @@ import { CopyToClipboard } from "@/components/ui/copy-to-clipboard";
 import { FadingScrollArea } from "@/components/ui/fading-scroll-area";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ProBadge } from "@/components/ui/pro-badge";
 import { RippleButton } from "@/components/ui/ripple";
 import {
   Select,
@@ -620,7 +619,6 @@ function ScheduleEditor({
               <SelectItem value="desktop" disabled={!canRunOnDesktop}>
                 <span className="flex items-center gap-2">
                   {t("agent.schedules.targetDesktop")}
-                  {!canRunOnDesktop && <ProBadge />}
                 </span>
               </SelectItem>
             </SelectContent>

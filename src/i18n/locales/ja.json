@@ -175,7 +175,6 @@
       "passwordSaved": "暗号化パスワードが設定されました",
       "passwordMismatch": "パスワードが一致しません",
       "passwordTooShort": "パスワードは8文字以上である必要があります",
-      "requiresProOrOwner": "プロファイルの暗号化はProユーザーとチームオーナーのみ利用できます。",
       "validatePassword": "確認",
       "validateDialog": {
         "title": "暗号化パスワードを確認",
@@ -185,16 +184,8 @@
         "mismatchToast": "パスワードが一致しません"
       },
       "ruleLength": "{{min}} 文字以上",
-      "ruleMatch": "パスワードが一致"
-    },
-    "commercial": {
-      "title": "商用ライセンス",
-      "trialActive": "トライアル: 残り {{days}} 日 {{hours}} 時間",
-      "trialActiveDescription": "トライアル期間中は商用利用が無料です。期間が終了してもすべての機能はそのまま使用できます。個人利用は引き続き無料で、商用利用のみライセンスが必要になります。",
-      "trialExpired": "トライアル期限切れ",
-      "trialExpiredDescription": "個人利用は引き続き無料です。商用利用にはライセンスが必要です。",
-      "subscriptionActive": "{{plan}} プランが有効です",
-      "subscriptionActiveDescription": "mcBrowser のサブスクリプションが有効です。プランの期間中、商用利用がライセンスされます。"
+      "ruleMatch": "パスワードが一致",
+      "teamOwnerOnly": "共有の暗号鍵はチームの所有者が管理します。"
     },
     "advanced": {
       "title": "詳細設定",
@@ -500,7 +491,6 @@
       "copyCookies": "Cookieをコピー",
       "runSelected": "選択を実行",
       "stopSelected": "選択を停止",
-      "proRequired": "一括実行・停止には Pro プランが必要です",
       "distributeProxies": "プロキシを配分",
       "runCount": "{{count}} 件を実行",
       "stopCount": "{{count}} 件を停止",
@@ -551,7 +541,8 @@
     "lockedToast": "「{{name}}」をロックしました"
   },
   "createProfile": {
-    "firefoxRuntime": "プロファイルごとに Firefox のウィンドウ、タブ、サイトデータが分かれています。",
+    "bundledBrowser": "同梱",
+    "deviceBrowser": "このデバイス",
     "title": "新しいプロファイルを作成",
     "configureTitle": "新しい{{browser}}プロファイルを作成",
     "antiDetect": {
@@ -1804,7 +1795,6 @@
     "extensionsTab": "拡張機能",
     "groupsTab": "グループ",
     "managedNotice": "ここで管理される拡張機能は、起動時にプロファイルに手動でインストールされた拡張機能を置き換えます。",
-    "proRequired": "拡張機能管理はプロ機能です",
     "empty": "まだ拡張機能がアップロードされていません。",
     "createGroup": "グループを作成",
     "newGroup": "新しいグループ",
@@ -1904,16 +1894,21 @@
       "consentTitle": "{{name}} をアップデートしますか?",
       "consentBody": "新しいバージョンは追加のアクセスを求めています: {{permissions}}",
       "update": "アップデート"
+    },
+    "catalog": {
+      "title": "カタログ",
+      "search": "拡張機能を検索",
+      "profile": "ブラウザープロファイル",
+      "select": "プロファイルを選択",
+      "needProfile": "拡張機能をインストールするプロファイルを作成してください。",
+      "hint": "選択したプロファイルでストアが開きます。権限を確認してインストールできます。",
+      "open": "ストアで開く",
+      "empty": "一致する拡張機能はありません",
+      "bitwarden": "パスワードとパスキーを管理します。",
+      "darkReader": "ウェブサイトをダークテーマで表示します。",
+      "languageTool": "文章のつづり、文法、表現を確認します。",
+      "singleFile": "ページを一つの HTML ファイルに保存します。"
     }
-  },
-  "pro": {
-    "badge": "PRO",
-    "fingerprintLocked": "フィンガープリント編集はプロ機能です",
-    "cookieCopyLocked": "Cookieのコピーはプロ機能です",
-    "cookieImportLocked": "Cookieのインポートはプロ機能です",
-    "cookieExportLocked": "Cookieのエクスポートはプロ機能です",
-    "cookieManagementLocked": "Cookie管理はプロ機能です",
-    "seePlans": "Pro の機能。プランを見る"
   },
   "dnsBlocklist": {
     "title": "DNSブロックリスト",
@@ -2298,14 +2293,6 @@
     "acceptButton": "同意します",
     "acceptSuccess": "規約に同意しました",
     "acceptFailed": "規約への同意に失敗しました",
-    "tryAgain": "もう一度お試しください"
-  },
-  "commercialTrial": {
-    "title": "商用試用期間が終了しました",
-    "description": "2 週間の商用試用期間が終了しました。",
-    "body": "商用目的で mcBrowser を使用する場合は、続行するために商用ライセンスを購入する必要があります。個人利用は引き続き無料でお使いいただけます。",
-    "understandButton": "了解しました",
-    "failed": "確認の保存に失敗しました",
     "tryAgain": "もう一度お試しください"
   },
   "permissionDialog": {
@@ -2756,6 +2743,7 @@
     "recordingAlreadyRunning": "すでに記録中です。別の記録を始める前に停止してください。",
     "profileNotRunning": "このプロファイルのブラウザーは起動していません。先に起動してください。",
     "profileWindowUnavailable": "プロファイルは実行中です。タスクバーまたは Dock からウィンドウに切り替えてください。",
+    "profileBrowserUnavailable": "このプロファイルのブラウザー（{{browser}}）は、このデバイスで利用できません。",
     "browserUpdateRequired": "このプロファイルを起動するには、ブラウザーを更新してください。",
     "recordingFailed": "記録を開始できませんでした。{{detail}}",
     "mcpRemoteRequiresSignIn": "リモート制御を有効にする前に mcBrowser アカウントにサインインしてください。",
@@ -3151,6 +3139,15 @@
       "backup": "プロファイルの暗号化コピーをクラウドに保存",
       "team": "チームとプロファイルを共有",
       "remote": "クラウドでプロファイルを実行し、Cookie Bot で Cookie を維持"
+    },
+    "local": {
+      "guest": "このコンピューターのゲスト",
+      "guestHint": "プロファイルはこの端末に保存されます。ログインすると他の端末と同期できます。",
+      "cloud": "暗号化された同期",
+      "ready": "同期が有効です。ブラウザーを閉じると変更が送信されます。",
+      "createKey": "同期パスワードを作成（8文字以上）",
+      "unlock": "既存の同期パスワードを入力",
+      "connect": "クラウドに接続"
     }
   },
   "shortcutsPage": {
@@ -3408,10 +3405,6 @@
       "schedule": "スケジュール",
       "activity": "アクティビティ",
       "team": "チーム"
-    },
-    "locked": {
-      "title": "Cookie Bot",
-      "hint": "Cookie Bot は選んだ時刻にリモートマシンでプロファイルをウォームアップするため、お使いのコンピューターを起動していなくても Cookie と履歴が維持されます。"
     },
     "empty": {
       "title": "登録されたプロファイルはありません",
@@ -5001,12 +4994,6 @@
     },
     "showMe": "場所を見る"
   },
-  "paidWelcome": {
-    "title": "{{plan}} へようこそ",
-    "body": "プランで次の機能が使えるようになりました。各ヒントで実際の動きを確認できます。",
-    "cta": "見てみる",
-    "later": "あとで"
-  },
   "tables": {
     "search": "行を検索",
     "filters": "フィルター",
@@ -5399,8 +5386,6 @@
   },
   "previews": {
     "description": "プレビューをクリックすると、そのウィンドウを前面に出します。",
-    "locked": "実行中のプロファイルのライブプレビューは Pro 以上のプランに含まれます。",
-    "seePlans": "プランを見る",
     "empty": "実行中のプロファイルはありません",
     "emptyBody": "プロファイルを起動すると、そのウィンドウがここに表示されます。"
   },

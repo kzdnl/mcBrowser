@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AccountVaultForm } from "@/components/account-vault-form";
 import { ProfileSettingsHistory } from "@/components/profile-settings-history";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -82,6 +83,7 @@ export function AccountPage({
         ) : user ? (
           <>
             <p className="text-sm text-muted-foreground">{user.email}</p>
+            <AccountVaultForm key={user.id} />
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-medium">{t("account.devicesTitle")}</h2>
               <Button
@@ -138,7 +140,15 @@ export function AccountPage({
             </Button>
           </>
         ) : (
-          <Button onClick={onOpenSignIn}>{t("account.signIn")}</Button>
+          <section className="grid gap-3 rounded-xl border border-border p-4">
+            <h2 className="font-medium">{t("account.local.guest")}</h2>
+            <p className="text-sm text-muted-foreground">
+              {t("account.local.guestHint")}
+            </p>
+            <Button className="justify-self-start" onClick={onOpenSignIn}>
+              {t("account.local.connect")}
+            </Button>
+          </section>
         )}
         {error && (
           <p role="alert" className="text-sm text-destructive">

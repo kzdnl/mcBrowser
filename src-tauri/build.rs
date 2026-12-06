@@ -2,6 +2,19 @@ fn main() {
   println!("cargo::rustc-check-cfg=cfg(mobile)");
   let build_target = std::env::var("TARGET").expect("Cargo must provide TARGET");
   println!("cargo:rustc-env=MCBROWSER_BUILD_TARGET={build_target}");
+  if build_target.contains("apple-darwin") {
+    let receipt = "runtime/cache/mac-chromium/seal";
+    println!("cargo:rerun-if-changed={receipt}");
+    println!("cargo:rerun-if-changed=../packaging/desktop-runtimes.json");
+    if let Ok(seal) = std::fs::read_to_string(receipt) {
+      let pins: serde_json::Value =
+        serde_json::from_str(include_str!("../packaging/desktop-runtimes.json")).unwrap();
+      let (upstream, signed) = seal.trim().split_once(' ').expect("Chromium seal receipt");
+      assert_eq!(Some(upstream), pins["chromiumMac"]["sha256"].as_str());
+      assert!(signed.len() == 64 && signed.bytes().all(|c| c.is_ascii_hexdigit()));
+      println!("cargo:rustc-env=MCBROWSER_CHROMIUM_SHA256={signed}");
+    }
+  }
 
   // Ensure dist folder exists for tauri::generate_context!() macro
   // This allows running cargo test without building the frontend first

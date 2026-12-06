@@ -60,8 +60,6 @@ pub struct TeamScope(pub Value);
 #[derive(Clone, Debug, PartialEq)]
 pub struct AccountScope {
   pub sub: String,
-  /// The plan's profile limit. 0 is unlimited.
-  pub profile_limit: f64,
   pub team: Option<TeamScope>,
 }
 
@@ -206,8 +204,6 @@ fn account_scope_of(body: &Value) -> Option<AccountScope> {
     .get("sub")
     .and_then(Value::as_str)
     .filter(|s| !s.is_empty() && !s.contains('/'))?;
-  // 0 means unlimited, so a missing limit refuses rather than reads as 0.
-  let profile_limit = answer.get("profileLimit").and_then(Value::as_f64)?;
   let team = answer
     .get("team")
     .filter(|t| t.is_object() || t.is_array())
@@ -215,7 +211,6 @@ fn account_scope_of(body: &Value) -> Option<AccountScope> {
     .map(TeamScope);
   Some(AccountScope {
     sub: sub.to_string(),
-    profile_limit,
     team,
   })
 }
@@ -267,10 +262,12 @@ mod tests {
   }
 
   #[test]
-  fn an_answer_without_a_limit_refuses() {
+  fn an_active_account_needs_a_valid_subject() {
     assert_eq!(
-      account_scope_of(&serde_json::json!({ "active": true, "sub": "u" })),
-      None
+      account_scope_of(&serde_json::json!({ "active": true, "sub": "u" }))
+        .unwrap()
+        .sub,
+      "u"
     );
     assert_eq!(
       account_scope_of(&serde_json::json!({ "active": true, "sub": "a/b", "profileLimit": 1 })),
@@ -280,7 +277,6 @@ mod tests {
       "active": true, "sub": "u", "profileLimit": 3, "team": null
     }))
     .unwrap();
-    assert_eq!(scope.profile_limit, 3.0);
     assert_eq!(scope.team, None);
   }
 }

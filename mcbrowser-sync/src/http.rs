@@ -13,7 +13,7 @@ use hyper::http::request::Parts;
 use hyper::{Method, Request, Response, StatusCode, header};
 use serde_json::{Map, Value, json};
 
-use crate::auth::{AuthError, Guard, UserContext, safe_equal};
+use crate::auth::{AuthError, Guard, UserContext};
 use crate::error::{ApiError, message_body};
 use crate::jsval::Body;
 use crate::log;
@@ -28,7 +28,6 @@ pub const BODY_LIMIT: usize = 50 * 1024 * 1024;
 pub struct AppState {
   pub guard: Guard,
   pub sync: Arc<SyncService>,
-  pub internal_key: Option<String>,
   /// The normalized `SYNC_PUBLIC_URL`, for `/readyz`.
   pub account_url: Option<String>,
 }
@@ -245,12 +244,6 @@ async fn route(state: &Arc<AppState>, parts: &Parts, body: Body) -> Response<Res
       Ok(ctx) => subscribe(state, ctx),
       Err(response) => *response,
     },
-    (&Method::POST, "/v1/internal/cleanup-excess-profiles") => {
-      match cleanup_excess_profiles(state, parts, &body).await {
-        Ok(value) => json_response(200, &value),
-        Err(error) => error_response(error),
-      }
-    }
     (&Method::POST, lease_route) if lease_route.starts_with("/v1/locks/") => {
       let name = &lease_route["/v1/locks/".len()..];
       if !LEASE_ROUTES.contains(&name) {
@@ -476,40 +469,6 @@ fn subscribe(state: &AppState, ctx: UserContext) -> Response<ResBody> {
     .header("x-accel-buffering", "no")
     .body(StreamBody::new(stream).boxed_unsync())
     .expect("static response parts are valid")
-}
-
-/// The backend's trim of an account's profiles to its plan, after a
-/// downgrade. Guarded by `INTERNAL_KEY`.
-async fn cleanup_excess_profiles(
-  state: &AppState,
-  parts: &Parts,
-  body: &Body,
-) -> Result<Value, ApiError> {
-  let key = header_value(parts, "x-internal-key").unwrap_or_default();
-  let authorized = state
-    .internal_key
-    .as_deref()
-    .is_some_and(|expected| !key.is_empty() && safe_equal(&key, expected));
-  if !authorized {
-    return Err(ApiError::unauthorized("Invalid internal key"));
-  }
-  // The id becomes part of a destructive delete prefix, so it must be a
-  // plain id: no empty value, no slashes or dots.
-  let user_id = body
-    .optional_field("userId")
-    .as_str()
-    .filter(|id| crate::auth::group_id_valid(id))
-    .ok_or_else(|| ApiError::bad_request("Invalid userId"))?
-    .to_string();
-  let max_profiles = body
-    .optional_field("maxProfiles")
-    .as_number()
-    .filter(|n| n.is_finite() && n.fract() == 0.0 && *n >= 0.0)
-    .ok_or_else(|| ApiError::bad_request("Invalid maxProfiles"))?;
-  state
-    .sync
-    .cleanup_excess_profiles(&user_id, max_profiles as usize)
-    .await
 }
 
 #[cfg(test)]

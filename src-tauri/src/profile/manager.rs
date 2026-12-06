@@ -1372,7 +1372,9 @@ impl ProfileManager {
     // Ephemeral profiles are already wiped on close; password-protected ones
     // re-encrypt and never persist plaintext — the flag is meaningless there.
     if clear_on_close
-      && (profile.browser == "firefox" || profile.ephemeral || profile.password_protected)
+      && (crate::native_browser::supports(&profile.browser)
+        || profile.ephemeral
+        || profile.password_protected)
     {
       return Err(
         serde_json::json!({ "code": "CLEAR_ON_CLOSE_UNAVAILABLE" })
@@ -2127,8 +2129,8 @@ impl ProfileManager {
     app_handle: tauri::AppHandle,
     profile: &BrowserProfile,
   ) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
-    if profile.browser == "firefox" {
-      let pid = crate::firefox::running(profile);
+    if crate::native_browser::supports(&profile.browser) {
+      let pid = crate::native_browser::running(profile);
       if profile.process_id != pid {
         self
           .update_stored(&profile.id, |stored| {

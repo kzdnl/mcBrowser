@@ -166,7 +166,7 @@ impl BrowserProfile {
   /// neither OS the profile has none to present and no host. Any other profile
   /// goes to the OS that created it.
   pub fn remote_platform(&self) -> Option<&str> {
-    if self.browser == "firefox" {
+    if crate::native_browser::supports(&self.browser) {
       return None;
     }
     if self.runs_on_any_os() {

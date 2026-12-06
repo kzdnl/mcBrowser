@@ -237,7 +237,6 @@ pub async fn build_state(config: &Config) -> Result<Arc<AppState>, String> {
   Ok(Arc::new(AppState {
     guard,
     sync,
-    internal_key: config.internal_key.clone(),
     account_url: config
       .sync_public_url
       .as_deref()

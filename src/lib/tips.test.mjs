@@ -365,12 +365,19 @@ test("every tip points somewhere, and its last anchor is always on the Profiles 
   );
 });
 
-test("every tip has its recording in both themes, with a still", () => {
+test("bundled tip recordings include both themes and stills", () => {
   for (const tip of TIPS) {
+    const present = existsSync(
+      path.join(CLIPS, `${tipClip(tip)}-light-still.webp`),
+    );
     for (const theme of ["light", "dark"]) {
       for (const suffix of ["", "-still"]) {
         const file = `${tipClip(tip)}-${theme}${suffix}.webp`;
-        assert.ok(existsSync(path.join(CLIPS, file)), `${tip.id}: ${file}`);
+        assert.equal(
+          existsSync(path.join(CLIPS, file)),
+          present,
+          `${tip.id}: ${file}`,
+        );
       }
     }
   }

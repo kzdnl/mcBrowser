@@ -24,5 +24,16 @@
     "archive": "winfsp.msi",
     "url": "https://github.com/winfsp/winfsp/releases/download/v2.2/winfsp-2.2.26323.msi",
     "sha256": "36ce01f9eedbbe6842b7fb4bedc79d7d4f71983e8aceb6877b46a07b331c7e19"
+  },
+  "chromiumVersion": "161.0.8205.0-r1763804",
+  "chromiumMac": {
+    "archive": "Chromium.zip",
+    "url": "https://storage.googleapis.com/chromium-browser-snapshots/Mac_Arm/1763804/chrome-mac.zip",
+    "sha256": "364fe36dd54fadc5e512bb8e7df6c29f64c00c9324777e77cd2947216af0c459"
+  },
+  "chromiumWindows": {
+    "archive": "Chromium.zip",
+    "url": "https://storage.googleapis.com/chromium-browser-snapshots/Win_x64/1763804/chrome-win.zip",
+    "sha256": "61997b59e105a04677e6ae965fe6bf07c8e92b0188ca61427bd1d0dae6b8c9fa"
   }
 }

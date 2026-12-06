@@ -21,7 +21,6 @@ import {
 import { FOCUS_RING } from "@/components/ui/focus-ring";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ProBadge } from "@/components/ui/pro-badge";
 import {
   Tooltip,
   TooltipContent,
@@ -29,7 +28,6 @@ import {
 } from "@/components/ui/tooltip";
 import { useCloudAuth } from "@/hooks/use-cloud-auth";
 import { translateBackendError } from "@/lib/backend-errors";
-import { effectivePlanOf } from "@/lib/entitlements";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 import { cn } from "@/lib/utils";
 import type { SyncServerCheck, SyncSettings, SyncSourceState } from "@/types";
@@ -295,34 +293,12 @@ export function SyncConfigDialog({
                 </span>
                 <span>{user.email}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">
-                  {t("sync.cloud.plan")}
-                </span>
-                <span className="capitalize">
-                  {effectivePlanOf(user)}
-                  {user.planPeriod ? ` (${user.planPeriod})` : ""}
-                </span>
-              </div>
               <div className="flex justify-between gap-4">
                 <span className="text-muted-foreground">
                   {t("sync.cloud.server")}
                 </span>
                 <span className="truncate">{syncServer ?? CLOUD_SYNC_URL}</span>
               </div>
-              {user.profileLimit > 0 && activeSource === "cloud" && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">
-                    {t("sync.cloud.profiles")}
-                  </span>
-                  <span>
-                    {t("sync.cloud.profileUsage", {
-                      used: user.cloudProfilesUsed,
-                      limit: user.profileLimit,
-                    })}
-                  </span>
-                </div>
-              )}
               {user.teamName && (
                 <>
                   <div className="flex justify-between">
@@ -372,7 +348,6 @@ export function SyncConfigDialog({
               >
                 <span className="flex items-center gap-2">
                   {t("sync.cloud.tabLabel")}
-                  {cloudBlocked && <ProBadge />}
                 </span>
               </AnimatedTabsTrigger>
               <AnimatedTabsTrigger
@@ -382,7 +357,6 @@ export function SyncConfigDialog({
               >
                 <span className="flex items-center gap-2">
                   {t("sync.cloud.selfHostedTabLabel")}
-                  {selfHostedBlocked && <ProBadge />}
                 </span>
               </AnimatedTabsTrigger>
             </AnimatedTabsList>

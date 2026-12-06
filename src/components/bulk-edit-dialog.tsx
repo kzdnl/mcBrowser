@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -24,11 +25,12 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { translateBackendError } from "@/lib/backend-errors";
+import { getBrowserDisplayName } from "@/lib/browser-utils";
 import { DNS_BLOCKLIST_LEVELS } from "@/lib/dns-blocklist-levels";
 import { linesFromText } from "@/lib/lines";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 import { cn } from "@/lib/utils";
-import type { ProfileStatus } from "@/types";
+import type { BrowserProfile, ProfileStatus } from "@/types";
 
 type Field =
   | "status"
@@ -108,17 +110,196 @@ function OnOff({
   return <AnimatedSwitch checked={value} onCheckedChange={onChange} />;
 }
 
-export function BulkEditDialog({
+interface BulkEditProps {
+  isOpen: boolean;
+  onClose: () => void;
+  profileIds: string[];
+  profiles: BrowserProfile[];
+  statuses: ProfileStatus[];
+}
+
+export function BulkEditDialog(props: BulkEditProps) {
+  if (!props.isOpen) return null;
+  const ids = new Set(props.profileIds);
+  const selected = props.profiles.filter((profile) => ids.has(profile.id));
+  const allowAdvanced =
+    selected.length === ids.size &&
+    selected.length > 0 &&
+    selected.every((p) => p.browser === "wayfern");
+  if (selected.length === 1 && ids.size === 1 && !allowAdvanced) {
+    return (
+      <SingleProfileEditor
+        key={selected[0].id}
+        profile={selected[0]}
+        statuses={props.statuses}
+        onClose={props.onClose}
+      />
+    );
+  }
+  return (
+    <BulkFields
+      key={props.profileIds.join(",")}
+      {...props}
+      allowAdvanced={allowAdvanced}
+    />
+  );
+}
+
+function SingleProfileEditor({
+  profile,
+  statuses,
+  onClose,
+}: {
+  profile: BrowserProfile;
+  statuses: ProfileStatus[];
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const [original] = React.useState(profile);
+  const [status, setStatus] = React.useState(original.status_id ?? NONE);
+  const [tags, setTags] = React.useState((original.tags ?? []).join(", "));
+  const [note, setNote] = React.useState(original.note ?? "");
+  const [pages, setPages] = React.useState(
+    (original.start_urls ?? []).join("\n"),
+  );
+  const [saving, setSaving] = React.useState(false);
+  const patch: Record<string, unknown> = {};
+  if ((original.status_id ?? NONE) !== status)
+    patch.status_id = status === NONE ? null : status;
+  const previous = original.tags ?? [];
+  const next = tagsFrom(tags);
+  const added = next.filter((tag) => !previous.includes(tag));
+  const removed = previous.filter((tag) => !next.includes(tag));
+  if (added.length) patch.tags_add = added;
+  if (removed.length) patch.tags_remove = removed;
+  if ((original.note ?? "") !== note.trim()) patch.note = note.trim() || null;
+  if (
+    JSON.stringify(original.start_urls ?? []) !==
+    JSON.stringify(linesFromText(pages))
+  )
+    patch.start_urls = linesFromText(pages);
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (saving || !Object.keys(patch).length) return;
+    setSaving(true);
+    try {
+      await invoke<number>("bulk_update_profiles", {
+        profileIds: [original.id],
+        patch,
+      });
+      onClose();
+    } catch (error) {
+      showErrorToast(translateBackendError(t, error));
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !saving) onClose();
+      }}
+    >
+      <DialogContent
+        className="flex max-h-[85vh] max-w-lg flex-col"
+        data-slot="bulk-edit-dialog"
+      >
+        <DialogHeader>
+          <DialogTitle>{profile.name}</DialogTitle>
+          <DialogDescription>
+            {getBrowserDisplayName(profile.browser)}
+          </DialogDescription>
+        </DialogHeader>
+        <form className="flex min-h-0 flex-col gap-5" onSubmit={save}>
+          <div className="grid min-h-0 gap-4 overflow-y-auto px-1 pb-1">
+            <div className="grid gap-1.5">
+              <Label htmlFor="edit-status">{t("profileStatuses.column")}</Label>
+              <Select value={status} onValueChange={setStatus}>
+                <SelectTrigger
+                  id="edit-status"
+                  variant="soft"
+                  className="w-full"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>
+                    {t("profileStatuses.none")}
+                  </SelectItem>
+                  {statuses.map((item) => (
+                    <SelectItem key={item.id} value={item.id}>
+                      <ProfileStatusChip status={item} />
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="edit-tags">{t("profileInfo.fields.tags")}</Label>
+              <Input
+                id="edit-tags"
+                variant="soft"
+                value={tags}
+                onChange={(e) => setTags(e.target.value)}
+                placeholder={t("bulkEdit.tagsPlaceholder")}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="edit-pages">
+                {t("profileInfo.sections.startPages")}
+              </Label>
+              <Textarea
+                id="edit-pages"
+                variant="soft"
+                rows={2}
+                value={pages}
+                onChange={(e) => setPages(e.target.value)}
+                placeholder={t("startPages.placeholder")}
+                spellCheck={false}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="edit-note">{t("profileInfo.fields.note")}</Label>
+              <Textarea
+                id="edit-note"
+                variant="soft"
+                rows={2}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={saving}
+              onClick={onClose}
+            >
+              {t("common.buttons.cancel")}
+            </Button>
+            <Button
+              type="submit"
+              data-slot="bulk-edit-apply"
+              disabled={saving || !Object.keys(patch).length}
+            >
+              {t("common.buttons.save")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function BulkFields({
   isOpen,
   onClose,
   profileIds,
   statuses,
-}: {
-  isOpen: boolean;
-  onClose: () => void;
-  profileIds: string[];
-  statuses: ProfileStatus[];
-}) {
+  allowAdvanced,
+}: BulkEditProps & { allowAdvanced: boolean }) {
   const { t } = useTranslation();
   const [enabled, setEnabled] = React.useState<Set<Field>>(new Set());
   const [statusId, setStatusId] = React.useState<string>(NONE);
@@ -281,56 +462,6 @@ export function BulkEditDialog({
             />
           </Row>
           <Row
-            field="dnsBlocklist"
-            label={t("dnsBlocklist.title")}
-            enabled={has("dnsBlocklist")}
-            onToggle={toggle}
-          >
-            <Select value={dnsBlocklist} onValueChange={setDnsBlocklist}>
-              <SelectTrigger variant="soft" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>{t("dnsBlocklist.none")}</SelectItem>
-                {DNS_BLOCKLIST_LEVELS.map((level) => (
-                  <SelectItem key={level.value} value={level.value}>
-                    {t(level.labelKey)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Row>
-          <Row
-            field="dnsServer"
-            label={t("dnsServer.label")}
-            enabled={has("dnsServer")}
-            onToggle={toggle}
-          >
-            <DnsServerField
-              id="bulk-edit-dns-server-value"
-              value={dnsServer}
-              onChange={setDnsServer}
-              onValidityChange={setDnsServerValid}
-            />
-          </Row>
-          <Row
-            field="bypassRules"
-            label={t("profileInfo.network.bypassRulesTitle")}
-            enabled={has("bypassRules")}
-            onToggle={toggle}
-          >
-            <Textarea
-              variant="soft"
-              aria-label={t("profileInfo.network.bypassRulesTitle")}
-              value={bypassRules}
-              onChange={(event) => setBypassRules(event.target.value)}
-              placeholder={t("profileInfo.network.rulePlaceholder")}
-              rows={3}
-              spellCheck={false}
-              className="font-mono text-xs"
-            />
-          </Row>
-          <Row
             field="startPages"
             label={t("profileInfo.sections.startPages")}
             enabled={has("startPages")}
@@ -346,75 +477,134 @@ export function BulkEditDialog({
               className="font-mono text-xs"
             />
           </Row>
-          <Row
-            field="clearOnClose"
-            label={t("clearOnClose.label")}
-            enabled={has("clearOnClose")}
-            onToggle={toggle}
-          >
-            <OnOff value={clearOnClose} onChange={setClearOnClose} />
-          </Row>
-          <Row
-            field="webrtc"
-            label={t("fingerprint.webrtcModeLabel")}
-            enabled={has("webrtc")}
-            onToggle={toggle}
-          >
-            <Select value={webrtc} onValueChange={setWebrtc}>
-              <SelectTrigger variant="soft" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(["auto", "tcp_only", "block"] as const).map((mode) => (
-                  <SelectItem key={mode} value={mode}>
-                    {t(`fingerprint.webrtcMode.${mode}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Row>
-          <Row
-            field="blockImages"
-            label={t("fingerprint.blockImages")}
-            enabled={has("blockImages")}
-            onToggle={toggle}
-          >
-            <OnOff value={blockImages} onChange={setBlockImages} />
-          </Row>
-          <Row
-            field="blockWebgl"
-            label={t("fingerprint.blockWebGL")}
-            enabled={has("blockWebgl")}
-            onToggle={toggle}
-          >
-            <OnOff value={blockWebgl} onChange={setBlockWebgl} />
-          </Row>
-          <Row
-            field="randomize"
-            label={t("fingerprint.generateRandomOnLaunch")}
-            enabled={has("randomize")}
-            onToggle={toggle}
-          >
-            <OnOff value={randomize} onChange={setRandomize} />
-          </Row>
-          <Row
-            field="restoreSession"
-            label={t("fingerprint.restoreSession")}
-            enabled={has("restoreSession")}
-            onToggle={toggle}
-          >
-            <OnOff value={restoreSession} onChange={setRestoreSession} />
-          </Row>
-          <Row
-            field="newDevice"
-            label={t("bulkEdit.newDevice")}
-            enabled={has("newDevice")}
-            onToggle={toggle}
-          >
-            <p className="text-xs text-muted-foreground">
-              {t("bulkEdit.newDeviceDescription")}
-            </p>
-          </Row>
+          {allowAdvanced && (
+            <details className="pt-2">
+              <summary className="cursor-pointer rounded-md py-2 text-sm font-medium">
+                {t("createProfile.advancedOptions")}
+              </summary>
+              <Row
+                field="dnsBlocklist"
+                label={t("dnsBlocklist.title")}
+                enabled={has("dnsBlocklist")}
+                onToggle={toggle}
+              >
+                <Select value={dnsBlocklist} onValueChange={setDnsBlocklist}>
+                  <SelectTrigger variant="soft" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>
+                      {t("dnsBlocklist.none")}
+                    </SelectItem>
+                    {DNS_BLOCKLIST_LEVELS.map((level) => (
+                      <SelectItem key={level.value} value={level.value}>
+                        {t(level.labelKey)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Row>
+              <Row
+                field="dnsServer"
+                label={t("dnsServer.label")}
+                enabled={has("dnsServer")}
+                onToggle={toggle}
+              >
+                <DnsServerField
+                  id="bulk-edit-dns-server-value"
+                  value={dnsServer}
+                  onChange={setDnsServer}
+                  onValidityChange={setDnsServerValid}
+                />
+              </Row>
+              <Row
+                field="bypassRules"
+                label={t("profileInfo.network.bypassRulesTitle")}
+                enabled={has("bypassRules")}
+                onToggle={toggle}
+              >
+                <Textarea
+                  variant="soft"
+                  aria-label={t("profileInfo.network.bypassRulesTitle")}
+                  value={bypassRules}
+                  onChange={(event) => setBypassRules(event.target.value)}
+                  placeholder={t("profileInfo.network.rulePlaceholder")}
+                  rows={3}
+                  spellCheck={false}
+                  className="font-mono text-xs"
+                />
+              </Row>
+              <Row
+                field="clearOnClose"
+                label={t("clearOnClose.label")}
+                enabled={has("clearOnClose")}
+                onToggle={toggle}
+              >
+                <OnOff value={clearOnClose} onChange={setClearOnClose} />
+              </Row>
+              <Row
+                field="webrtc"
+                label={t("fingerprint.webrtcModeLabel")}
+                enabled={has("webrtc")}
+                onToggle={toggle}
+              >
+                <Select value={webrtc} onValueChange={setWebrtc}>
+                  <SelectTrigger variant="soft" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(["auto", "tcp_only", "block"] as const).map((mode) => (
+                      <SelectItem key={mode} value={mode}>
+                        {t(`fingerprint.webrtcMode.${mode}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Row>
+              <Row
+                field="blockImages"
+                label={t("fingerprint.blockImages")}
+                enabled={has("blockImages")}
+                onToggle={toggle}
+              >
+                <OnOff value={blockImages} onChange={setBlockImages} />
+              </Row>
+              <Row
+                field="blockWebgl"
+                label={t("fingerprint.blockWebGL")}
+                enabled={has("blockWebgl")}
+                onToggle={toggle}
+              >
+                <OnOff value={blockWebgl} onChange={setBlockWebgl} />
+              </Row>
+              <Row
+                field="randomize"
+                label={t("fingerprint.generateRandomOnLaunch")}
+                enabled={has("randomize")}
+                onToggle={toggle}
+              >
+                <OnOff value={randomize} onChange={setRandomize} />
+              </Row>
+              <Row
+                field="restoreSession"
+                label={t("fingerprint.restoreSession")}
+                enabled={has("restoreSession")}
+                onToggle={toggle}
+              >
+                <OnOff value={restoreSession} onChange={setRestoreSession} />
+              </Row>
+              <Row
+                field="newDevice"
+                label={t("bulkEdit.newDevice")}
+                enabled={has("newDevice")}
+                onToggle={toggle}
+              >
+                <p className="text-xs text-muted-foreground">
+                  {t("bulkEdit.newDeviceDescription")}
+                </p>
+              </Row>
+            </details>
+          )}
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose} disabled={isSaving}>

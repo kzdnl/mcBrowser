@@ -40,7 +40,8 @@ def windows_offline(package, destination, scratch):
     group = "mcBrowser-offline-" + uuid.uuid4().hex
     programs = [package, destination / "mcbrowser.exe", destination / "runtime/WebView2/msedgewebview2.exe",
                 destination / "runtime/firefox/FirefoxSetup.exe",
-                scratch / "user/data/mozilla-firefox" / PINS["firefoxVersion"] / "firefox.exe"]
+                scratch / "user/data/mozilla-firefox" / PINS["firefoxVersion"] / "firefox.exe",
+                scratch / "user/data/chromium" / PINS["chromiumVersion"] / "chrome-win/chrome.exe"]
     env = {**os.environ, "MC_QA_PROGRAMS": json.dumps(list(map(str, programs))), "MC_QA_GROUP": group}
     def powershell(command):
         subprocess.run(["powershell", "-NoProfile", "-Command", "$ErrorActionPreference='Stop';" + command],
@@ -56,14 +57,24 @@ def windows_offline(package, destination, scratch):
         powershell("Get-NetFirewallRule -Group $env:MC_QA_GROUP -ErrorAction SilentlyContinue | Remove-NetFirewallRule")
 
 
-def verify_profile_windows(executable, root):
-    """Use the desktop's normal reopen action and two Firefox windows on one origin."""
+def verify_profile_windows(executable, root, engine):
+    """Use the desktop's normal reopen action and two independent browser windows on one origin."""
     profiles = root / "data" / "profiles"
     settings = root / "data" / "settings"
     settings.mkdir(parents=True, exist_ok=True)
     (settings / "app_settings.json").write_text(json.dumps({
         "theme": "dark", "reopen_running_profiles": True, "onboarding_completed": True,
     }))
+    firefox = engine == "firefox"
+    ua = "Firefox/" if firefox else "Chrome/"
+    if firefox:
+        browser_dir = root / "data/mozilla-firefox" / PINS["firefoxVersion"]
+        binary = "Firefox.app/Contents/MacOS/firefox" if sys.platform == "darwin" else "firefox.exe"
+        history = "places.sqlite"
+    else:
+        browser_dir = root / "data/chromium" / PINS["chromiumVersion"]
+        binary = "chrome-mac/Chromium.app/Contents/MacOS/Chromium" if sys.platform == "darwin" else "chrome-win/chrome.exe"
+        history = "Default/History"
     ids = [str(uuid.uuid4()), str(uuid.uuid4())]
     reports = queue.Queue()
 
@@ -94,14 +105,26 @@ def verify_profile_windows(executable, root):
             const cookie = document.cookie.split('; ').find(x => x.startsWith('mcqa='));
             const local = localStorage.getItem('mcqa');
             const writing = '{step}' === 'write';
-            const ok = writing ? !cookie && !local : cookie === 'mcqa=' + marker && local === marker;
+            let ok = writing ? !cookie && !local : cookie === 'mcqa=' + marker && local === marker;
             if (writing && ok) {{
               document.cookie = 'mcqa=' + marker + '; Path=/; Max-Age=86400';
               localStorage.setItem('mcqa', marker);
             }}
-            const cookieState = !cookie ? 'empty' : cookie === 'mcqa=' + marker ? 'own' : 'foreign';
-            const localState = !local ? 'empty' : local === marker ? 'own' : 'foreign';
-            fetch('/result/' + marker + '/' + (ok ? '{step}' : '{step}-cookie-' + cookieState + '-storage-' + localState));
+            const report = (result) => fetch('/result/' + marker + '/' + result);
+            const db = indexedDB.open('mcqa', 1);
+            db.onupgradeneeded = () => db.result.createObjectStore('fixture');
+            db.onerror = () => report('indexeddb-open-error');
+            db.onsuccess = () => {{
+              const tx = db.result.transaction('fixture', writing ? 'readwrite' : 'readonly');
+              const store = tx.objectStore('fixture');
+              const read = store.get('marker');
+              read.onsuccess = () => {{
+                ok = ok && (writing ? read.result === undefined : read.result === marker);
+                if (writing && ok) store.put(marker, 'marker');
+              }};
+              tx.oncomplete = () => {{ db.result.close(); report(ok ? '{step}' : 'foreign-or-missing-state'); }};
+              tx.onabort = () => report('indexeddb-abort');
+            }};
             </script>""".encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -145,7 +168,7 @@ def verify_profile_windows(executable, root):
                     (directory / "profile").mkdir(parents=True, exist_ok=True)
                     (directory / "metadata.json").write_text(json.dumps({
                         "id": ident, "name": "Browser test " + ident[:8],
-                        "browser": "firefox", "version": "stable",
+                        "browser": engine, "version": "stable",
                         "start_urls": [f"http://127.0.0.1:{server.server_port}/{ident}/{stage}"],
                     }))
                 (settings / "reopen_profiles.json").write_text(json.dumps({"profile_ids": ids}))
@@ -160,17 +183,15 @@ def verify_profile_windows(executable, root):
                             ident, value, agent = reports.get(timeout=1)
                         except queue.Empty:
                             continue
-                        if value != stage or "Firefox/" not in agent:
-                            raise RuntimeError(f"Profile check failed at {stage}: {value}, Firefox={'Firefox/' in agent}")
+                        if value != stage or ua not in agent:
+                            raise RuntimeError(f"{engine} check failed at {stage}: {value}, expected browser={ua in agent}")
                         waiting.discard(ident)
                     if waiting:
-                        raise TimeoutError(f"Firefox did not open {len(waiting)} profile(s) at {stage}")
+                        raise TimeoutError(f"{engine} did not open {len(waiting)} profile(s) at {stage}")
                     if any(not json.loads((profiles / i / "metadata.json").read_bytes()).get("last_launch") for i in ids):
                         raise RuntimeError("The launch timestamp was not saved")
-                    browser_dir = root / "data/mozilla-firefox" / PINS["firefoxVersion"]
-                    binary = "Firefox.app/Contents/MacOS/firefox" if sys.platform == "darwin" else "firefox.exe"
                     if not (browser_dir / binary).is_file():
-                        raise RuntimeError("The fresh profile did not use the packaged Firefox")
+                        raise RuntimeError(f"The fresh profile did not use bundled {engine}")
                     if sys.platform == "win32" and stage == "write":
                         subprocess.run(["powershell", "-NoProfile", "-Command",
                             "if (!(Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Where-Object "
@@ -181,10 +202,10 @@ def verify_profile_windows(executable, root):
                     deadline = time.monotonic() + 45
                     while any(json.loads((profiles / i / "metadata.json").read_bytes()).get("process_id") for i in ids):
                         if time.monotonic() >= deadline:
-                            raise TimeoutError("Desktop did not observe both Firefox windows closing")
+                            raise TimeoutError(f"Desktop did not observe both {engine} windows closing")
                         time.sleep(0.25)
                     for ident in ids:
-                        if not (profiles / ident / "profile" / "places.sqlite").is_file():
+                        if not (profiles / ident / "profile" / history).is_file():
                             raise RuntimeError("Browser history is missing from its own profile")
                 finally:
                     close_windows()
@@ -196,7 +217,7 @@ def verify_profile_windows(executable, root):
                         app.wait()
         finally:
             server.shutdown()
-    print("Verified two native Firefox profiles open one site with independent cookies and storage, and retain them after restarting.", flush=True)
+    print(f"Verified two {engine} profiles isolated and persisted cookies, localStorage and IndexedDB across restarts.", flush=True)
 
 
 def start_and_check(executable, scratch):
@@ -204,6 +225,15 @@ def start_and_check(executable, scratch):
     pin = PINS[sys.platform]
     if file_hash(resources / "runtime/firefox" / pin["archive"]) != pin["sha256"]:
         raise RuntimeError("The installer contains the wrong Firefox distribution")
+    chromium = PINS["chromiumMac" if sys.platform == "darwin" else "chromiumWindows"]
+    checksum = chromium["sha256"]
+    if sys.platform == "darwin":
+        receipt = Path(__file__).resolve().parents[1] / "src-tauri/runtime/cache/mac-chromium/seal"
+        original, checksum = receipt.read_text().split()
+        if original != chromium["sha256"]:
+            raise RuntimeError("The Chromium seal does not match the pinned build")
+    if file_hash(resources / "runtime/chromium" / chromium["archive"]) != checksum:
+        raise RuntimeError("The installer contains the wrong Chromium distribution")
     if sys.platform == "win32" and file_hash(resources / "runtime/optional/winfsp.msi") != PINS["winfsp"]["sha256"]:
         raise RuntimeError("The optional Windows driver is missing or damaged")
     suffix = executable.suffix
@@ -266,7 +296,8 @@ def start_and_check(executable, scratch):
                 process.kill()
                 process.wait()
 
-    verify_profile_windows(executable, root)
+    for engine in ("firefox", "chromium"):
+        verify_profile_windows(executable, root, engine)
 
 
 def verify(package, scratch):

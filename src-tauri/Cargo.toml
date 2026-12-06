@@ -27,6 +27,7 @@ path = "src/bin/proxy_server.rs"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+serde_json = "1"
 # The tray icon SVG has no text and no embedded raster images.
 resvg = { version = "0.50", default-features = false }
 

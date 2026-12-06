@@ -101,6 +101,8 @@ jobs:
         env:
           CI: "true"
           STABLE_RELEASE: "true"
+          CARGO_PROFILE_RELEASE_LTO: thin
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
           MCBROWSER_ENGINE_MANIFEST_URL: ${{ vars.MCBROWSER_ENGINE_MANIFEST_URL }}
           MCBROWSER_UPDATE_PUBLIC_KEY: ${{ vars.MCBROWSER_UPDATE_PUBLIC_KEY }}
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -120,6 +122,7 @@ jobs:
           name: mcBrowser-${{ matrix.bundle }}
           path: ${{ matrix.artifact }}
           if-no-files-found: error
+          compression-level: 0
       - name: Open two profiles offline from the macOS image
         if: runner.os == 'macOS'
         env:

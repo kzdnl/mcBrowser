@@ -52,6 +52,23 @@ impl KeychainInitialization {
   }
 }
 
+#[cfg(windows)]
+async fn grant_sandbox_read_access(runtime: &Path) -> Result<(), super::Error> {
+  let system_root = std::env::var_os("SystemRoot").ok_or("Cannot find the Windows system tools")?;
+  let icacls = PathBuf::from(system_root).join("System32/icacls.exe");
+  super::checked(
+    tokio::process::Command::new(icacls)
+      .arg(runtime)
+      .args([
+        "/grant",
+        "*S-1-15-2-1:(OI)(CI)(RX)",
+        "*S-1-15-2-2:(OI)(CI)(RX)",
+      ])
+      .creation_flags(0x0800_0000),
+  )
+  .await
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ChromiumBrowser {
@@ -217,9 +234,14 @@ impl ChromiumBrowser {
       )
       .await?;
       #[cfg(windows)]
-      crate::extraction::Extractor::instance()
-        .extract_zip(&source, stage.path(), None)
-        .await?;
+      {
+        crate::extraction::Extractor::instance()
+          .extract_zip(&source, stage.path(), None)
+          .await?;
+        // AppContainer processes need to load the engine's binaries. Profile
+        // data lives outside this directory and keeps its existing permissions.
+        grant_sandbox_read_access(stage.path()).await?;
+      }
       let relative = exe.strip_prefix(&version_dir)?;
       if !stage.path().join(relative).is_file() {
         return Err("Missing Chromium executable in the verified package".into());

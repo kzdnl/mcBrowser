@@ -1,8 +1,14 @@
 name: mcBrowser installers
 on:
   workflow_dispatch:
+    inputs:
+      installer_run:
+        description: Recheck installers already built from the same application sources (optional run ID)
+        required: false
+        type: string
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     strategy:
@@ -25,17 +31,41 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/test-portable-signature.ps1
+      - name: Fetch the original installer for another verification
+        if: inputs.installer_run != ''
+        shell: bash
+        env:
+          SOURCE_RUN: ${{ inputs.installer_run }}
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ matrix.bundle }}
+          PACKAGE_GLOB: ${{ matrix.artifact }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq \
+            "select(.head_repository.full_name == \"$GITHUB_REPOSITORY\" and .event == \"workflow_dispatch\" and .path == \".github/workflows/mcbrowser-installers.yml\") | .head_sha")
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --no-tags --depth=1 origin "$sha"
+          # Only acceptance checks may differ from the build that produced these bytes.
+          git diff --exit-code "$sha" HEAD -- . ':!.github/workflows/mcbrowser-installers.yml' \
+            ':!scripts/verify-offline-macos.sh' ':!scripts/verify-installer.py' \
+            ':!scripts/verify-published-update.py' ':!e2e/tests/ui.test.mjs' ':!src-tauri/tests/mcbrowser_proxy_integration.rs'
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "mcBrowser-$BUNDLE" --dir "$(dirname "$PACKAGE_GLOB")"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        if: inputs.installer_run == ''
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        if: inputs.installer_run == ''
         with:
           node-version-file: .node-version
           cache: pnpm
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        if: inputs.installer_run == ''
         with:
           toolchain: stable
       - run: pnpm install --frozen-lockfile
+        if: inputs.installer_run == ''
       - name: Configure Windows signing
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && inputs.installer_run == ''
         shell: pwsh
         env:
           CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
@@ -55,6 +85,7 @@ jobs:
             Remove-Item -ErrorAction SilentlyContinue $file
           }
       - name: Build installer
+        if: inputs.installer_run == ''
         shell: bash
         run: |
           for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do

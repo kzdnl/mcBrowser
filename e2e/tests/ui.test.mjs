@@ -3348,14 +3348,17 @@ test("the first profile gets one coach mark on its Launch button, and the page s
       await app.waitFor(
         () =>
           app.execute(
-            `return Boolean(document.querySelector('#profile-name'));`,
+            `return Boolean(document.querySelector('#regular-profile-name'));`,
           ),
         { description: "the create dialog" },
       );
       assert.equal(await app.invoke("get_onboarding_completed"), true);
       await app.pressShortcut({ key: "Escape" });
       await app.waitFor(
-        () => app.execute(`return !document.querySelector('#profile-name');`),
+        () =>
+          app.execute(
+            `return !document.querySelector('#regular-profile-name');`,
+          ),
         { description: "create dialog closed" },
       );
       assert.equal(await tourState(app), null, "no mark before a profile");

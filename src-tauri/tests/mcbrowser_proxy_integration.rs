@@ -130,6 +130,7 @@ async fn test_worker_connection_pressure_respects_its_descriptor_limit(
   let mut command = std::process::Command::new(binary_path);
   command
     .args(["proxy-worker", "start", "--id", &id])
+    .env("RUST_LOG", "info")
     .stdout(std::process::Stdio::null())
     .stderr(std::fs::File::create(&log_path)?);
   unsafe {
@@ -183,7 +184,7 @@ async fn test_worker_connection_pressure_respects_its_descriptor_limit(
   );
   assert!(
     log.contains("connections=10"),
-    "worker must use its actual hard limit"
+    "worker must use its actual hard limit: {log}"
   );
 
   let (target_port, target) = start_mock_http_server("AFTER-CONNECTION-PRESSURE").await;

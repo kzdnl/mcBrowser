@@ -10,6 +10,7 @@ from pathlib import Path
 import plistlib
 import queue
 import shutil
+import sqlite3
 import struct
 import subprocess
 import sys
@@ -130,13 +131,19 @@ def verify_profile_windows(executable, root, engine, installed=None):
             html = f"""<!doctype html><meta charset="utf-8"><title>mcBrowser profile check</title>
             <script>
             const marker = '{marker}';
-            const cookie = document.cookie.split('; ').find(x => x.startsWith('mcqa='));
-            const local = localStorage.getItem('mcqa');
+            const readCookie = () => document.cookie.split('; ').find(x => x.startsWith('mcqa='));
+            const readLocal = () => localStorage.getItem('mcqa');
+            const cookie = readCookie();
+            const local = readLocal();
             const writing = '{step}' === 'write';
-            let ok = writing ? !cookie && !local : cookie === 'mcqa=' + marker && local === marker;
-            if (writing && ok) {{
+            const failures = [];
+            if (writing ? cookie : cookie !== 'mcqa=' + marker) failures.push('cookie');
+            if (writing ? local : local !== marker) failures.push('localStorage');
+            if (writing && !failures.length) {{
               document.cookie = 'mcqa=' + marker + '; Path=/; Max-Age=86400';
               localStorage.setItem('mcqa', marker);
+              if (readCookie() !== 'mcqa=' + marker) failures.push('cookie-write');
+              if (readLocal() !== marker) failures.push('localStorage-write');
             }}
             const report = (result) => fetch('/result/' + marker + '/' + result);
             const db = indexedDB.open('mcqa', 1);
@@ -147,10 +154,10 @@ def verify_profile_windows(executable, root, engine, installed=None):
               const store = tx.objectStore('fixture');
               const read = store.get('marker');
               read.onsuccess = () => {{
-                ok = ok && (writing ? read.result === undefined : read.result === marker);
-                if (writing && ok) store.put(marker, 'marker');
+                if (writing ? read.result !== undefined : read.result !== marker) failures.push('indexedDB');
+                if (writing && !failures.length) store.put(marker, 'marker');
               }};
-              tx.oncomplete = () => {{ db.result.close(); report(ok ? '{step}' : 'foreign-or-missing-state'); }};
+              tx.oncomplete = () => {{ db.result.close(); report(failures.join('+') || '{step}'); }};
               tx.onabort = () => report('indexeddb-abort');
             }};
             </script>""".encode()
@@ -245,8 +252,17 @@ def verify_profile_windows(executable, root, engine, installed=None):
                             raise TimeoutError(f"Desktop did not observe both {engine} windows closing")
                         time.sleep(0.25)
                     for ident in ids:
-                        if not (profiles / ident / "profile" / history).is_file():
+                        profile = profiles / ident / "profile"
+                        if not (profile / history).is_file():
                             raise RuntimeError("Browser history is missing from its own profile")
+                        if stage == "write" and not firefox:
+                            cookies = profile / "Default/Network/Cookies"
+                            if not cookies.is_file():
+                                cookies = profile / "Default/Cookies"
+                            if cookies.is_file():
+                                with sqlite3.connect(cookies.as_uri() + "?mode=ro", uri=True) as db:
+                                    count, = db.execute("SELECT COUNT(*) FROM cookies WHERE name = 'mcqa' AND is_persistent = 1").fetchone()
+                                print(f"{engine} wrote {count} persistent test cookies before restart.", flush=True)
                 finally:
                     close_windows()
                     app.terminate()

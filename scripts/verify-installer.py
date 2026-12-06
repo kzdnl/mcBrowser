@@ -244,7 +244,7 @@ def verify(package, scratch):
             if info["CFBundleIdentifier"] != "su.mcdev.browser":
                 raise RuntimeError("Unexpected application identifier")
             executable = app / "Contents" / "MacOS" / info["CFBundleExecutable"]
-            subprocess.run(["lipo", "-verify_arch", "arm64", executable], check=True)
+            subprocess.run(["lipo", executable, "-verify_arch", "arm64"], check=True)
             subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
             start_and_check(executable, scratch)
         finally:

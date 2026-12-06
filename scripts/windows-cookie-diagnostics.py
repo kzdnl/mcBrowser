@@ -48,18 +48,22 @@ def check(browser, base, name, mode, server):
     state.mkdir()
     args = [browser, f"--user-data-dir={state}", "--no-first-run",
             "--no-default-browser-check", "--disable-background-mode"]
-    if mode == "pref":
+    if mode == "empty-pref":
         default = state / "Default"
         default.mkdir()
-        (default / "Preferences").write_text(json.dumps({"session": {"restore_on_startup": 1}}))
-    if mode == "primed-flag":
-        server.stages = ()
+        (default / "Preferences").write_text("{}")
+    elif mode == "headless":
+        prime = subprocess.run([*args, "--headless", "--dump-dom", "about:blank"],
+                               capture_output=True, timeout=16)
+        print(name, "initialized browser", prime.returncode, flush=True)
+        assert prime.returncode == 0 and (state / "Default/Preferences").is_file()
+    else:
         priming = subprocess.Popen([*args, "about:blank"])
         time.sleep(3)
         subprocess.run(["taskkill", "/PID", str(priming.pid)], check=True, capture_output=True, timeout=10)
         priming.wait(timeout=15)
         assert (state / "Default/Preferences").is_file()
-        args.append("--restore-last-session")
+    args.append("--restore-last-session")
     for step in ("write", "read"):
         server.stages = ("write", "probe") if step == "write" else ("read",)
         log = base / f"{name}-{step}.json"
@@ -68,7 +72,7 @@ def check(browser, base, name, mode, server):
             marker, observed, carries = results.get(timeout=35)
             assert marker == name and observed == ("probe" if step == "write" else step), (marker, observed)
             print(name, step, "persistent/session cookie sent", carries, flush=True)
-            if step == "write" or mode == "pref":
+            if step == "write":
                 assert all(carries), (name, step, carries)
                 time.sleep(3)
         finally:
@@ -105,7 +109,10 @@ with tempfile.TemporaryDirectory(prefix="mcbrowser-cookie-diag-", ignore_cleanup
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             for browser, name in ((chromium, "chromium"), (chrome, "chrome")):
-                for mode in ("pref", "primed-flag"):
-                    check(browser, root, f"{name}-{mode}", mode, server)
+                for mode in ("empty-pref", "primed-window", "headless"):
+                    try:
+                        check(browser, root, f"{name}-{mode}", mode, server)
+                    except (AssertionError, subprocess.SubprocessError, queue.Empty) as error:
+                        print(name, mode, "diagnostic failure", type(error).__name__, flush=True)
         finally:
             server.shutdown()

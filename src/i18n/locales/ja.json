@@ -2982,7 +2982,8 @@
     "agentHookNotFound": "このルーティンには Webhook がありません。",
     "agentHookBusy": "このルーティンを待つ Webhook 呼び出しが多すぎます。",
     "agentRoutineDisabled": "ルーティンはオフです。",
-    "agentActionCap": "1日のアクション上限に達しました。"
+    "agentActionCap": "1日のアクション上限に達しました。",
+    "cloudCloseProfilesToSwitch": "アカウントを切り替えるには、開いているプロファイルのウィンドウを閉じてください。プロファイルはこのコンピューターに保存されます。"
   },
   "rail": {
     "profiles": "プロファイル",
@@ -3108,37 +3109,6 @@
       "removed": "同期サーバーを削除しました。",
       "switched": "{{server}} と同期しています。",
       "tokenServer": "{{host}}（同期トークン）"
-    },
-    "planOnly": "{{plan}} プラン",
-    "plans": {
-      "free": "無料",
-      "solo": "Solo",
-      "pro": "Pro",
-      "team": "Team",
-      "enterprise": "Enterprise"
-    },
-    "periods": {
-      "monthly": "月払い",
-      "yearly": "年払い"
-    },
-    "statuses": {
-      "active": "有効",
-      "trialing": "試用中",
-      "past_due": "支払い期限切れ",
-      "unpaid": "未払い",
-      "canceled": "解約済み",
-      "incomplete": "未完了",
-      "incomplete_expired": "期限切れ",
-      "paused": "一時停止中"
-    },
-    "seePlans": "プランを見る",
-    "manageSubscription": "サブスクリプションを管理",
-    "hoursLeftOf": "残り {{left}} 時間（{{total}} 時間中）",
-    "benefits": {
-      "sync": "プロファイル、プロキシ、グループをデバイス間で同期",
-      "backup": "プロファイルの暗号化コピーをクラウドに保存",
-      "team": "チームとプロファイルを共有",
-      "remote": "クラウドでプロファイルを実行し、Cookie Bot で Cookie を維持"
     },
     "local": {
       "guest": "このコンピューターのゲスト",

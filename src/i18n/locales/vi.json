@@ -2982,7 +2982,8 @@
     "agentHookNotFound": "Quy trình này không có webhook.",
     "agentHookBusy": "Có quá nhiều lệnh gọi webhook đang chờ quy trình này.",
     "agentRoutineDisabled": "Quy trình đang tắt.",
-    "agentActionCap": "Đã đạt giới hạn thao tác hằng ngày."
+    "agentActionCap": "Đã đạt giới hạn thao tác hằng ngày.",
+    "cloudCloseProfilesToSwitch": "Đóng các cửa sổ hồ sơ đang mở để chuyển tài khoản. Hồ sơ của bạn được lưu trên máy tính này."
   },
   "rail": {
     "profiles": "Profile",
@@ -3108,37 +3109,6 @@
       "removed": "Đã gỡ máy chủ đồng bộ.",
       "switched": "Đang đồng bộ với {{server}}.",
       "tokenServer": "{{host}} (token đồng bộ)"
-    },
-    "planOnly": "Gói {{plan}}",
-    "plans": {
-      "free": "Miễn phí",
-      "solo": "Solo",
-      "pro": "Pro",
-      "team": "Team",
-      "enterprise": "Enterprise"
-    },
-    "periods": {
-      "monthly": "Hằng tháng",
-      "yearly": "Hằng năm"
-    },
-    "statuses": {
-      "active": "Đang hoạt động",
-      "trialing": "Dùng thử",
-      "past_due": "Quá hạn thanh toán",
-      "unpaid": "Chưa thanh toán",
-      "canceled": "Đã hủy",
-      "incomplete": "Chưa hoàn tất",
-      "incomplete_expired": "Đã hết hạn",
-      "paused": "Tạm dừng"
-    },
-    "seePlans": "Xem các gói",
-    "manageSubscription": "Quản lý gói đăng ký",
-    "hoursLeftOf": "Còn {{left}} giờ trên {{total}} giờ",
-    "benefits": {
-      "sync": "Đồng bộ hồ sơ, proxy và nhóm giữa các thiết bị",
-      "backup": "Lưu bản sao mã hóa của hồ sơ trên đám mây",
-      "team": "Chia sẻ hồ sơ với nhóm",
-      "remote": "Chạy hồ sơ trên đám mây và giữ cookie bằng Cookie Bot"
     },
     "local": {
       "guest": "Khách trên máy tính này",

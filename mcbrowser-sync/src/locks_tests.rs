@@ -29,7 +29,6 @@ fn service(store: Arc<MemoryStore>) -> SyncService {
       public_endpoint: "http://s3.invalid:9000".to_string(),
       public_endpoint_configured: false,
       cloud: true,
-      backend: None,
     },
   )
 }

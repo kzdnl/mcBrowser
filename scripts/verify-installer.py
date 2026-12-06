@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import plistlib
 import queue
+import shutil
 import struct
 import subprocess
 import sys
@@ -42,19 +43,32 @@ def windows_offline(package, destination, scratch):
                 destination / "runtime/firefox/FirefoxSetup.exe",
                 scratch / "user/data/mozilla-firefox" / PINS["firefoxVersion"] / "firefox.exe",
                 scratch / "user/data/chromium" / PINS["chromiumVersion"] / "chrome-win/chrome.exe"]
+    probe = scratch / "offline-probe.exe"
+    shutil.copy2(Path(os.environ["SystemRoot"]) / "System32/curl.exe", probe)
+    programs.append(probe)
+    request = [str(probe), "--noproxy", "*", "--silent", "--output", "NUL",
+               "--connect-timeout", "6", "https://api.github.com/zen"]
+    subprocess.run(request, check=True, timeout=15)
     env = {**os.environ, "MC_QA_PROGRAMS": json.dumps(list(map(str, programs))), "MC_QA_GROUP": group}
+
     def powershell(command):
         subprocess.run(["powershell", "-NoProfile", "-Command", "$ErrorActionPreference='Stop';" + command],
                        env=env, check=True, timeout=90)
+
     try:
+        # Filter physical and virtual network adapters. The fixture site uses only loopback.
         powershell("if (!(Get-NetFirewallProfile | Where-Object Enabled)) { throw 'Firewall is inactive' };"
+                   "$links = @(Get-NetAdapter | Where-Object Status -eq 'Up' | ForEach-Object Name);"
+                   "if (!$links.Count) { throw 'No active network adapters found' };"
                    "foreach ($program in (ConvertFrom-Json $env:MC_QA_PROGRAMS)) {"
                    "New-NetFirewallRule -DisplayName $env:MC_QA_GROUP -Group $env:MC_QA_GROUP -Direction Outbound "
-                   "-Program $program -Action Block -Profile Any -RemoteAddress "
-                   "'0.0.0.0-126.255.255.255','128.0.0.0-255.255.255.255','::/0' | Out-Null }")
+                   "-Program $program -Action Block -Profile Any -InterfaceAlias $links | Out-Null }")
+        if subprocess.run(request, timeout=15).returncode == 0:
+            raise RuntimeError("The test programs still have internet access")
         yield
     finally:
-        powershell("Get-NetFirewallRule -Group $env:MC_QA_GROUP -ErrorAction SilentlyContinue | Remove-NetFirewallRule")
+        powershell("Get-NetFirewallRule | Where-Object Group -eq $env:MC_QA_GROUP | Remove-NetFirewallRule")
+
 
 
 def verify_profile_windows(executable, root, engine):
@@ -354,4 +368,10 @@ def verify_mac(package, scratch):
 if __name__ == "__main__":
     package, = glob.glob(sys.argv[1])
     with tempfile.TemporaryDirectory(prefix="mcBrowser package ", ignore_cleanup_errors=True) as work:
-        verify(Path(package).resolve(), Path(work))
+        try:
+            verify(Path(package).resolve(), Path(work))
+        except Exception:
+            # This directory contains just the generated QA profiles.
+            for log in (Path(work) / "user/logs").glob("*.log"):
+                print(log.read_text(errors="replace")[-8000:], file=sys.stderr)
+            raise

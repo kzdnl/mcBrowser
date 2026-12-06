@@ -2982,7 +2982,8 @@
     "agentHookNotFound": "Bu rutinin webhook’u yok.",
     "agentHookBusy": "Bu rutini bekleyen çok fazla webhook çağrısı var.",
     "agentRoutineDisabled": "Rutin kapalı.",
-    "agentActionCap": "Günlük eylem sınırına ulaşıldı."
+    "agentActionCap": "Günlük eylem sınırına ulaşıldı.",
+    "cloudCloseProfilesToSwitch": "Hesap değiştirmek için açık profil pencerelerini kapatın. Profilleriniz bu bilgisayarda saklanır."
   },
   "rail": {
     "profiles": "Profiller",
@@ -3108,37 +3109,6 @@
       "removed": "Eşitleme sunucusu kaldırıldı.",
       "switched": "{{server}} ile eşitleniyor.",
       "tokenServer": "{{host}} (eşitleme jetonu)"
-    },
-    "planOnly": "{{plan}} planı",
-    "plans": {
-      "free": "Ücretsiz",
-      "solo": "Solo",
-      "pro": "Pro",
-      "team": "Team",
-      "enterprise": "Enterprise"
-    },
-    "periods": {
-      "monthly": "Aylık",
-      "yearly": "Yıllık"
-    },
-    "statuses": {
-      "active": "Etkin",
-      "trialing": "Deneme",
-      "past_due": "Ödeme gecikti",
-      "unpaid": "Ödenmedi",
-      "canceled": "İptal edildi",
-      "incomplete": "Tamamlanmadı",
-      "incomplete_expired": "Süresi doldu",
-      "paused": "Duraklatıldı"
-    },
-    "seePlans": "Planları gör",
-    "manageSubscription": "Aboneliği yönet",
-    "hoursLeftOf": "{{total}} saatten {{left}} saat kaldı",
-    "benefits": {
-      "sync": "Profilleri, proxy'leri ve grupları cihazlarınız arasında eşitleyin",
-      "backup": "Profillerinizin şifreli bir kopyasını bulutta saklayın",
-      "team": "Profilleri ekibinizle paylaşın",
-      "remote": "Profilleri bulutta çalıştırın ve çerezlerini Cookie Bot ile canlı tutun"
     },
     "local": {
       "guest": "Bu bilgisayarda misafir",

@@ -143,29 +143,14 @@ test("the welcome shows its recording whole on a tall window and drops it on a s
     async (app) => {
       await app.waitForText(en.welcome.title);
       await resize(app, 1080, 900);
-      const clip = () =>
-        app.execute(`
-          const panel = document.querySelector('[data-slot="welcome-clip-panel"]');
-          if (!panel?.offsetParent) return null;
-          const rect = panel.getBoundingClientRect();
-          return { id: panel.querySelector('[data-slot="feature-clip"]')?.dataset.clip, ratio: rect.width / rect.height };
-        `);
-      const tall = await clip();
-      assert.equal(tall?.id, "welcome");
-      assert.ok(Math.abs(tall.ratio - 3) < 0.05, `uncropped: ${tall.ratio}`);
-      await app.capture("onboarding-intro-wide");
-      for (const [width, height] of [
-        [880, 500],
-        [640, 400],
-      ]) {
+      for (const [width, height] of [[880, 500], [640, 400]]) {
         await resize(app, width, height);
-        assert.equal(await clip(), null, `no clip at ${width}x${height}`);
         await assertContained(app, '[role="dialog"]');
       }
-      await app.capture("onboarding-intro-short");
+      await app.capture("onboarding-guest");
       await app.clickText(en.welcome.next, { roles: ["button"] });
-      await app.waitForText(en.welcome.license.title);
-      await assertContained(app, '[role="dialog"]');
+      await app.waitForText(en.createProfile.title);
+
     },
     { onboardingCompleted: false },
   );

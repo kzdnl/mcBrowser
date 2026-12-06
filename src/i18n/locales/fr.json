@@ -3002,7 +3002,8 @@
     "agentHookNotFound": "Cette routine n’a pas de webhook.",
     "agentHookBusy": "Trop d’appels de webhook attendent cette routine.",
     "agentRoutineDisabled": "La routine est désactivée.",
-    "agentActionCap": "La limite quotidienne d’actions est atteinte."
+    "agentActionCap": "La limite quotidienne d’actions est atteinte.",
+    "cloudCloseProfilesToSwitch": "Fermez les fenêtres de profil ouvertes pour changer de compte. Vos profils restent enregistrés sur cet ordinateur."
   },
   "rail": {
     "profiles": "Profils",
@@ -3128,37 +3129,6 @@
       "removed": "Serveur de synchronisation retiré.",
       "switched": "Synchronisation avec {{server}}.",
       "tokenServer": "{{host}} (jeton de synchronisation)"
-    },
-    "planOnly": "Offre {{plan}}",
-    "plans": {
-      "free": "Gratuit",
-      "solo": "Solo",
-      "pro": "Pro",
-      "team": "Team",
-      "enterprise": "Enterprise"
-    },
-    "periods": {
-      "monthly": "Mensuel",
-      "yearly": "Annuel"
-    },
-    "statuses": {
-      "active": "Actif",
-      "trialing": "Essai",
-      "past_due": "Paiement en retard",
-      "unpaid": "Impayé",
-      "canceled": "Résilié",
-      "incomplete": "Incomplet",
-      "incomplete_expired": "Expiré",
-      "paused": "En pause"
-    },
-    "seePlans": "Voir les offres",
-    "manageSubscription": "Gérer l'abonnement",
-    "hoursLeftOf": "{{left}} h restantes sur {{total}} h",
-    "benefits": {
-      "sync": "Synchronisez profils, proxys et groupes entre vos appareils",
-      "backup": "Gardez une copie chiffrée de vos profils dans le cloud",
-      "team": "Partagez des profils avec votre équipe",
-      "remote": "Lancez des profils dans le cloud et gardez leurs cookies à jour avec Cookie Bot"
     },
     "local": {
       "guest": "Invité sur cet ordinateur",

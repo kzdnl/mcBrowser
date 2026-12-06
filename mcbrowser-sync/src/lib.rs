@@ -214,7 +214,6 @@ pub async fn build_state(config: &Config) -> Result<Arc<AppState>, String> {
       public_endpoint,
       public_endpoint_configured: config.s3_public_endpoint.is_some(),
       cloud: config.jwt_public_key.is_some(),
-      backend: backend.clone(),
     },
   ));
   let guard = Guard::new(

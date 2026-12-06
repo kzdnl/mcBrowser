@@ -177,7 +177,7 @@ pub fn app_name() -> &'static str {
   }
 }
 
-pub fn data_dir() -> PathBuf {
+pub(crate) fn installation_data_dir() -> PathBuf {
   #[cfg(test)]
   {
     if let Some(dir) = TEST_DATA_DIR.with(|cell| cell.borrow().clone()) {
@@ -200,7 +200,81 @@ pub fn data_dir() -> PathBuf {
   base_dirs().data_local_dir().join(app_name())
 }
 
+const WORKSPACE_FILE: &str = "active-account-workspace";
+
+fn workspace_path(base: PathBuf, owner: Option<uuid::Uuid>) -> PathBuf {
+  match owner {
+    Some(id) => base.join("account-workspaces").join(id.to_string()),
+    None => base,
+  }
+}
+
+fn current_workspace() -> Option<uuid::Uuid> {
+  #[cfg(test)]
+  if TEST_DATA_DIR.with(|cell| cell.borrow().is_some())
+    || TEST_CACHE_DIR.with(|cell| cell.borrow().is_some())
+  {
+    return None;
+  }
+  static SELECTED: OnceLock<Option<uuid::Uuid>> = OnceLock::new();
+  *SELECTED.get_or_init(|| {
+    read_workspace(&installation_data_dir()).unwrap_or_else(|e| {
+      // A damaged selector must never open another account's data as guest.
+      log::error!("Could not read the active workspace, opening an isolated local catalog: {e}");
+      Some(uuid::Uuid::nil())
+    })
+  })
+}
+
+fn read_workspace(base: &std::path::Path) -> std::io::Result<Option<uuid::Uuid>> {
+  match std::fs::read_to_string(base.join(WORKSPACE_FILE)) {
+    Ok(value) if value.trim() == "default" => Ok(None),
+    Ok(value) => uuid::Uuid::parse_str(value.trim())
+      .map(Some)
+      .map_err(std::io::Error::other),
+    Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+    Err(e) => Err(e),
+  }
+}
+
+pub fn data_dir() -> PathBuf {
+  workspace_path(installation_data_dir(), current_workspace())
+}
+
+pub(crate) fn account_workspace(
+  base: &std::path::Path,
+  user: uuid::Uuid,
+) -> std::io::Result<Option<uuid::Uuid>> {
+  if user.is_nil() {
+    return Err(std::io::Error::other("Invalid account identifier"));
+  }
+  match std::fs::read(base.join("settings/cloud-catalog-owner")) {
+    Ok(raw) => {
+      let primary = uuid::Uuid::from_slice(&raw).map_err(std::io::Error::other)?;
+      Ok((primary != user).then_some(user))
+    }
+    Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+    Err(e) => Err(e),
+  }
+}
+
+pub(crate) fn workspace_data_dir(owner: Option<uuid::Uuid>) -> PathBuf {
+  workspace_path(installation_data_dir(), owner)
+}
+
+pub(crate) fn select_workspace_on_restart(owner: Option<uuid::Uuid>) -> std::io::Result<()> {
+  let value = owner.map_or_else(|| "default".to_string(), |id| id.to_string());
+  crate::profile::encryption::atomic_write(
+    &installation_data_dir().join(WORKSPACE_FILE),
+    value.as_bytes(),
+  )
+}
+
 pub fn cache_dir() -> PathBuf {
+  workspace_path(installation_cache_dir(), current_workspace())
+}
+
+fn installation_cache_dir() -> PathBuf {
   #[cfg(test)]
   {
     if let Some(dir) = TEST_CACHE_DIR.with(|cell| cell.borrow().clone()) {

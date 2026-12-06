@@ -32,7 +32,6 @@ fn service_on(store: Arc<dyn Store>, transfer: Option<TransferSigner>) -> SyncSe
       public_endpoint: "http://s3.invalid:9000".to_string(),
       public_endpoint_configured: false,
       cloud: true,
-      backend: None,
     },
   )
 }

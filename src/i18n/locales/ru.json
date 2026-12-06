@@ -3022,7 +3022,8 @@
     "agentHookNotFound": "У этой рутины нет вебхука.",
     "agentHookBusy": "Слишком много вызовов вебхука ждут эту рутину.",
     "agentRoutineDisabled": "Рутина выключена.",
-    "agentActionCap": "Достигнут дневной лимит действий."
+    "agentActionCap": "Достигнут дневной лимит действий.",
+    "cloudCloseProfilesToSwitch": "Чтобы сменить аккаунт, закройте открытые окна профилей. Профили сохранятся на этом компьютере."
   },
   "rail": {
     "profiles": "Профили",
@@ -3148,37 +3149,6 @@
       "removed": "Сервер синхронизации удалён.",
       "switched": "Синхронизация с {{server}}.",
       "tokenServer": "{{host}} (токен синхронизации)"
-    },
-    "planOnly": "Тариф {{plan}}",
-    "plans": {
-      "free": "Бесплатный",
-      "solo": "Solo",
-      "pro": "Pro",
-      "team": "Team",
-      "enterprise": "Enterprise"
-    },
-    "periods": {
-      "monthly": "Ежемесячно",
-      "yearly": "Ежегодно"
-    },
-    "statuses": {
-      "active": "Активна",
-      "trialing": "Пробный период",
-      "past_due": "Платёж просрочен",
-      "unpaid": "Не оплачена",
-      "canceled": "Отменена",
-      "incomplete": "Не завершена",
-      "incomplete_expired": "Истекла",
-      "paused": "Приостановлена"
-    },
-    "seePlans": "Посмотреть тарифы",
-    "manageSubscription": "Управлять подпиской",
-    "hoursLeftOf": "Осталось {{left}} ч из {{total}} ч",
-    "benefits": {
-      "sync": "Синхронизация профилей, прокси и групп между устройствами",
-      "backup": "Зашифрованная копия профилей в облаке",
-      "team": "Общие профили для команды",
-      "remote": "Запуск профилей в облаке и поддержка cookies с Cookie Bot"
     },
     "local": {
       "guest": "Гость на этом компьютере",

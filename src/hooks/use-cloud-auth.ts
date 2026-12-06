@@ -56,12 +56,21 @@ export function useCloudAuth(): UseCloudAuthReturn {
 
   const exchangeDeviceCode = useCallback(
     async (challengeId: string, code: string): Promise<CloudAuthState> => {
-      const state = await invoke<CloudAuthState>("cloud_exchange_device_code", {
-        challengeId,
-        code,
-      });
-      setAuthState(state);
-      return state;
+      // Signing into a different local workspace relaunches the desktop.
+      localStorage.setItem("mcBrowser:resume-sign-in", "1");
+      try {
+        const state = await invoke<CloudAuthState>(
+          "cloud_exchange_device_code",
+          {
+            challengeId,
+            code,
+          },
+        );
+        setAuthState(state);
+        return state;
+      } finally {
+        localStorage.removeItem("mcBrowser:resume-sign-in");
+      }
     },
     [],
   );

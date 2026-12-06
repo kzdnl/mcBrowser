@@ -1900,6 +1900,19 @@ mod tests {
   }
 
   #[test]
+  fn old_trial_settings_do_not_change_user_preferences() {
+    let mut previous = serde_json::to_value(AppSettings::default()).unwrap();
+    previous["theme"] = serde_json::json!("dark");
+    previous["first_launch_timestamp"] = serde_json::json!(1);
+    previous["commercial_trial_acknowledged"] = serde_json::json!(false);
+    let settings: AppSettings = serde_json::from_value(previous).unwrap();
+    let saved = serde_json::to_value(settings).unwrap();
+    assert_eq!(saved["theme"], "dark");
+    assert!(saved.get("first_launch_timestamp").is_none());
+    assert!(saved.get("commercial_trial_acknowledged").is_none());
+  }
+
+  #[test]
   fn test_default_app_settings() {
     let default_settings = AppSettings::default();
 

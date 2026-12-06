@@ -80,6 +80,11 @@ jobs:
         run: |
           Remove-Item -ErrorAction SilentlyContinue "Cert:\CurrentUser\My\$env:WINDOWS_SIGNING_THUMBPRINT"
           Remove-Item -ErrorAction SilentlyContinue 'src-tauri/.windows-signing.json'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mcBrowser-${{ matrix.bundle }}
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error
       - name: Open two profiles offline from the macOS image
         if: runner.os == 'macOS'
         env:
@@ -112,11 +117,7 @@ jobs:
           } finally {
             foreach ($app in $saved) { Move-Item -LiteralPath $app.Backup -Destination $app.Installed }
           }
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: mcBrowser-${{ matrix.bundle }}
-          path: ${{ matrix.artifact }}
-          if-no-files-found: error
+
 
   sign-updates:
     needs: build

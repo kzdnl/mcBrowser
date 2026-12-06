@@ -2982,7 +2982,8 @@
     "agentHookNotFound": "This routine has no webhook.",
     "agentHookBusy": "Too many webhook calls wait for this routine.",
     "agentRoutineDisabled": "The routine is off.",
-    "agentActionCap": "The daily action cap was reached."
+    "agentActionCap": "The daily action cap was reached.",
+    "cloudCloseProfilesToSwitch": "Close the open profile windows to switch accounts. Your profiles are saved on this computer."
   },
   "rail": {
     "profiles": "Profiles",
@@ -3108,37 +3109,6 @@
       "removed": "Sync server removed.",
       "switched": "Syncing with {{server}}.",
       "tokenServer": "{{host}} (sync token)"
-    },
-    "planOnly": "{{plan}} plan",
-    "plans": {
-      "free": "Free",
-      "solo": "Solo",
-      "pro": "Pro",
-      "team": "Team",
-      "enterprise": "Enterprise"
-    },
-    "periods": {
-      "monthly": "Monthly",
-      "yearly": "Yearly"
-    },
-    "statuses": {
-      "active": "Active",
-      "trialing": "Trial",
-      "past_due": "Payment overdue",
-      "unpaid": "Unpaid",
-      "canceled": "Canceled",
-      "incomplete": "Incomplete",
-      "incomplete_expired": "Expired",
-      "paused": "Paused"
-    },
-    "seePlans": "See plans",
-    "manageSubscription": "Manage subscription",
-    "hoursLeftOf": "{{left}} h left of {{total}} h",
-    "benefits": {
-      "sync": "Sync profiles, proxies and groups between your devices",
-      "backup": "Keep an encrypted copy of your profiles in the cloud",
-      "team": "Share profiles with your team",
-      "remote": "Run profiles in the cloud and keep their cookies warm with Cookie Bot"
     },
     "local": {
       "guest": "Guest on this computer",

@@ -81,7 +81,9 @@ fn recall(file: &Path, stamp: &FileStamp, magic: &[u8; 6]) -> Option<([u8; KEY_L
 }
 
 fn key_file() -> PathBuf {
-  crate::app_dirs::settings_dir().join(VAULT_KEY_FILE)
+  crate::app_dirs::installation_data_dir()
+    .join("settings")
+    .join(VAULT_KEY_FILE)
 }
 
 /// This installation's vault key, minted the first time anything needs it.

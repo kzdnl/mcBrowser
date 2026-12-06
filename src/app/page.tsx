@@ -349,7 +349,6 @@ export default function Home() {
   const [syncLeaderProfile, setSyncLeaderProfile] =
     useState<BrowserProfile | null>(null);
 
-  // Wayfern terms and commercial trial hooks
   const {
     termsAccepted,
     isLoading: termsLoading,
@@ -712,6 +711,17 @@ export default function Home() {
     },
     [cookieBotAvailable, agent.entitled, cloudUser],
   );
+
+  const resumeSignIn = useRef(
+    Boolean(localStorage.getItem("mcBrowser:resume-sign-in")),
+  );
+  useEffect(() => {
+    if (resumeSignIn.current) {
+      resumeSignIn.current = false;
+      localStorage.removeItem("mcBrowser:resume-sign-in");
+      navigateNow("account");
+    }
+  }, [navigateNow]);
 
   const handleRailNavigate = useCallback(
     (page: AppPage) => {

@@ -71,7 +71,7 @@ import {
   requestSnippet,
 } from "@/lib/api-examples";
 import { translateBackendError } from "@/lib/backend-errors";
-import { canUseRemoteControl } from "@/lib/entitlements";
+import { canUseRemoteControl, getEntitlements } from "@/lib/entitlements";
 import {
   type AgentCategory,
   CORE_TOOLSET,
@@ -696,12 +696,11 @@ export function IntegrationsDialog({
     },
   };
 
-  const apiExamples: CodeExample[] = LOCAL_API_EXAMPLES.map((example) => ({
+  const apiExamples: CodeExample[] = LOCAL_API_EXAMPLES.filter((example) => !example.requiresAutomation || getEntitlements(user).browserAutomation).map((example) => ({
     id: example.id,
     title: t(`integrations.examples.items.${example.id}.title`),
     description: t(`integrations.examples.items.${example.id}.description`),
     method: example.request.method,
-    paid: example.paid,
     response: example.response,
     live: example.id === "listProfiles" ? liveListProfiles : undefined,
     snippets: Object.fromEntries(

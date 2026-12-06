@@ -2982,7 +2982,8 @@
     "agentHookNotFound": "此例程没有 Webhook。",
     "agentHookBusy": "等待此例程的 Webhook 调用过多。",
     "agentRoutineDisabled": "例程已关闭。",
-    "agentActionCap": "已达到每日操作上限。"
+    "agentActionCap": "已达到每日操作上限。",
+    "cloudCloseProfilesToSwitch": "请关闭打开的配置文件窗口以切换账户。配置文件会保存在此计算机上。"
   },
   "rail": {
     "profiles": "配置文件",
@@ -3108,37 +3109,6 @@
       "removed": "已移除同步服务器。",
       "switched": "正在与 {{server}} 同步。",
       "tokenServer": "{{host}}（同步令牌）"
-    },
-    "planOnly": "{{plan}} 套餐",
-    "plans": {
-      "free": "免费",
-      "solo": "Solo",
-      "pro": "Pro",
-      "team": "Team",
-      "enterprise": "Enterprise"
-    },
-    "periods": {
-      "monthly": "按月",
-      "yearly": "按年"
-    },
-    "statuses": {
-      "active": "有效",
-      "trialing": "试用中",
-      "past_due": "付款逾期",
-      "unpaid": "未付款",
-      "canceled": "已取消",
-      "incomplete": "未完成",
-      "incomplete_expired": "已过期",
-      "paused": "已暂停"
-    },
-    "seePlans": "查看套餐",
-    "manageSubscription": "管理订阅",
-    "hoursLeftOf": "剩余 {{left}} 小时，共 {{total}} 小时",
-    "benefits": {
-      "sync": "在设备之间同步配置文件、代理和分组",
-      "backup": "在云端保存配置文件的加密副本",
-      "team": "与团队共享配置文件",
-      "remote": "在云端运行配置文件，并用 Cookie Bot 保持 Cookie 活跃"
     },
     "local": {
       "guest": "此电脑上的访客",

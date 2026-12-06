@@ -2982,7 +2982,8 @@
     "agentHookNotFound": "이 루틴에는 웹훅이 없습니다.",
     "agentHookBusy": "이 루틴을 기다리는 웹훅 호출이 너무 많습니다.",
     "agentRoutineDisabled": "루틴이 꺼져 있습니다.",
-    "agentActionCap": "하루 작업 한도에 도달했습니다."
+    "agentActionCap": "하루 작업 한도에 도달했습니다.",
+    "cloudCloseProfilesToSwitch": "계정을 전환하려면 열려 있는 프로필 창을 닫으세요. 프로필은 이 컴퓨터에 저장됩니다."
   },
   "rail": {
     "profiles": "프로필",
@@ -3108,37 +3109,6 @@
       "removed": "동기화 서버를 제거했습니다.",
       "switched": "{{server}}와(과) 동기화합니다.",
       "tokenServer": "{{host}} (동기화 토큰)"
-    },
-    "planOnly": "{{plan}} 요금제",
-    "plans": {
-      "free": "무료",
-      "solo": "Solo",
-      "pro": "Pro",
-      "team": "Team",
-      "enterprise": "Enterprise"
-    },
-    "periods": {
-      "monthly": "월간",
-      "yearly": "연간"
-    },
-    "statuses": {
-      "active": "활성",
-      "trialing": "체험 중",
-      "past_due": "결제 연체",
-      "unpaid": "미결제",
-      "canceled": "취소됨",
-      "incomplete": "미완료",
-      "incomplete_expired": "만료됨",
-      "paused": "일시 중지됨"
-    },
-    "seePlans": "요금제 보기",
-    "manageSubscription": "구독 관리",
-    "hoursLeftOf": "{{total}}시간 중 {{left}}시간 남음",
-    "benefits": {
-      "sync": "기기 간에 프로필, 프록시, 그룹 동기화",
-      "backup": "프로필의 암호화된 사본을 클라우드에 보관",
-      "team": "팀과 프로필 공유",
-      "remote": "클라우드에서 프로필을 실행하고 Cookie Bot으로 쿠키 유지"
     },
     "local": {
       "guest": "이 컴퓨터의 게스트",

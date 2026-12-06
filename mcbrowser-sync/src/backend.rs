@@ -71,27 +71,4 @@ impl Backend {
     cache.insert(sub.to_string(), (value.clone(), now + TEAM_SCOPE_TTL));
     Ok(value)
   }
-
-  pub async fn report_profile_usage(&self, user_id: &str, count: usize) -> Result<(), String> {
-    let response = self
-      .http
-      .post(format!("{}/api/auth/internal/profile-usage", self.url))
-      .timeout(REQUEST_TIMEOUT)
-      .header("x-internal-key", &self.key)
-      .json(&serde_json::json!({ "userId": user_id, "count": count }))
-      .send()
-      .await
-      .map_err(|e| e.to_string())?;
-    if !response.status().is_success() {
-      crate::log::warn(
-        "SyncService",
-        &format!(
-          "Profile usage report failed: {} {}",
-          response.status().as_u16(),
-          response.status().canonical_reason().unwrap_or("")
-        ),
-      );
-    }
-    Ok(())
-  }
 }

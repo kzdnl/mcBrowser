@@ -93,7 +93,7 @@ fn held() -> std::sync::MutexGuard<'static, HashMap<String, Held>> {
 fn device_id() -> String {
   static ID: OnceLock<String> = OnceLock::new();
   ID.get_or_init(|| {
-    let path = crate::app_dirs::data_dir().join("device-id");
+    let path = crate::app_dirs::installation_data_dir().join("device-id");
     if let Some(id) = std::fs::read_to_string(&path)
       .ok()
       .map(|s| s.trim().to_string())

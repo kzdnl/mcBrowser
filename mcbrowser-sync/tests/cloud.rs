@@ -229,10 +229,11 @@ async fn sync_tokens_scope_requests_without_profile_quotas() {
   .await;
   assert_eq!(status, 200);
 
-  tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-  let reports = backend.calls_to("/api/auth/internal/profile-usage");
-  assert!(!reports.is_empty());
-  assert!(reports.iter().all(|r| r["userId"] == user));
+  assert!(
+    backend
+      .calls_to("/api/auth/internal/profile-usage")
+      .is_empty()
+  );
 }
 
 #[tokio::test]
@@ -376,6 +377,9 @@ async fn legacy_billing_requests_cannot_delete_profiles() {
     .count();
   assert_eq!(tombstones, 0);
   assert_eq!(list["objects"].as_array().unwrap().len(), 3);
-  let report = backend.calls_to("/api/auth/internal/profile-usage");
-  assert!(report.contains(&json!({ "userId": user, "count": 1 })));
+  assert!(
+    backend
+      .calls_to("/api/auth/internal/profile-usage")
+      .is_empty()
+  );
 }

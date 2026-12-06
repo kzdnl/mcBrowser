@@ -191,6 +191,7 @@ export type BackendErrorCode =
   | "CLOUD_NOT_SIGNED_IN"
   | "CLOUD_UNREACHABLE"
   | "CLOUD_CODE_EXPIRED"
+  | "CLOUD_CLOSE_PROFILES_TO_SWITCH"
   | "CLOUD_CATALOG_OWNER_MISMATCH"
   | "CLOUD_INVALID_EMAIL"
   | "CLOUD_REQUEST_FAILED"
@@ -987,6 +988,8 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.cloudUnreachable");
     case "CLOUD_CODE_EXPIRED":
       return t("backendErrors.cloudCodeExpired");
+    case "CLOUD_CLOSE_PROFILES_TO_SWITCH":
+      return t("backendErrors.cloudCloseProfilesToSwitch");
     case "CLOUD_CATALOG_OWNER_MISMATCH":
       return t("backendErrors.cloudOwnerMismatch");
     case "CLOUD_INVALID_EMAIL":

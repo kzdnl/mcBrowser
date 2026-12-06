@@ -10,7 +10,6 @@ use regex_lite::Regex;
 use serde_json::{Map, Value, json};
 
 use crate::auth::{Mode, TeamRole, UserContext, group_id_valid};
-use crate::backend::Backend;
 use crate::error::ApiError;
 use crate::jsval::{Body, Field};
 use crate::log;
@@ -129,20 +128,6 @@ fn require_key(key: &Option<String>) -> Result<&str, ApiError> {
     .ok_or_else(|| ApiError::Internal("No value provided for input HTTP label: Key.".to_string()))
 }
 
-/// `value.startsWith(prefix)` on a field that must be a string. JavaScript
-/// threw a `TypeError` on anything else.
-fn field_starts_with(field: Field, prefix: &str) -> Result<bool, ApiError> {
-  field
-    .as_str()
-    .map(|s| s.starts_with(prefix))
-    .ok_or_else(|| {
-      ApiError::Internal(format!(
-        "Cannot read startsWith of {}",
-        field.to_js_string()
-      ))
-    })
-}
-
 fn group_denied() -> ApiError {
   ApiError::forbidden_body(json!({
     "code": "TEAM_GROUP_ACCESS_DENIED",
@@ -157,7 +142,6 @@ pub struct SyncService {
   public_endpoint: String,
   public_endpoint_configured: bool,
   cloud: bool,
-  backend: Option<Arc<Backend>>,
   group_cache: Mutex<HashMap<String, (Group, Instant)>>,
   lease_locks: locks::LeaseLocks,
   direct_uploads: Option<Arc<crate::sealer::DirectUploads>>,
@@ -171,7 +155,6 @@ pub struct SyncOptions {
   pub public_endpoint_configured: bool,
   /// `SYNC_JWT_PUBLIC_KEY` is set: McBrowser's own deployment.
   pub cloud: bool,
-  pub backend: Option<Arc<Backend>>,
 }
 
 impl SyncService {
@@ -188,7 +171,6 @@ impl SyncService {
       public_endpoint: options.public_endpoint,
       public_endpoint_configured: options.public_endpoint_configured,
       cloud: options.cloud,
-      backend: options.backend,
       group_cache: Mutex::new(HashMap::new()),
       lease_locks: locks::LeaseLocks::default(),
       direct_uploads,
@@ -542,9 +524,6 @@ impl SyncService {
     let transfer = self.transfer_json(origin, scoped, expires_in, metadata_or_none, now);
     self.note_direct_uploads(&[scoped.to_string()], now, expires_in);
 
-    if ctx.mode == Mode::Cloud && field_starts_with(raw_key, "profiles/")? {
-      self.report_profile_usage_async(ctx);
-    }
     self.bump_manifest(ctx, key.as_deref());
 
     let mut out = Map::new();
@@ -625,9 +604,6 @@ impl SyncService {
       tombstone_created = true;
     }
 
-    if ctx.mode == Mode::Cloud && field_starts_with(raw_key, "profiles/")? {
-      self.report_profile_usage_async(ctx);
-    }
     if deleted || tombstone_created {
       self.bump_manifest(ctx, key.as_deref());
     }
@@ -756,19 +732,6 @@ impl SyncService {
     }
     self.note_direct_uploads(&direct, now, expires_in);
 
-    if ctx.mode == Mode::Cloud {
-      let mut any_profile = false;
-      for raw in &raw_keys {
-        if field_starts_with(*raw, "profiles/")? {
-          any_profile = true;
-          break;
-        }
-      }
-      if any_profile {
-        self.report_profile_usage_async(ctx);
-      }
-    }
-
     let mut scopes_seen = HashSet::new();
     for key in &keys {
       if let Some(scope) = self.scope_for_key(ctx, key.as_deref())
@@ -892,9 +855,6 @@ impl SyncService {
       tombstone_created = true;
     }
 
-    if ctx.mode == Mode::Cloud && field_starts_with(raw_prefix, "profiles/")? {
-      self.report_profile_usage_async(ctx);
-    }
     if deleted_count > 0 || tombstone_created {
       self.bump_manifest(ctx, prefix.as_deref());
     }
@@ -1180,65 +1140,6 @@ impl SyncService {
       ),
     );
     Ok(json!({ "restored": kept.len(), "removed": stale.len() }))
-  }
-
-  /// Counts the namespace's profiles and reports them, in the background. The
-  /// count is for the effective namespace: the team account, for a team.
-  fn report_profile_usage_async(&self, ctx: &UserContext) {
-    let Some(backend) = self.backend.clone() else {
-      return;
-    };
-    let Some(user_id) = ctx
-      .prefix
-      .strip_prefix("users/")
-      .and_then(|rest| rest.strip_suffix('/'))
-      .filter(|id| !id.is_empty() && !id.contains('/'))
-      .map(str::to_string)
-    else {
-      return;
-    };
-    let store = self.store.clone();
-    let prefix = ctx.prefix.clone();
-    tokio::spawn(async move {
-      let outcome = match stored_profile_ids(store.as_ref(), &prefix).await {
-        Ok(ids) => backend.report_profile_usage(&user_id, ids.len()).await,
-        Err(e) => Err(e.describe()),
-      };
-      if let Err(e) = outcome {
-        log::warn(CONTEXT, &format!("Failed to report profile usage: {e}"));
-      }
-    });
-  }
-}
-
-async fn stored_profile_ids(store: &dyn Store, prefix: &str) -> Result<HashSet<String>, ApiError> {
-  let profile_prefix = format!("{prefix}profiles/");
-  let mut ids = HashSet::new();
-  let mut token = None;
-  loop {
-    let page = store
-      .list_objects_v2(&ListInput {
-        prefix: Some(profile_prefix.clone()),
-        max_keys: Some("1000".to_string()),
-        continuation_token: token.clone(),
-        delimiter: Some("/".to_string()),
-        start_after: None,
-      })
-      .await
-      .map_err(store_error)?;
-    for common in page.common_prefixes {
-      if let Some(id) = common
-        .strip_prefix(&profile_prefix)
-        .and_then(|rest| rest.strip_suffix('/'))
-        .filter(|id| !id.is_empty())
-      {
-        ids.insert(id.to_string());
-      }
-    }
-    token = page.next_continuation_token;
-    if token.is_none() {
-      return Ok(ids);
-    }
   }
 }
 

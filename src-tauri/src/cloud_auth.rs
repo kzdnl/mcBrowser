@@ -400,8 +400,8 @@ impl CloudAuthManager {
 
   // --- Token storage methods ---
 
-  fn store_access_token(token: &str) -> Result<(), String> {
-    let path = Self::get_settings_dir().join("cloud_access_token.dat");
+  fn store_access_token(dir: &Path, token: &str) -> Result<(), String> {
+    let path = dir.join("cloud_access_token.dat");
     Self::encrypt_and_store(&path, b"DBCAT", token)
   }
 
@@ -410,8 +410,8 @@ impl CloudAuthManager {
     Self::decrypt_from_file(&path, b"DBCAT")
   }
 
-  fn store_refresh_token(token: &str) -> Result<(), String> {
-    let path = Self::get_settings_dir().join("cloud_refresh_token.dat");
+  fn store_refresh_token(dir: &Path, token: &str) -> Result<(), String> {
+    let path = dir.join("cloud_refresh_token.dat");
     Self::encrypt_and_store(&path, b"DBCRT", token)
   }
 
@@ -440,13 +440,18 @@ impl CloudAuthManager {
 
   fn store_auth_state(state: &CloudAuthState) -> Result<(), String> {
     observe_account(Some(&state.user));
-    let path = Self::get_settings_dir().join("cloud_auth_state.json");
+    Self::write_auth_state_in(&Self::get_settings_dir(), state)
+  }
+
+  fn write_auth_state_in(dir: &Path, state: &CloudAuthState) -> Result<(), String> {
+    let path = dir.join("cloud_auth_state.json");
     if let Some(parent) = path.parent() {
       fs::create_dir_all(parent).map_err(|e| format!("Failed to create directory: {e}"))?;
     }
     let json =
       serde_json::to_string_pretty(state).map_err(|e| format!("Failed to serialize: {e}"))?;
-    fs::write(&path, json).map_err(|e| format!("Failed to write auth state: {e}"))?;
+    crate::profile::encryption::atomic_write(&path, json.as_bytes())
+      .map_err(|e| format!("Failed to write auth state: {e}"))?;
     crate::app_dirs::restrict_to_owner(&path);
     Ok(())
   }
@@ -533,8 +538,53 @@ impl CloudAuthManager {
 
   // --- API methods ---
 
+  fn activate_verified_account(
+    result: &DeviceCodeExchangeResponse,
+  ) -> Result<(CloudAuthState, bool), String> {
+    let user_id = uuid::Uuid::parse_str(&result.user.id)
+      .map_err(|_| crate::backend_error("CLOUD_REQUEST_FAILED"))?;
+    let owner =
+      crate::app_dirs::account_workspace(&crate::app_dirs::installation_data_dir(), user_id)
+        .map_err(|e| crate::backend_error_with_detail("INTERNAL_ERROR", e))?;
+    let target = crate::app_dirs::workspace_data_dir(owner);
+    let switching = target != crate::app_dirs::data_dir();
+    if switching {
+      let profiles = crate::profile::ProfileManager::instance()
+        .list_profiles()
+        .map_err(|e| crate::backend_error_with_detail("INTERNAL_ERROR", e))?;
+      if profiles.iter().any(|profile| {
+        if crate::native_browser::supports(&profile.browser) {
+          crate::native_browser::running(profile).is_some()
+        } else {
+          crate::profile::trash::is_running_locally(profile)
+        }
+      }) {
+        return Err(crate::backend_error("CLOUD_CLOSE_PROFILES_TO_SWITCH"));
+      }
+    }
+    let _target_lock = switching
+      .then(|| crate::app_dirs::lock_data_dir(&target))
+      .transpose()
+      .map_err(|e| crate::backend_error_with_detail("INTERNAL_ERROR", e))?;
+    let settings = target.join("settings");
+    bind_cloud_catalog(&settings, &result.user.id)?;
+    Self::store_access_token(&settings, &result.access_token)?;
+    Self::store_refresh_token(&settings, &result.refresh_token)?;
+    let auth_state = CloudAuthState {
+      user: result.user.clone(),
+      logged_in_at: Utc::now().to_rfc3339(),
+    };
+    Self::write_auth_state_in(&settings, &auth_state)?;
+    if switching {
+      crate::app_dirs::select_workspace_on_restart(owner)
+        .map_err(|e| crate::backend_error_with_detail("INTERNAL_ERROR", e))?;
+    }
+    Ok((auth_state, switching))
+  }
+
   pub async fn exchange_device_code(
     &self,
+    app: &tauri::AppHandle,
     challenge_id: uuid::Uuid,
     code: &str,
   ) -> Result<CloudAuthState, String> {
@@ -564,42 +614,26 @@ impl CloudAuthManager {
       .await
       .map_err(|e| format!("Failed to parse response: {e}"))?;
 
-    bind_cloud_catalog(&crate::app_dirs::settings_dir(), &result.user.id)?;
-    // Store tokens
-    Self::store_access_token(&result.access_token)?;
-    Self::store_refresh_token(&result.refresh_token)?;
-
-    // Verify tokens survived the encrypt/decrypt round-trip
-    match Self::load_access_token() {
-      Ok(Some(loaded)) if loaded == result.access_token => {}
-      Ok(Some(loaded)) => {
-        log::error!(
-          "Access token corrupted by store and load stored_len={} loaded_len={}",
-          result.access_token.len(),
-          loaded.len()
-        );
-      }
-      Ok(None) => {
-        log::error!("Access token missing right after store");
-      }
+    static ACTIVATE: Mutex<()> = Mutex::const_new(());
+    let _activation = ACTIVATE.lock().await;
+    let (auth_state, switching) = match Self::activate_verified_account(&result) {
+      Ok(activation) => activation,
       Err(e) => {
-        log::error!("Access token not readable after store err=\"{e}\"");
+        // The code was already consumed. Retire this unused device session.
+        let _ = self
+          .client
+          .post(format!("{CLOUD_API_URL}/api/auth/logout"))
+          .bearer_auth(&result.access_token)
+          .send()
+          .await;
+        return Err(e);
       }
-    }
-
-    // Build and persist auth state
-    let auth_state = CloudAuthState {
-      user: result.user,
-      logged_in_at: Utc::now().to_rfc3339(),
     };
-    Self::store_auth_state(&auth_state)?;
-
-    log::info!(
-      "Signed in plan={} subscription_status={} proxy_bandwidth_limit_mb={}",
-      auth_state.user.plan,
-      auth_state.user.subscription_status,
-      auth_state.user.proxy_bandwidth_limit_mb
-    );
+    if switching {
+      // The old process continues using its original paths until it has flushed its state.
+      app.restart();
+    }
+    observe_account(Some(&auth_state.user));
 
     // Update in-memory state
     let mut state = self.state.lock().await;
@@ -654,8 +688,8 @@ impl CloudAuthManager {
       .await
       .map_err(|e| format!("Failed to parse response: {e}"))?;
 
-    Self::store_access_token(&result.access_token)?;
-    Self::store_refresh_token(&result.refresh_token)?;
+    Self::store_access_token(&Self::get_settings_dir(), &result.access_token)?;
+    Self::store_refresh_token(&Self::get_settings_dir(), &result.refresh_token)?;
 
     log::debug!("Access token refreshed");
     Ok(())
@@ -1993,13 +2027,16 @@ pub async fn cloud_request_email_code(email: String) -> Result<String, String> {
 
 #[tauri::command]
 pub async fn cloud_exchange_device_code(
+  app: tauri::AppHandle,
   challenge_id: uuid::Uuid,
   code: String,
 ) -> Result<CloudAuthState, String> {
   if code.len() != 8 || !code.bytes().all(|c| c.is_ascii_digit()) {
     return Err(crate::backend_error("CLOUD_CODE_EXPIRED"));
   }
-  let mut state = CLOUD_AUTH.exchange_device_code(challenge_id, &code).await?;
+  let mut state = CLOUD_AUTH
+    .exchange_device_code(&app, challenge_id, &code)
+    .await?;
   let _ = crate::events::emit_empty("cloud-auth-changed");
 
   state.user.entitlements = Some(state.user.entitlements());
@@ -2183,6 +2220,40 @@ mod tests {
       .unwrap_err()
       .contains("CLOUD_CATALOG_OWNER_MISMATCH"));
     bind_cloud_catalog(dir.path(), &owner).unwrap();
+  }
+
+  #[test]
+  fn verified_accounts_reopen_only_their_own_catalog_and_tokens() {
+    let temp = tempfile::tempdir().unwrap();
+    let _data = crate::app_dirs::set_test_data_dir(temp.path().to_path_buf());
+    let a = uuid::Uuid::new_v4();
+    let b = uuid::Uuid::new_v4();
+    let catalog = |id| {
+      let owner = crate::app_dirs::account_workspace(temp.path(), id).unwrap();
+      crate::app_dirs::workspace_data_dir(owner)
+    };
+    assert_eq!(catalog(a), temp.path());
+    for (id, label) in [(a, "primary"), (b, "secondary")] {
+      let settings = catalog(id).join("settings");
+      bind_cloud_catalog(&settings, &id.to_string()).unwrap();
+      std::fs::write(settings.join("fixture"), label).unwrap();
+      CloudAuthManager::store_refresh_token(&settings, label).unwrap();
+    }
+    assert_ne!(catalog(a), catalog(b));
+    for (id, label) in [(b, "secondary"), (a, "primary")] {
+      let settings = catalog(id).join("settings");
+      assert_eq!(
+        std::fs::read_to_string(settings.join("fixture")).unwrap(),
+        label
+      );
+      let token =
+        CloudAuthManager::decrypt_from_file(&settings.join("cloud_refresh_token.dat"), b"DBCRT")
+          .unwrap();
+      assert_eq!(token.as_deref(), Some(label));
+    }
+    assert!(crate::app_dirs::account_workspace(temp.path(), uuid::Uuid::nil()).is_err());
+    std::fs::write(temp.path().join("settings/cloud-catalog-owner"), b"broken").unwrap();
+    assert!(crate::app_dirs::account_workspace(temp.path(), a).is_err());
   }
 
   fn jwt_with(claims: serde_json::Value) -> String {

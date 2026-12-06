@@ -43,7 +43,6 @@ export interface CodeExample {
   title: string;
   description: string;
   method?: string;
-  paid?: boolean;
   snippets: Partial<Record<SnippetLanguage, { display: string; copy: string }>>;
   response?: string;
   live?: LiveRequest;
@@ -186,11 +185,6 @@ export function CodeExamplesDialog({
                   >
                     <h3 className="flex items-center gap-2 text-sm font-medium">
                       {example.title}
-                      {example.paid && (
-                        <span className="text-xs font-normal text-muted-foreground">
-                          {t("integrations.examples.paid")}
-                        </span>
-                      )}
                     </h3>
                     <p className="text-xs leading-relaxed text-muted-foreground">
                       {example.description}

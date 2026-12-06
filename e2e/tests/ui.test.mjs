@@ -3286,59 +3286,20 @@ test("first-run onboarding is short, fits the window, and hands over to profile 
         [880, 500],
       ]) {
         await app.session.command("POST", "/window/rect", { width, height });
-        for (const step of ["intro", "license"]) {
-          const layout = await app.waitFor(
-            async () => {
-              const state = await welcomeLayout(app);
-              return state?.step === step ? state : null;
-            },
-            { description: `the ${step} step at ${width}x${height}` },
-          );
-          assert.ok(layout.inside, `${step} inside ${width}x${height}`);
-          assert.ok(!layout.scrolls, `${step} fits ${width}x${height}`);
-          assert.equal(layout.clip, false, "no cropped clip on a short window");
-          if (step === "intro") {
-            assert.equal(layout.focused, en.welcome.next, "Enter goes on");
-            await app.clickText(en.welcome.next, { roles: ["button"] });
-          } else {
-            assert.equal(layout.focused, en.welcome.license.agree);
-            await app.clickSelector('[data-slot="welcome-back"]');
-          }
-        }
-        await app.waitFor(
-          async () => (await welcomeLayout(app))?.step === "intro",
-          { description: "back on the intro" },
-        );
+        const layout = await app.waitFor(() => welcomeLayout(app), {
+          description: "the first-run dialog",
+        });
+        assert.ok(layout.inside, `dialog fits ${width}x${height}`);
+        assert.equal(layout.scrolls, false);
+        assert.equal(layout.focused, en.welcome.next);
       }
-      assert.equal(
-        await app.execute(
-          `return document.querySelector("[role='dialog'] [data-slot='step-dots']")?.getAttribute("aria-valuenow");`,
-        ),
-        "1",
-      );
 
       await app.clickText(en.welcome.next, { roles: ["button"] });
-      await app.waitForText(en.welcome.license.title);
-      await app.clickText(en.welcome.license.agree, { roles: ["button"] });
-      if (process.platform === "darwin") {
-        await app.waitFor(
-          async () => {
-            const body = await app.bodyText();
-            if (body.includes(en.welcome.permissions.title)) {
-              await app.clickText(en.welcome.skip, { roles: ["button"] });
-              return true;
-            }
-            return body.includes(en.createProfile.title);
-          },
-          { description: "permissions or profile creation" },
-        );
-      }
-
       // The welcome ends in the create dialog, its name ready to use.
       const name = await app.waitFor(
         () =>
           app.execute(`
-            const input = document.querySelector('#profile-name');
+            const input = document.querySelector('#regular-profile-name');
             return input?.value ? { value: input.value, selected: input.selectionEnd - input.selectionStart } : null;
           `),
         { description: "the create dialog with a default name" },
@@ -8784,7 +8745,6 @@ test("the chat runs a task in many profiles, saves it as a routine, schedules, r
     },
     {
       // A paid account would get the welcome on sign-in.
-      settings: { paid_welcome_seen_for: ["ui-agent"] },
       extraEnv: { MCBROWSER_E2E_AGENT_ENGINE: "mock" },
     },
   );
@@ -10458,76 +10418,73 @@ test("the first task is skippable, never shows without the agent, and the table 
 });
 
 test("a running row's eye brings its window forward, and live previews fill their tiles", async () => {
-  await withApp(
-    "ui-live-previews",
-    async (app) => {
-      const profile = await createUiProfile(app, "Preview Alpha");
-      const calls = (command) =>
-        app.execute(
-          `return (window.__mcbrowserStubbedCalls ?? []).filter((call) => call.command === arguments[0]);`,
-          [command],
-        );
-      try {
-        await signInAs(app, "ui-previews", "pro", "active", {
-          entitlements: {
-            active: true,
-            browserAutomation: true,
-            crossOsFingerprints: true,
-            cloudBackup: true,
-            teamCollaboration: false,
-            profileLimit: 20,
-            requestsPerHour: 1000,
-          },
-        });
-        await stubCommand(app, "capture_profile_preview", {
-          image: PREVIEW_IMAGE,
-          host: "shop.example",
-        });
-        await stubCommand(app, "show_profile_window", null);
-        await app.invoke("plugin:event|emit", {
-          event: "profile-running-changed",
-          payload: { id: profile.id, is_running: true },
-        });
+  await withApp("ui-live-previews", async (app) => {
+    const profile = await createUiProfile(app, "Preview Alpha");
+    const calls = (command) =>
+      app.execute(
+        `return (window.__mcbrowserStubbedCalls ?? []).filter((call) => call.command === arguments[0]);`,
+        [command],
+      );
+    try {
+      await signInAs(app, "ui-previews", "pro", "active", {
+        entitlements: {
+          active: true,
+          browserAutomation: true,
+          crossOsFingerprints: true,
+          cloudBackup: true,
+          teamCollaboration: false,
+          profileLimit: 20,
+          requestsPerHour: 1000,
+        },
+      });
+      await stubCommand(app, "capture_profile_preview", {
+        image: PREVIEW_IMAGE,
+        host: "shop.example",
+      });
+      await stubCommand(app, "show_profile_window", null);
+      await app.invoke("plugin:event|emit", {
+        event: "profile-running-changed",
+        payload: { id: profile.id, is_running: true },
+      });
 
-        const eye = `tr[data-table-row="${profile.id}"] [data-slot="row-window-eye"]`;
-        await app.waitFor(
-          () =>
-            app.execute(
-              `return Boolean(document.querySelector(arguments[0]));`,
-              [eye],
-            ),
-          { description: "the running row's window eye" },
-        );
-        assert.deepEqual(
-          await offCenterSelectionControls(app, '[data-table-id="profiles"]'),
-          [],
-          "the checkbox and the eye sit centered in their cell",
-        );
-        await captureBothThemes(app, "row-window-eye");
-        await app.clickSelector(eye);
-        await app.waitFor(
-          async () => (await calls("show_profile_window")).length === 1,
-          { description: "a click on the eye shows the window" },
-        );
+      const eye = `tr[data-table-row="${profile.id}"] [data-slot="row-window-eye"]`;
+      await app.waitFor(
+        () =>
+          app.execute(`return Boolean(document.querySelector(arguments[0]));`, [
+            eye,
+          ]),
+        { description: "the running row's window eye" },
+      );
+      assert.deepEqual(
+        await offCenterSelectionControls(app, '[data-table-id="profiles"]'),
+        [],
+        "the checkbox and the eye sit centered in their cell",
+      );
+      await captureBothThemes(app, "row-window-eye");
+      await app.clickSelector(eye);
+      await app.waitFor(
+        async () => (await calls("show_profile_window")).length === 1,
+        { description: "a click on the eye shows the window" },
+      );
 
-        await app.clickSelector(`[aria-label="${en.rail.more.label}"]`);
-        await app.clickText(en.rail.more.previews, {
-          exact: false,
-          roles: ["menuitem"],
-        });
-        await app.waitForText(en.pageTitle.previews);
-        const tile = `[data-slot="profile-preview"][data-profile-id="${profile.id}"]`;
-        await app.waitFor(
-          () =>
-            app.execute(
-              `const img = document.querySelector(arguments[0] + " img");
+      await app.clickSelector(`[aria-label="${en.rail.more.label}"]`);
+      await app.clickText(en.rail.more.previews, {
+        exact: false,
+        roles: ["menuitem"],
+      });
+      await app.waitForText(en.pageTitle.previews);
+      const tile = `[data-slot="profile-preview"][data-profile-id="${profile.id}"]`;
+      await app.waitFor(
+        () =>
+          app.execute(
+            `const img = document.querySelector(arguments[0] + " img");
                return Boolean(img?.complete && img.naturalWidth > 0);`,
-              [tile],
-            ),
-          { description: "the live preview of the running profile" },
-        );
-        const fit = await app.execute(
-          `const tile = document.querySelector(arguments[0]);
+            [tile],
+          ),
+        { description: "the live preview of the running profile" },
+      );
+      const fit = await app.execute(
+        `const tile = document.querySelector(arguments[0]);
            const img = tile.querySelector("img").getBoundingClientRect();
            const frame = tile.querySelector("img").parentElement.getBoundingClientRect();
            return {
@@ -10535,29 +10492,20 @@ test("a running row's eye brings its window forward, and live previews fill thei
              height: img.height / frame.height,
              text: tile.innerText,
            };`,
-          [tile],
-        );
-        assert.ok(Math.abs(fit.width - 1) < 0.01, "the picture fills its tile");
-        assert.ok(
-          Math.abs(fit.height - 1) < 0.01,
-          "the picture fills its tile",
-        );
-        assert.match(fit.text, /Preview Alpha/);
-        assert.match(
-          fit.text,
-          /shop\.example/,
-          "the tile names the page's host",
-        );
-        await captureBothThemes(app, "live-previews");
-        await app.clickSelector(tile);
-        await app.waitFor(
-          async () => (await calls("show_profile_window")).length === 2,
-          { description: "a click on a preview shows its window" },
-        );
-      } finally {
-        await restoreStubs(app);
-      }
-    },
-    { settings: { paid_welcome_seen_for: ["ui-previews"] } },
-  );
+        [tile],
+      );
+      assert.ok(Math.abs(fit.width - 1) < 0.01, "the picture fills its tile");
+      assert.ok(Math.abs(fit.height - 1) < 0.01, "the picture fills its tile");
+      assert.match(fit.text, /Preview Alpha/);
+      assert.match(fit.text, /shop\.example/, "the tile names the page's host");
+      await captureBothThemes(app, "live-previews");
+      await app.clickSelector(tile);
+      await app.waitFor(
+        async () => (await calls("show_profile_window")).length === 2,
+        { description: "a click on a preview shows its window" },
+      );
+    } finally {
+      await restoreStubs(app);
+    }
+  });
 });

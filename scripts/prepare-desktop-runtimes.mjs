@@ -70,7 +70,8 @@ async function prepareWebView() {
   const file = await archive(cab, cache);
   const stage = await mkdtemp(path.join(cache, "webview-"));
   try {
-    execFileSync("expand.exe", [file, "-F:*", stage], {
+    const expand = path.join(process.env.SystemRoot, "System32", "expand.exe");
+    execFileSync(expand, [file, "-F:*", stage], {
       stdio: ["ignore", "ignore", "inherit"],
     });
     const extracted = path.join(stage, path.basename(cab.archive, ".cab"));

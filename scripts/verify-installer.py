@@ -54,13 +54,16 @@ def chromium_cookie_written(profile):
     try:
         with sqlite3.connect(cookies.as_uri() + "?mode=ro", uri=True, timeout=1) as db:
             row = db.execute("SELECT length(encrypted_value) FROM cookies WHERE name = 'mcqa' AND is_persistent = 1").fetchone()
-        if not row or not row[0]:
-            return False
-        if sys.platform == "win32":
-            keys = json.loads((profile / "Local State").read_bytes()).get("os_crypt", {})
-            return bool(keys.get("encrypted_key") or keys.get("app_bound_encrypted_key"))
-        return True
-    except (sqlite3.OperationalError, FileNotFoundError, json.JSONDecodeError):
+        return bool(row and row[0])
+    except sqlite3.OperationalError:
+        return False
+
+
+def windows_cookie_key_written(profile):
+    try:
+        keys = json.loads((profile / "Local State").read_bytes()).get("os_crypt", {})
+        return bool(keys.get("encrypted_key") or keys.get("app_bound_encrypted_key"))
+    except (FileNotFoundError, PermissionError, json.JSONDecodeError):
         return False
 
 
@@ -264,13 +267,13 @@ def verify_profile_windows(executable, root, engine, installed=None):
                             "{ $_.Path -eq $env:MC_QA_WEBVIEW })) {throw 'App-local WebView2 did not run'}"],
                             env={**os.environ, "MC_QA_WEBVIEW": str(executable.parent / "runtime/WebView2/msedgewebview2.exe")},
                             check=True, timeout=30)
-                    if stage == "write" and not firefox:
-                        # The browser batches both the encrypted SQLite records
-                        # and, on Windows, the OS-encrypted key in Local State.
-                        deadline = time.monotonic() + 50
-                        while not all(chromium_cookie_written(profiles / ident / "profile") for ident in ids):
+                    if stage == "write" and not firefox and sys.platform == "win32":
+                        # The OS-encrypted key is batched in Local State. The
+                        # live browser can hold an exclusive lock on SQLite.
+                        deadline = time.monotonic() + 30
+                        while not all(windows_cookie_key_written(profiles / ident / "profile") for ident in ids):
                             if time.monotonic() >= deadline:
-                                raise RuntimeError(f"{engine} did not persist both encrypted test cookies")
+                                raise RuntimeError(f"{engine} did not persist both Windows cookie keys")
                             time.sleep(0.5)
                     close_windows()
                     deadline = time.monotonic() + 45
@@ -282,6 +285,12 @@ def verify_profile_windows(executable, root, engine, installed=None):
                         profile = profiles / ident / "profile"
                         if not (profile / history).is_file():
                             raise RuntimeError("Browser history is missing from its own profile")
+                    if stage == "write" and not firefox:
+                        deadline = time.monotonic() + 15
+                        while not all(chromium_cookie_written(profiles / ident / "profile") for ident in ids):
+                            if time.monotonic() >= deadline:
+                                raise RuntimeError(f"{engine} did not persist both encrypted test cookies")
+                            time.sleep(0.5)
                 finally:
                     close_windows()
                     app.terminate()

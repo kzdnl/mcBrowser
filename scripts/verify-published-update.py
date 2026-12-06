@@ -171,7 +171,7 @@ def verify(previous, target, scratch):
                 raise RuntimeError("The profile changed during the update")
         finally:
             stop(proc)
-    print(f"Verified the signed {previous} → {target} update and preserved the profile.")
+    print(f"Verified the signed update from {previous} to {target} and preserved the profile.")
     if not MAC:
         print("The prior Windows client downloaded automatically. Its native Restart Now button applied the installer.")
 

@@ -69,13 +69,14 @@ def windows_offline(package, destination, scratch):
                        env=env, check=True, timeout=90)
 
     try:
-        # Filter physical and virtual network adapters. The fixture site uses only loopback.
+        # Match every routable source address. The fixture site uses only loopback.
         powershell("if (!(Get-NetFirewallProfile | Where-Object Enabled)) { throw 'Firewall is inactive' };"
-                   "$links = @(Get-NetAdapter | Where-Object Status -eq 'Up' | ForEach-Object Name);"
-                   "if (!$links.Count) { throw 'No active network adapters found' };"
+                   "$sources = @(Get-NetIPAddress -AddressState Preferred | ForEach-Object { $_.IPAddress.Split('%')[0] } "
+                   "| Where-Object { ![IPAddress]::IsLoopback([IPAddress]$_) } | Sort-Object -Unique);"
+                   "if (!$sources.Count) { throw 'No outbound network addresses found' };"
                    "foreach ($program in (ConvertFrom-Json $env:MC_QA_PROGRAMS)) {"
                    "New-NetFirewallRule -DisplayName $env:MC_QA_GROUP -Group $env:MC_QA_GROUP -Direction Outbound "
-                   "-Program $program -Action Block -Profile Any -InterfaceAlias $links | Out-Null }")
+                   "-Program $program -Action Block -Profile Any -LocalAddress $sources | Out-Null }")
         if subprocess.run(request, timeout=15).returncode == 0:
             raise RuntimeError("The test programs still have internet access")
         yield

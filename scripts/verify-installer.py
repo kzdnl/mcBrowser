@@ -69,14 +69,11 @@ def windows_offline(package, destination, scratch):
                        env=env, check=True, timeout=90)
 
     try:
-        # Match every routable source address. The fixture site uses only loopback.
         powershell("if (!(Get-NetFirewallProfile | Where-Object Enabled)) { throw 'Firewall is inactive' };"
-                   "$sources = @(Get-NetIPAddress -AddressState Preferred | ForEach-Object { $_.IPAddress.Split('%')[0] } "
-                   "| Where-Object { ![IPAddress]::IsLoopback([IPAddress]$_) } | Sort-Object -Unique);"
-                   "if (!$sources.Count) { throw 'No outbound network addresses found' };"
                    "foreach ($program in (ConvertFrom-Json $env:MC_QA_PROGRAMS)) {"
+                   "Write-Output ('Filtering outbound traffic for ' + $program);"
                    "New-NetFirewallRule -DisplayName $env:MC_QA_GROUP -Group $env:MC_QA_GROUP -Direction Outbound "
-                   "-Program $program -Action Block -Profile Any -LocalAddress $sources | Out-Null }")
+                   "-Program $program -Action Block -Profile Any | Out-Null }")
         if subprocess.run(request, timeout=15).returncode == 0:
             raise RuntimeError("The test programs still have internet access")
         yield
@@ -269,13 +266,14 @@ def start_and_check(executable, scratch):
     if file_hash(resources / "runtime/firefox" / pin["archive"]) != pin["sha256"]:
         raise RuntimeError("The installer contains the wrong Firefox distribution")
     chromium = PINS["chromiumMac" if sys.platform == "darwin" else "chromiumWindows"]
-    checksum = chromium["sha256"]
+    checksum = file_hash(resources / "runtime/chromium" / chromium["archive"])
     if sys.platform == "darwin":
-        receipt = Path(__file__).resolve().parents[1] / "src-tauri/runtime/cache/mac-chromium/seal"
-        original, checksum = receipt.read_text().split()
-        if original != chromium["sha256"]:
-            raise RuntimeError("The Chromium seal does not match the pinned build")
-    if file_hash(resources / "runtime/chromium" / chromium["archive"]) != checksum:
+        # The build verifies the pinned upstream ZIP, seals the app, and embeds
+        # the sealed ZIP's digest. Check the actual distributed program and ZIP.
+        with executable.open("rb") as binary, mmap.mmap(binary.fileno(), 0, access=mmap.ACCESS_READ) as app:
+            if any(app.find(value.encode("ascii")) < 0 for value in (chromium["sha256"], checksum)):
+                raise RuntimeError("The installed Chromium archive does not match the desktop's build pins")
+    elif checksum != chromium["sha256"]:
         raise RuntimeError("The installer contains the wrong Chromium distribution")
     if sys.platform == "win32" and file_hash(resources / "runtime/optional/winfsp.msi") != PINS["winfsp"]["sha256"]:
         raise RuntimeError("The optional Windows driver is missing or damaged")
@@ -400,7 +398,7 @@ if __name__ == "__main__":
     package, = glob.glob(sys.argv[1])
     with tempfile.TemporaryDirectory(prefix="mcBrowser package ", ignore_cleanup_errors=True) as work:
         try:
-            verify(Path(package).resolve(), Path(work))
+            verify(Path(package).resolve(), Path(work).resolve())
         except Exception:
             # This directory contains just the generated QA profiles.
             for log in (Path(work) / "user/logs").glob("*.log"):

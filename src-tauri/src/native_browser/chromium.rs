@@ -5,42 +5,51 @@ use std::path::{Path, PathBuf};
 static FIRST_KEYCHAIN_LAUNCH: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 #[cfg(target_os = "macos")]
-async fn keychain_entry_exists() -> bool {
-  let mut command = tokio::process::Command::new("/usr/bin/security");
-  command
-    .args([
-      "find-generic-password",
-      "-s",
-      "Chromium Safe Storage",
-      "-a",
-      "Chromium",
-    ])
-    .stdin(std::process::Stdio::null())
-    .stdout(std::process::Stdio::null())
-    .stderr(std::process::Stdio::null())
-    .kill_on_drop(true);
-  tokio::time::timeout(std::time::Duration::from_secs(2), command.status())
-    .await
-    .is_ok_and(|status| status.is_ok_and(|status| status.success()))
+pub(super) struct KeychainInitialization {
+  service: &'static str,
+  _launch: tokio::sync::MutexGuard<'static, ()>,
 }
 
 #[cfg(target_os = "macos")]
-pub(super) async fn serialize_keychain_setup() -> Option<tokio::sync::MutexGuard<'static, ()>> {
-  // Two fresh instances can try to create the same Keychain item. Only let
-  // Chromium start another instance after its first process has made the item.
-  let guard = FIRST_KEYCHAIN_LAUNCH.lock().await;
-  (!keychain_entry_exists().await).then_some(guard)
-}
+impl KeychainInitialization {
+  pub(super) async fn begin(browser: ChromiumBrowser) -> Option<Self> {
+    let service = match browser {
+      ChromiumBrowser::Chromium => "Chromium Safe Storage",
+      ChromiumBrowser::Chrome => "Chrome Safe Storage",
+      _ => return None,
+    };
+    // Two fresh instances can try to create the same Keychain item. Wait for
+    // the browser to create it before launching another instance.
+    let launch = FIRST_KEYCHAIN_LAUNCH.lock().await;
+    let setup = Self {
+      service,
+      _launch: launch,
+    };
+    (!setup.entry_exists().await).then_some(setup)
+  }
 
-#[cfg(target_os = "macos")]
-pub(super) async fn finish_keychain_setup(_guard: tokio::sync::MutexGuard<'static, ()>) {
-  use std::time::Duration;
-  let _ = tokio::time::timeout(Duration::from_secs(10), async {
-    while !keychain_entry_exists().await {
-      tokio::time::sleep(Duration::from_millis(250)).await;
-    }
-  })
-  .await;
+  async fn entry_exists(&self) -> bool {
+    let mut command = tokio::process::Command::new("/usr/bin/security");
+    command
+      .args(["find-generic-password", "-s", self.service])
+      .stdin(std::process::Stdio::null())
+      .stdout(std::process::Stdio::null())
+      .stderr(std::process::Stdio::null())
+      .kill_on_drop(true);
+    tokio::time::timeout(std::time::Duration::from_secs(2), command.status())
+      .await
+      .is_ok_and(|status| status.is_ok_and(|status| status.success()))
+  }
+
+  pub(super) async fn wait(self) {
+    use std::time::Duration;
+    let _ = tokio::time::timeout(Duration::from_secs(10), async {
+      while !self.entry_exists().await {
+        tokio::time::sleep(Duration::from_millis(250)).await;
+      }
+    })
+    .await;
+  }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]

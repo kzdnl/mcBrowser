@@ -530,8 +530,8 @@ pub async fn launch(
     return manager.find_profile(&id).map_err(|e| e.to_string().into());
   }
   #[cfg(target_os = "macos")]
-  let keychain_setup = if chromium == Some(ChromiumBrowser::Chromium) {
-    chromium::serialize_keychain_setup().await
+  let keychain_setup = if let Some(engine) = chromium {
+    chromium::KeychainInitialization::begin(engine).await
   } else {
     None
   };
@@ -571,7 +571,7 @@ pub async fn launch(
   };
   #[cfg(target_os = "macos")]
   if let Some(setup) = keychain_setup {
-    tauri::async_runtime::spawn(chromium::finish_keychain_setup(setup));
+    tauri::async_runtime::spawn(setup.wait());
   }
   tauri::async_runtime::spawn(async move {
     let _ = child.wait().await;

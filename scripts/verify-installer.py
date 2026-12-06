@@ -258,8 +258,16 @@ def verify_profile_windows(executable, root, engine, installed=None):
                         waiting.discard(ident)
                     if waiting:
                         raise TimeoutError(f"{engine} did not open {len(waiting)} profile(s) at {stage}")
-                    if any(not json.loads((profiles / i / "metadata.json").read_bytes()).get("last_launch") for i in ids):
-                        raise RuntimeError("The launch timestamp was not saved")
+                    # The page can report before the desktop saves the launch
+                    # metadata, especially while Windows settles the child PID.
+                    deadline = time.monotonic() + 20
+                    while True:
+                        launched = [json.loads((profiles / i / "metadata.json").read_bytes()) for i in ids]
+                        if all(profile.get("last_launch") and profile.get("process_id") for profile in launched):
+                            break
+                        if time.monotonic() >= deadline:
+                            raise RuntimeError("The launch timestamp and browser PID were not saved")
+                        time.sleep(0.25)
                     if not (browser_dir / binary).is_file():
                         raise RuntimeError(f"The selected {engine} executable is missing")
                     if installed and stage == "write":

@@ -1,17 +1,17 @@
 import { invoke } from "@tauri-apps/api/core";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { resolveResource } from "@tauri-apps/api/path";
+import { openPath } from "@tauri-apps/plugin-opener";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LuTriangleAlert } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
+import { showErrorToast } from "@/lib/toast-utils";
 import { cn } from "@/lib/utils";
 
 interface EphemeralStorageStatus {
   in_memory: boolean;
   reason: "winfsp_missing" | "winfsp_error" | null;
 }
-
-const WINFSP_DOWNLOAD_URL = "https://winfsp.dev/rel/";
 
 /** Shown when this computer cannot keep ephemeral profiles in memory. */
 export function EphemeralStorageNotice({ className }: { className?: string }) {
@@ -49,14 +49,20 @@ export function EphemeralStorageNotice({ className }: { className?: string }) {
             ? "ephemeralStorage.winfspError"
             : "ephemeralStorage.onDisk",
         )}{" "}
-        <Button
-          type="button"
-          variant="link"
-          className="h-auto p-0 text-xs"
-          onClick={() => void openUrl(WINFSP_DOWNLOAD_URL)}
-        >
-          {t("ephemeralStorage.download")}
-        </Button>
+        {status.reason && (
+          <Button
+            type="button"
+            variant="link"
+            className="h-auto p-0 text-xs"
+            onClick={() =>
+              void resolveResource("runtime/optional/winfsp.msi")
+                .then((file) => openPath(file))
+                .catch((error: unknown) => showErrorToast(String(error)))
+            }
+          >
+            {t("ephemeralStorage.download")}
+          </Button>
+        )}
       </p>
     </div>
   );

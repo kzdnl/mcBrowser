@@ -1,0 +1,14 @@
+{
+  "bundle": {
+    "resources": {
+      "runtime/firefox": "runtime/firefox",
+      "runtime/optional": "runtime/optional"
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "fixedRuntime",
+        "path": "runtime/WebView2"
+      }
+    }
+  }
+}

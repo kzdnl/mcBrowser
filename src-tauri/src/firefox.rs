@@ -5,66 +5,65 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tauri::Manager;
+#[cfg(target_os = "linux")]
 use tokio::io::AsyncWriteExt;
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
-pub const VERSION: &str = "161.0.1";
 static INSTALL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-#[cfg(target_os = "macos")]
-const DIST: (&str, &str, &str) = (
-  "mac/ru/Firefox%20161.0.1.dmg",
-  "4b2560c9d6df50228b4dde0f9c72a36db3ea0f73e90e69f1573f955a6879bdf9",
-  "Firefox.app/Contents/MacOS/firefox",
-);
-#[cfg(target_os = "windows")]
-const DIST: (&str, &str, &str) = (
-  "win64/ru/Firefox%20Setup%20161.0.1.exe",
-  "316a87f2bfb5a1c1e64d58c7befcd0b671eabc793db76243a474b533c6c97592",
-  "firefox.exe",
-);
-#[cfg(target_os = "linux")]
-const DIST: (&str, &str, &str) = (
-  "linux-x86_64/ru/firefox-161.0.1.tar.xz",
-  "256847d98c4f140154646621d6543c9d5df9fe883fc6d831b22d5bd61a9b327d",
-  "firefox",
-);
-
-fn system_binary() -> Option<PathBuf> {
-  #[cfg(target_os = "macos")]
-  let paths = vec![PathBuf::from(
-    "/Applications/Firefox.app/Contents/MacOS/firefox",
-  )];
-  #[cfg(target_os = "windows")]
-  let paths: Vec<_> = ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"]
-    .iter()
-    .filter_map(std::env::var_os)
-    .map(|p| PathBuf::from(p).join("Mozilla Firefox/firefox.exe"))
-    .collect();
+#[derive(serde::Deserialize)]
+struct Distribution {
+  archive: String,
+  sha256: String,
   #[cfg(target_os = "linux")]
-  let paths = vec![
-    PathBuf::from("/usr/bin/firefox"),
-    PathBuf::from("/usr/bin/firefox-esr"),
-  ];
-  paths.into_iter().find(|p| p.is_file())
+  url: String,
 }
+
+#[derive(serde::Deserialize)]
+struct Packages {
+  #[serde(rename = "firefoxVersion")]
+  version: String,
+  #[cfg_attr(target_os = "macos", serde(rename = "darwin"))]
+  #[cfg_attr(target_os = "windows", serde(rename = "win32"))]
+  #[cfg_attr(target_os = "linux", serde(rename = "linux"))]
+  firefox: Distribution,
+}
+
+static PACKAGES: std::sync::LazyLock<Packages> = std::sync::LazyLock::new(|| {
+  serde_json::from_str(include_str!("../../packaging/desktop-runtimes.json"))
+    .expect("valid pinned browser distributions")
+});
+
+#[cfg(target_os = "macos")]
+const EXECUTABLE: &str = "Firefox.app/Contents/MacOS/firefox";
+#[cfg(target_os = "windows")]
+const EXECUTABLE: &str = "firefox.exe";
+#[cfg(target_os = "linux")]
+const EXECUTABLE: &str = "firefox";
 
 pub struct Firefox;
 impl BrowserEngineProvider for Firefox {
   fn get_executable_path(&self, dir: &Path) -> Result<PathBuf, Box<dyn std::error::Error>> {
-    system_binary()
-      .or_else(|| {
-        let bin = dir.join(DIST.2);
-        bin.is_file().then_some(bin)
-      })
-      .ok_or_else(|| "Firefox is not installed yet".into())
+    #[cfg(target_os = "linux")]
+    for path in ["/usr/bin/firefox", "/usr/bin/firefox-esr"] {
+      if Path::new(path).is_file() {
+        return Ok(PathBuf::from(path));
+      }
+    }
+    let bin = dir.join(EXECUTABLE);
+    if bin.is_file() {
+      Ok(bin)
+    } else {
+      Err("The profile browser has not been unpacked yet".into())
+    }
   }
   fn is_version_downloaded(&self, _: &str, _: &Path) -> bool {
     self
       .get_executable_path(
         &crate::app_dirs::data_dir()
           .join("mozilla-firefox")
-          .join(VERSION),
+          .join(&PACKAGES.version),
       )
       .is_ok()
   }
@@ -118,7 +117,7 @@ async fn unpack(archive: &Path, work: &Path, stage: &Path) -> Result<(), Error> 
     .await
     .map_err(|_| "Firefox extraction timed out. Try opening the profile again.")??;
   let core = extraction.join("core");
-  let payload = if core.join(DIST.2).is_file() {
+  let payload = if core.join(EXECUTABLE).is_file() {
     core
   } else {
     extraction
@@ -140,9 +139,33 @@ async fn unpack(archive: &Path, _: &Path, stage: &Path) -> Result<(), Error> {
   .await
 }
 
-async fn executable() -> Result<PathBuf, Error> {
+#[cfg(target_os = "linux")]
+async fn download_linux_archive(archive: &Path) -> Result<(), Error> {
+  let mut response = reqwest::Client::builder()
+    .https_only(true)
+    .timeout(Duration::from_secs(600))
+    .build()?
+    .get(&PACKAGES.firefox.url)
+    .send()
+    .await?
+    .error_for_status()?;
+  let mut file = tokio::fs::File::create(archive).await?;
+  let mut size = 0usize;
+  while let Some(bytes) = response.chunk().await? {
+    size += bytes.len();
+    if size > 300 * 1024 * 1024 {
+      return Err("Firefox distribution exceeds its size limit".into());
+    }
+    file.write_all(&bytes).await?;
+  }
+  file.flush().await?;
+  drop(file);
+  Ok(())
+}
+
+async fn executable(resources: &Path) -> Result<PathBuf, Error> {
   let bins = crate::app_dirs::data_dir().join("mozilla-firefox");
-  let installed = bins.join(VERSION);
+  let installed = bins.join(&PACKAGES.version);
   let _install = INSTALL.lock().await;
   if let Ok(path) = Firefox.get_executable_path(&installed) {
     return Ok(path);
@@ -154,48 +177,32 @@ async fn executable() -> Result<PathBuf, Error> {
   let work = tempfile::Builder::new()
     .prefix(".install-")
     .tempdir_in(&bins)?;
-  let archive = work.path().join(if cfg!(windows) {
-    "FirefoxSetup.exe"
-  } else {
-    "package"
-  });
   let stage = work.path().join("browser");
   #[cfg(not(target_os = "windows"))]
   tokio::fs::create_dir(&stage).await?;
-  let url = format!(
-    "https://archive.mozilla.org/pub/firefox/releases/{VERSION}/{}",
-    DIST.0
-  );
-  let mut response = reqwest::Client::builder()
-    .https_only(true)
-    .timeout(Duration::from_secs(600))
-    .build()?
-    .get(url)
-    .send()
-    .await?
-    .error_for_status()?;
-  let mut file = tokio::fs::File::create(&archive).await?;
-  let mut size = 0usize;
-  while let Some(bytes) = response.chunk().await? {
-    size += bytes.len();
-    if size > 300 * 1024 * 1024 {
-      return Err("Firefox distribution exceeds its size limit".into());
-    }
-    file.write_all(&bytes).await?;
-  }
-  file.flush().await?;
-  drop(file);
+  #[cfg(target_os = "linux")]
+  let archive = {
+    let _ = resources;
+    let file = work.path().join(&PACKAGES.firefox.archive);
+    download_linux_archive(&file).await?;
+    file
+  };
+  #[cfg(not(target_os = "linux"))]
+  let archive = resources
+    .join("runtime/firefox")
+    .join(&PACKAGES.firefox.archive);
   let file_path = archive.clone();
-  if tokio::task::spawn_blocking(move || crate::checksum::sha256_file(&file_path)).await?? != DIST.1
+  if tokio::task::spawn_blocking(move || crate::checksum::sha256_file(&file_path)).await??
+    != PACKAGES.firefox.sha256
   {
     return Err("Mozilla Firefox distribution checksum mismatch".into());
   }
   unpack(&archive, work.path(), &stage).await?;
-  if !stage.join(DIST.2).is_file() {
+  if !stage.join(EXECUTABLE).is_file() {
     return Err("The verified Firefox package did not contain its executable".into());
   }
   tokio::fs::rename(stage, &installed).await?;
-  Ok(installed.join(DIST.2))
+  Ok(installed.join(EXECUTABLE))
 }
 
 fn data_path(profile: &BrowserProfile) -> PathBuf {
@@ -231,6 +238,77 @@ pub fn running(profile: &BrowserProfile) -> Option<u32> {
     .map(|(pid, _)| pid.as_u32())
 }
 
+/// Raise the local window belonging to this profile's actual browser process.
+pub async fn show_window(profile: &BrowserProfile) -> Result<(), String> {
+  let pid = running(profile).ok_or_else(|| crate::backend_error("PROFILE_NOT_RUNNING"))?;
+  #[cfg(target_os = "macos")]
+  let raised = {
+    use objc2_app_kit::{NSApplicationActivationOptions, NSRunningApplication};
+    NSRunningApplication::runningApplicationWithProcessIdentifier(pid as i32).is_some_and(|app| {
+      app.unhide();
+      app.activateWithOptions(NSApplicationActivationOptions::ActivateAllWindows)
+    })
+  };
+  #[cfg(windows)]
+  let raised = raise_windows_window(pid);
+  #[cfg(target_os = "linux")]
+  let raised = tokio::process::Command::new("xdotool")
+    .args([
+      "search",
+      "--onlyvisible",
+      "--pid",
+      &pid.to_string(),
+      "windowactivate",
+    ])
+    .status()
+    .await
+    .is_ok_and(|status| status.success());
+  raised
+    .then_some(())
+    .ok_or_else(|| crate::backend_error("PROFILE_WINDOW_UNAVAILABLE"))
+}
+
+#[cfg(windows)]
+fn raise_windows_window(pid: u32) -> bool {
+  use windows::core::BOOL;
+  use windows::Win32::Foundation::{HWND, LPARAM};
+  use windows::Win32::UI::WindowsAndMessaging::{
+    EnumWindows, GetLastActivePopup, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
+    SetForegroundWindow, ShowWindow, SW_RESTORE,
+  };
+  struct Search {
+    pid: u32,
+    window: Option<HWND>,
+  }
+  unsafe extern "system" fn visit(window: HWND, data: LPARAM) -> BOOL {
+    // EnumWindows calls back synchronously while the stack search is alive.
+    let search = unsafe { &mut *(data.0 as *mut Search) };
+    let mut owner = 0;
+    unsafe { GetWindowThreadProcessId(window, Some(&mut owner)) };
+    if owner == search.pid && unsafe { IsWindowVisible(window) }.as_bool() {
+      search.window = Some(window);
+      return false.into();
+    }
+    true.into()
+  }
+  let mut search = Search { pid, window: None };
+  unsafe {
+    let _ = EnumWindows(Some(visit), LPARAM((&mut search as *mut Search) as isize));
+    search.window.is_some_and(|window| {
+      if IsIconic(window).as_bool() {
+        let _ = ShowWindow(window, SW_RESTORE);
+      }
+      let popup = GetLastActivePopup(window);
+      let target = if IsWindowVisible(popup).as_bool() {
+        popup
+      } else {
+        window
+      };
+      SetForegroundWindow(target).as_bool()
+    })
+  }
+}
+
 async fn started_pid(
   child: &mut tokio::process::Child,
   _profile: &BrowserProfile,
@@ -258,6 +336,7 @@ async fn started_pid(
 
 fn emit_state(profile: &BrowserProfile) {
   let _ = crate::events::emit("profile-updated", profile);
+  let _ = crate::events::emit_empty("profiles-changed");
   let _ = crate::events::emit(
     "profile-running-changed",
     serde_json::json!({"id": profile.id, "is_running": profile.process_id.is_some()}),
@@ -265,6 +344,7 @@ fn emit_state(profile: &BrowserProfile) {
 }
 
 pub async fn launch(
+  app: &tauri::AppHandle,
   profile: &BrowserProfile,
   url: Option<String>,
 ) -> Result<BrowserProfile, Error> {
@@ -291,7 +371,7 @@ pub async fn launch(
       .map(|u| vec![u])
       .unwrap_or_else(|| profile.start_urls.clone()),
   )?;
-  let binary = executable().await?;
+  let binary = executable(&app.path().resource_dir()?).await?;
   let current = running(profile);
   let manager = ProfileManager::instance();
   let id = profile.id.to_string();

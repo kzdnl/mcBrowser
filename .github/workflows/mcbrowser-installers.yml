@@ -80,20 +80,22 @@ jobs:
         run: |
           Remove-Item -ErrorAction SilentlyContinue "Cert:\CurrentUser\My\$env:WINDOWS_SIGNING_THUMBPRINT"
           Remove-Item -ErrorAction SilentlyContinue 'src-tauri/.windows-signing.json'
-      - name: Verify the installed macOS application
+      - name: Open two profiles offline from the macOS image
         if: runner.os == 'macOS'
         env:
+          MCBROWSER_VERIFY_OFFLINE: "1"
           PACKAGE_GLOB: ${{ matrix.artifact }}
           MCBROWSER_UPDATE_PUBLIC_KEY: ${{ vars.MCBROWSER_UPDATE_PUBLIC_KEY }}
-        run: python3 scripts/verify-installer.py "$PACKAGE_GLOB"
-      - name: Verify Windows startup without a system Firefox
+        run: bash scripts/verify-offline-macos.sh "$PACKAGE_GLOB"
+      - name: Install and open two profiles offline with the bundled Windows runtimes
         if: runner.os == 'Windows'
         env:
+          MCBROWSER_VERIFY_OFFLINE: "1"
           PACKAGE_GLOB: ${{ matrix.artifact }}
           MCBROWSER_UPDATE_PUBLIC_KEY: ${{ vars.MCBROWSER_UPDATE_PUBLIC_KEY }}
         shell: pwsh
         run: |
-          # Exercise the cold download and extraction on the disposable runner.
+          # A preinstalled Firefox must not mask a missing installer resource.
           $saved = @()
           try {
             foreach ($root in (@($env:ProgramW6432,$env:ProgramFiles,${env:ProgramFiles(x86)}) | Select-Object -Unique)) {

@@ -1,0 +1,5 @@
+{
+  "bundle": {
+    "resources": { "runtime/firefox": "runtime/firefox" }
+  }
+}

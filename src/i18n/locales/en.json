@@ -551,7 +551,7 @@
     "lockedToast": "\"{{name}}\" is locked"
   },
   "createProfile": {
-    "firefoxRuntime": "Sites open in Firefox. On first launch, mcBrowser downloads it from Mozilla if it is not installed.",
+    "firefoxRuntime": "Each profile has its own Firefox window, tabs and site data.",
     "title": "Create new profile",
     "configureTitle": "Create New {{browser}} Profile",
     "antiDetect": {
@@ -2755,6 +2755,7 @@
     "profileImportUnsafeArchive": "This archive tries to write outside the profile folder, so it was refused.",
     "recordingAlreadyRunning": "A recording is already running. Stop it before starting another.",
     "profileNotRunning": "This profile's browser is not running. Start it first.",
+    "profileWindowUnavailable": "The profile is running. Switch to its window from the taskbar or Dock.",
     "browserUpdateRequired": "Update the browser to start this profile.",
     "recordingFailed": "The recording could not be started. {{detail}}",
     "mcpRemoteRequiresSignIn": "Sign in to your mcBrowser account before enabling remote control.",
@@ -5365,7 +5366,7 @@
   "ephemeralStorage": {
     "onDisk": "On this computer, ephemeral profiles write their data to disk. mcBrowser erases it when the browser closes. Install WinFsp to keep the data in memory.",
     "winfspError": "WinFsp did not start, so ephemeral profiles write their data to disk. mcBrowser erases it when the browser closes.",
-    "download": "Download WinFsp"
+    "download": "Install bundled WinFsp"
   },
   "siteStorage": {
     "title": "Oversized site data",

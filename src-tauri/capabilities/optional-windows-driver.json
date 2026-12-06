@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "optional-windows-driver",
+  "platforms": ["windows"],
+  "windows": ["main"],
+  "permissions": [
+    "core:path:allow-resolve-directory",
+    {
+      "identifier": "opener:allow-open-path",
+      "allow": [{ "path": "$RESOURCE/runtime/optional/winfsp.msi" }]
+    }
+  ]
+}

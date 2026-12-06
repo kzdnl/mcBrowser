@@ -552,6 +552,7 @@
     "lockedToast": "«{{name}}» está bloqueado"
   },
   "createProfile": {
+    "firefoxRuntime": "Cada perfil tiene su propia ventana de Firefox, sus pestañas y sus datos de sitios.",
     "title": "Crear nuevo perfil",
     "configureTitle": "Crear Nuevo Perfil de {{browser}}",
     "antiDetect": {
@@ -2773,6 +2774,7 @@
     "profileImportUnsafeArchive": "Este archivo intenta escribir fuera de la carpeta del perfil, así que se rechazó.",
     "recordingAlreadyRunning": "Ya hay una grabación en curso. Deténla antes de empezar otra.",
     "profileNotRunning": "El navegador de este perfil no se está ejecutando. Inícialo primero.",
+    "profileWindowUnavailable": "El perfil está en ejecución. Cambia a su ventana desde la barra de tareas o el Dock.",
     "browserUpdateRequired": "Actualiza el navegador para iniciar este perfil.",
     "recordingFailed": "No se pudo iniciar la grabación. {{detail}}",
     "mcpRemoteRequiresSignIn": "Inicia sesión en tu cuenta de mcBrowser antes de activar el control remoto.",
@@ -5420,7 +5422,7 @@
   "ephemeralStorage": {
     "onDisk": "En este equipo, los perfiles efímeros escriben sus datos en el disco. mcBrowser los borra cuando se cierra el navegador. Instala WinFsp para mantener los datos en memoria.",
     "winfspError": "WinFsp no se inició, así que los perfiles efímeros escriben sus datos en el disco. mcBrowser los borra cuando se cierra el navegador.",
-    "download": "Descargar WinFsp"
+    "download": "Instalar el WinFsp incluido"
   },
   "siteStorage": {
     "title": "Datos de sitio demasiado grandes",

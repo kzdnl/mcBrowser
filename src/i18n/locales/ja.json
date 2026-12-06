@@ -551,6 +551,7 @@
     "lockedToast": "「{{name}}」をロックしました"
   },
   "createProfile": {
+    "firefoxRuntime": "プロファイルごとに Firefox のウィンドウ、タブ、サイトデータが分かれています。",
     "title": "新しいプロファイルを作成",
     "configureTitle": "新しい{{browser}}プロファイルを作成",
     "antiDetect": {
@@ -2754,6 +2755,7 @@
     "profileImportUnsafeArchive": "このアーカイブはプロファイルフォルダーの外に書き込もうとしたため、拒否しました。",
     "recordingAlreadyRunning": "すでに記録中です。別の記録を始める前に停止してください。",
     "profileNotRunning": "このプロファイルのブラウザーは起動していません。先に起動してください。",
+    "profileWindowUnavailable": "プロファイルは実行中です。タスクバーまたは Dock からウィンドウに切り替えてください。",
     "browserUpdateRequired": "このプロファイルを起動するには、ブラウザーを更新してください。",
     "recordingFailed": "記録を開始できませんでした。{{detail}}",
     "mcpRemoteRequiresSignIn": "リモート制御を有効にする前に mcBrowser アカウントにサインインしてください。",
@@ -5364,7 +5366,7 @@
   "ephemeralStorage": {
     "onDisk": "このコンピューターでは、一時的なプロファイルはデータをディスクに書き込みます。ブラウザを閉じると mcBrowser がそのデータを消去します。データをメモリに保持するには WinFsp をインストールしてください。",
     "winfspError": "WinFsp が起動しなかったため、一時的なプロファイルはデータをディスクに書き込みます。ブラウザを閉じると mcBrowser がそのデータを消去します。",
-    "download": "WinFsp をダウンロード"
+    "download": "同梱の WinFsp をインストール"
   },
   "siteStorage": {
     "title": "サイトデータが大きすぎます",

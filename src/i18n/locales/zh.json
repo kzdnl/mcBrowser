@@ -551,6 +551,7 @@
     "lockedToast": "“{{name}}”已锁定"
   },
   "createProfile": {
+    "firefoxRuntime": "每个配置文件都有独立的 Firefox 窗口、标签页和网站数据。",
     "title": "创建新配置文件",
     "configureTitle": "创建新的 {{browser}} 配置文件",
     "antiDetect": {
@@ -2754,6 +2755,7 @@
     "profileImportUnsafeArchive": "此存档试图写入配置文件目录之外的位置，已被拒绝。",
     "recordingAlreadyRunning": "已经有一个录制在进行。先停止它再开始新的。",
     "profileNotRunning": "该配置文件的浏览器未在运行，先启动它。",
+    "profileWindowUnavailable": "配置文件正在运行。请从任务栏或程序坞切换到其窗口。",
     "browserUpdateRequired": "请更新浏览器以启动此配置文件。",
     "recordingFailed": "无法开始录制。{{detail}}",
     "mcpRemoteRequiresSignIn": "启用远程控制前，先登录 mcBrowser 账户。",
@@ -5364,7 +5366,7 @@
   "ephemeralStorage": {
     "onDisk": "在这台电脑上,临时配置文件会把数据写入磁盘。浏览器关闭时 mcBrowser 会清除这些数据。安装 WinFsp 可将数据保留在内存中。",
     "winfspError": "WinFsp 未能启动,因此临时配置文件会把数据写入磁盘。浏览器关闭时 mcBrowser 会清除这些数据。",
-    "download": "下载 WinFsp"
+    "download": "安装随附的 WinFsp"
   },
   "siteStorage": {
     "title": "网站数据过大",

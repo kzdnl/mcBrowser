@@ -487,7 +487,9 @@ function hasLocalWindow(profile: BrowserProfile, meta: TableMeta) {
 
 function showRowWindow(profile: BrowserProfile, meta: TableMeta) {
   void showProfileWindow(profile.id).catch((error: unknown) => {
-    showErrorToast(translateBackendError(meta.t as never, error));
+    showErrorToast(translateBackendError(meta.t as never, error), {
+      id: `show-profile-window-${profile.id}`,
+    });
   });
 }
 

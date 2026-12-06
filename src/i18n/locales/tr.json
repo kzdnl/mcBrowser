@@ -551,6 +551,7 @@
     "lockedToast": "\"{{name}}\" kilitlendi"
   },
   "createProfile": {
+    "firefoxRuntime": "Her profilin kendi Firefox penceresi, sekmeleri ve site verileri vardır.",
     "title": "Yeni profil oluştur",
     "configureTitle": "Yeni {{browser}} Profili Oluştur",
     "antiDetect": {
@@ -2754,6 +2755,7 @@
     "profileImportUnsafeArchive": "Bu arşiv profil klasörünün dışına yazmaya çalıştığı için reddedildi.",
     "recordingAlreadyRunning": "Zaten bir kayıt sürüyor. Yenisine başlamadan önce durdurun.",
     "profileNotRunning": "Bu profilin tarayıcısı çalışmıyor. Önce başlatın.",
+    "profileWindowUnavailable": "Profil çalışıyor. Görev çubuğundan veya Dock’tan penceresine geçin.",
     "browserUpdateRequired": "Bu profili başlatmak için tarayıcıyı güncelleyin.",
     "recordingFailed": "Kayıt başlatılamadı. {{detail}}",
     "mcpRemoteRequiresSignIn": "Uzaktan kontrolü açmadan önce mcBrowser hesabınıza giriş yapın.",
@@ -5364,7 +5366,7 @@
   "ephemeralStorage": {
     "onDisk": "Bu bilgisayarda geçici profiller verilerini diske yazar. mcBrowser, tarayıcı kapandığında bu verileri siler. Verileri bellekte tutmak için WinFsp'yi yükleyin.",
     "winfspError": "WinFsp başlamadı, bu yüzden geçici profiller verilerini diske yazar. mcBrowser, tarayıcı kapandığında bu verileri siler.",
-    "download": "WinFsp'yi indir"
+    "download": "Paketle gelen WinFsp’yi kur"
   },
   "siteStorage": {
     "title": "Site verisi çok büyük",

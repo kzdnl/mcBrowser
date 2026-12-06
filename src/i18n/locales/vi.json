@@ -551,6 +551,7 @@
     "lockedToast": "\"{{name}}\" đã khóa"
   },
   "createProfile": {
+    "firefoxRuntime": "Mỗi hồ sơ có cửa sổ Firefox, các thẻ và dữ liệu trang web riêng.",
     "title": "Tạo hồ sơ mới",
     "configureTitle": "Tạo hồ sơ {{browser}} mới",
     "antiDetect": {
@@ -2754,6 +2755,7 @@
     "profileImportUnsafeArchive": "Tệp này cố ghi ra ngoài thư mục hồ sơ nên đã bị từ chối.",
     "recordingAlreadyRunning": "Đã có một bản ghi đang chạy. Hãy dừng nó trước khi bắt đầu bản mới.",
     "profileNotRunning": "Trình duyệt của hồ sơ này chưa chạy. Hãy khởi động nó trước.",
+    "profileWindowUnavailable": "Hồ sơ đang chạy. Hãy chuyển đến cửa sổ của hồ sơ từ thanh tác vụ hoặc Dock.",
     "browserUpdateRequired": "Hãy cập nhật trình duyệt để khởi chạy hồ sơ này.",
     "recordingFailed": "Không thể bắt đầu ghi. {{detail}}",
     "mcpRemoteRequiresSignIn": "Đăng nhập tài khoản mcBrowser trước khi bật điều khiển từ xa.",
@@ -5364,7 +5366,7 @@
   "ephemeralStorage": {
     "onDisk": "Trên máy tính này, hồ sơ tạm thời ghi dữ liệu vào ổ đĩa. mcBrowser xóa dữ liệu đó khi trình duyệt đóng. Hãy cài WinFsp để giữ dữ liệu trong bộ nhớ.",
     "winfspError": "WinFsp không khởi động được, nên hồ sơ tạm thời ghi dữ liệu vào ổ đĩa. mcBrowser xóa dữ liệu đó khi trình duyệt đóng.",
-    "download": "Tải WinFsp"
+    "download": "Cài đặt WinFsp đi kèm"
   },
   "siteStorage": {
     "title": "Dữ liệu trang quá lớn",

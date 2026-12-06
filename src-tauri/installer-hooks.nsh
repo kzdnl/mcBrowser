@@ -13,3 +13,13 @@
 
   mcbrowser_proxy_preinstall_done:
 !macroend
+
+!macro NSIS_HOOK_POSTINSTALL
+  ; WebView2's sandboxed processes need to read the app-local runtime on Windows 10.
+  nsExec::ExecToStack '"$SYSDIR\icacls.exe" "$INSTDIR\runtime\WebView2" /grant "*S-1-15-2-1:(OI)(CI)(RX)" "*S-1-15-2-2:(OI)(CI)(RX)"'
+  Pop $0
+  Pop $1
+  ${If} $0 != 0
+    Abort "Could not grant WebView2 read access to its application files."
+  ${EndIf}
+!macroend

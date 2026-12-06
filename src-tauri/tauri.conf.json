@@ -1,13 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "mcBrowser",
-  "version": "0.37.0",
+  "version": "0.37.1",
   "identifier": "su.mcdev.browser",
   "build": {
-    "beforeDevCommand": "pnpm copy-proxy-binary && pnpm dev",
+    "beforeDevCommand": "node scripts/prepare-desktop-runtimes.mjs && pnpm copy-proxy-binary && pnpm dev",
     "devUrl": "http://localhost:12341",
-    "beforeBuildCommand": "pnpm copy-proxy-binary:release && pnpm build",
-    "beforeBundleCommand": "node scripts/appimage-metainfo.mjs",
+    "beforeBuildCommand": "node scripts/prepare-desktop-runtimes.mjs && pnpm copy-proxy-binary:release && pnpm build",
+    "beforeBundleCommand": "node scripts/prepare-desktop-runtimes.mjs --check && node scripts/appimage-metainfo.mjs",
     "frontendDist": "../dist"
   },
   "app": {

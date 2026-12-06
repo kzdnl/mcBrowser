@@ -453,9 +453,7 @@ fn on_menu_event(app: &AppHandle, id: &str) {
   if let Some(profile_id) = window_profile(id) {
     // Raised by the browser itself; McBrowser's own window stays where it is.
     tauri::async_runtime::spawn(async move {
-      let _ = crate::mcp_server::McpServer::instance()
-        .bring_profile_to_front(&profile_id)
-        .await;
+      let _ = crate::agent_console::show_profile_window(profile_id).await;
     });
     return;
   }

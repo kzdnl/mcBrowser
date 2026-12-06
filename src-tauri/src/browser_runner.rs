@@ -1118,7 +1118,7 @@ impl BrowserRunner {
       .unwrap_or_else(|| profile.clone());
 
     if updated_profile.browser == "firefox" {
-      return crate::firefox::launch(&updated_profile, url).await;
+      return crate::firefox::launch(&app_handle, &updated_profile, url).await;
     }
 
     // Check if browser is already running

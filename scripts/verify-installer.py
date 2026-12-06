@@ -1,6 +1,7 @@
 """Install or mount an mcBrowser package and check recovery on its first start."""
 
 import glob
+import hashlib
 import http.server
 import json
 import mmap
@@ -15,6 +16,44 @@ import tempfile
 import threading
 import time
 import uuid
+from contextlib import contextmanager
+
+
+PINS = json.loads((Path(__file__).resolve().parents[1] / "packaging/desktop-runtimes.json").read_bytes())
+OFFLINE = os.environ.get("MCBROWSER_VERIFY_OFFLINE") == "1"
+
+
+def start_desktop(executable, root):
+    return subprocess.Popen([str(executable)], env={**os.environ, "MCBROWSER_DATA_ROOT": str(root)})
+
+
+def file_hash(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+@contextmanager
+def windows_offline(package, destination, scratch):
+    if not OFFLINE:
+        yield
+        return
+    group = "mcBrowser-offline-" + uuid.uuid4().hex
+    programs = [package, destination / "mcbrowser.exe", destination / "runtime/WebView2/msedgewebview2.exe",
+                destination / "runtime/firefox/FirefoxSetup.exe",
+                scratch / "user/data/mozilla-firefox" / PINS["firefoxVersion"] / "firefox.exe"]
+    env = {**os.environ, "MC_QA_PROGRAMS": json.dumps(list(map(str, programs))), "MC_QA_GROUP": group}
+    def powershell(command):
+        subprocess.run(["powershell", "-NoProfile", "-Command", "$ErrorActionPreference='Stop';" + command],
+                       env=env, check=True, timeout=90)
+    try:
+        powershell("if (!(Get-NetFirewallProfile | Where-Object Enabled)) { throw 'Firewall is inactive' };"
+                   "foreach ($program in (ConvertFrom-Json $env:MC_QA_PROGRAMS)) {"
+                   "New-NetFirewallRule -DisplayName $env:MC_QA_GROUP -Group $env:MC_QA_GROUP -Direction Outbound "
+                   "-Program $program -Action Block -Profile Any -RemoteAddress "
+                   "'0.0.0.0-126.255.255.255','128.0.0.0-255.255.255.255','::/0' | Out-Null }")
+        yield
+    finally:
+        powershell("Get-NetFirewallRule -Group $env:MC_QA_GROUP -ErrorAction SilentlyContinue | Remove-NetFirewallRule")
 
 
 def verify_profile_windows(executable, root):
@@ -110,7 +149,7 @@ def verify_profile_windows(executable, root):
                         "start_urls": [f"http://127.0.0.1:{server.server_port}/{ident}/{stage}"],
                     }))
                 (settings / "reopen_profiles.json").write_text(json.dumps({"profile_ids": ids}))
-                app = subprocess.Popen([str(executable)], env={**os.environ, "MCBROWSER_DATA_ROOT": str(root)})
+                app = start_desktop(executable, root)
                 try:
                     deadline = time.monotonic() + 420
                     waiting = set(ids)
@@ -126,6 +165,18 @@ def verify_profile_windows(executable, root):
                         waiting.discard(ident)
                     if waiting:
                         raise TimeoutError(f"Firefox did not open {len(waiting)} profile(s) at {stage}")
+                    if any(not json.loads((profiles / i / "metadata.json").read_bytes()).get("last_launch") for i in ids):
+                        raise RuntimeError("The launch timestamp was not saved")
+                    browser_dir = root / "data/mozilla-firefox" / PINS["firefoxVersion"]
+                    binary = "Firefox.app/Contents/MacOS/firefox" if sys.platform == "darwin" else "firefox.exe"
+                    if not (browser_dir / binary).is_file():
+                        raise RuntimeError("The fresh profile did not use the packaged Firefox")
+                    if sys.platform == "win32" and stage == "write":
+                        subprocess.run(["powershell", "-NoProfile", "-Command",
+                            "if (!(Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Where-Object "
+                            "{ $_.Path -eq $env:MC_QA_WEBVIEW })) {throw 'App-local WebView2 did not run'}"],
+                            env={**os.environ, "MC_QA_WEBVIEW": str(executable.parent / "runtime/WebView2/msedgewebview2.exe")},
+                            check=True, timeout=30)
                     close_windows()
                     deadline = time.monotonic() + 45
                     while any(json.loads((profiles / i / "metadata.json").read_bytes()).get("process_id") for i in ids):
@@ -149,6 +200,12 @@ def verify_profile_windows(executable, root):
 
 
 def start_and_check(executable, scratch):
+    resources = executable.parent if sys.platform == "win32" else executable.parents[1] / "Resources"
+    pin = PINS[sys.platform]
+    if file_hash(resources / "runtime/firefox" / pin["archive"]) != pin["sha256"]:
+        raise RuntimeError("The installer contains the wrong Firefox distribution")
+    if sys.platform == "win32" and file_hash(resources / "runtime/optional/winfsp.msi") != PINS["winfsp"]["sha256"]:
+        raise RuntimeError("The optional Windows driver is missing or damaged")
     suffix = executable.suffix
     for worker in ("mcbrowser-proxy", "xray"):
         if not (executable.parent / (worker + suffix)).is_file():
@@ -185,7 +242,7 @@ def start_and_check(executable, scratch):
         (transaction / "change.json").write_text(json.dumps({"before": before, "after": after}))
         fixtures.append((live / "version", b"new" if published else b"old", transaction))
 
-    process = subprocess.Popen([str(executable)], env={**os.environ, "MCBROWSER_DATA_ROOT": str(root)})
+    process = start_desktop(executable, root)
     try:
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
@@ -216,41 +273,51 @@ def verify(package, scratch):
     if sys.platform == "win32":
         destination = scratch / "installed"
         # NSIS consumes everything after /D= as the directory, including spaces.
-        subprocess.run(f'"{package}" /S /D={destination}', check=True, timeout=180)
-        publishers = subprocess.check_output([
-            "powershell", "-NoProfile", "-Command",
-            "$root='Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall'; "
-            "Get-ItemProperty \"HKCU:\\$root\\*\",\"HKLM:\\$root\\*\","
-            "'HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' "
-            "-ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'mcBrowser' "
-            "| ForEach-Object Publisher; exit 0",
-        ], text=True, timeout=15).splitlines()
-        if "mcBrowser" not in publishers:
-            raise RuntimeError("The installed application did not register mcBrowser as its publisher")
-        executable = destination / "mcbrowser.exe"
-        with executable.open("rb") as binary:
-            binary.seek(0x3C)
-            binary.seek(struct.unpack("<I", binary.read(4))[0])
-            if binary.read(6) != b"PE\0\0\x64\x86":
-                raise RuntimeError("Expected an x64 Windows executable")
+        with windows_offline(package, destination, scratch):
+            subprocess.run(f'"{package}" /S /D={destination}', check=True, timeout=300)
+            verify_windows(destination, scratch)
+        return
+    if sys.platform == "darwin":
+        verify_mac(package, scratch)
+        return
+    raise RuntimeError("Verify the package on its target platform")
+
+
+def verify_windows(destination, scratch):
+    publishers = subprocess.check_output([
+        "powershell", "-NoProfile", "-Command",
+        "$root='Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall'; "
+        "Get-ItemProperty \"HKCU:\\$root\\*\",\"HKLM:\\$root\\*\","
+        "'HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' "
+        "-ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'mcBrowser' "
+        "| ForEach-Object Publisher; exit 0",
+    ], text=True, timeout=15).splitlines()
+    if "mcBrowser" not in publishers:
+        raise RuntimeError("The installed application did not register mcBrowser as its publisher")
+    executable = destination / "mcbrowser.exe"
+    with executable.open("rb") as binary:
+        binary.seek(0x3C)
+        binary.seek(struct.unpack("<I", binary.read(4))[0])
+        if binary.read(6) != b"PE\0\0\x64\x86":
+            raise RuntimeError("Expected an x64 Windows executable")
+    start_and_check(executable, scratch)
+
+
+def verify_mac(package, scratch):
+    subprocess.run(["hdiutil", "verify", package], check=True)
+    image = plistlib.loads(subprocess.check_output(["hdiutil", "attach", "-readonly", "-nobrowse", "-plist", package]))
+    mount, = [e["mount-point"] for e in image["system-entities"] if "mount-point" in e]
+    try:
+        app, = Path(mount).glob("*.app")
+        info = plistlib.loads((app / "Contents" / "Info.plist").read_bytes())
+        if info["CFBundleIdentifier"] != "su.mcdev.browser":
+            raise RuntimeError("Unexpected application identifier")
+        executable = app / "Contents" / "MacOS" / info["CFBundleExecutable"]
+        subprocess.run(["lipo", executable, "-verify_arch", "arm64"], check=True)
+        subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
         start_and_check(executable, scratch)
-    elif sys.platform == "darwin":
-        subprocess.run(["hdiutil", "verify", package], check=True)
-        image = plistlib.loads(subprocess.check_output(["hdiutil", "attach", "-readonly", "-nobrowse", "-plist", package]))
-        mount, = [e["mount-point"] for e in image["system-entities"] if "mount-point" in e]
-        try:
-            app, = Path(mount).glob("*.app")
-            info = plistlib.loads((app / "Contents" / "Info.plist").read_bytes())
-            if info["CFBundleIdentifier"] != "su.mcdev.browser":
-                raise RuntimeError("Unexpected application identifier")
-            executable = app / "Contents" / "MacOS" / info["CFBundleExecutable"]
-            subprocess.run(["lipo", executable, "-verify_arch", "arm64"], check=True)
-            subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
-            start_and_check(executable, scratch)
-        finally:
-            subprocess.run(["hdiutil", "detach", mount], check=True)
-    else:
-        raise RuntimeError("Verify the package on its target platform")
+    finally:
+        subprocess.run(["hdiutil", "detach", mount], check=True)
 
 
 if __name__ == "__main__":

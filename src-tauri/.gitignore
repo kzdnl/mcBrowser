@@ -9,3 +9,8 @@
 /binaries/**
 !**/.gitkeep
 /target
+/runtime/cache/
+/runtime/firefox/*
+/runtime/WebView2/*
+/runtime/optional/*
+!/runtime/*/.gitkeep

@@ -551,6 +551,7 @@
     "lockedToast": "„{{name}}“ ist gesperrt"
   },
   "createProfile": {
+    "firefoxRuntime": "Jedes Profil hat ein eigenes Firefox-Fenster, eigene Tabs und eigene Websitedaten.",
     "title": "Neues Profil erstellen",
     "configureTitle": "Neues {{browser}}-Profil erstellen",
     "antiDetect": {
@@ -2754,6 +2755,7 @@
     "profileImportUnsafeArchive": "Dieses Archiv versucht, außerhalb des Profilordners zu schreiben, und wurde daher abgelehnt.",
     "recordingAlreadyRunning": "Es läuft bereits eine Aufzeichnung. Stoppen Sie sie, bevor Sie eine neue starten.",
     "profileNotRunning": "Der Browser dieses Profils läuft nicht. Starten Sie ihn zuerst.",
+    "profileWindowUnavailable": "Das Profil läuft. Wechsle über die Taskleiste oder das Dock zu seinem Fenster.",
     "browserUpdateRequired": "Aktualisieren Sie den Browser, um dieses Profil zu starten.",
     "recordingFailed": "Die Aufzeichnung konnte nicht gestartet werden. {{detail}}",
     "mcpRemoteRequiresSignIn": "Melden Sie sich bei Ihrem mcBrowser-Konto an, bevor Sie die Fernsteuerung aktivieren.",
@@ -5364,7 +5366,7 @@
   "ephemeralStorage": {
     "onDisk": "Auf diesem Computer schreiben flüchtige Profile ihre Daten auf den Datenträger. mcBrowser löscht sie, wenn der Browser geschlossen wird. Installieren Sie WinFsp, um die Daten im Arbeitsspeicher zu halten.",
     "winfspError": "WinFsp ist nicht gestartet, daher schreiben flüchtige Profile ihre Daten auf den Datenträger. mcBrowser löscht sie, wenn der Browser geschlossen wird.",
-    "download": "WinFsp herunterladen"
+    "download": "Mitgeliefertes WinFsp installieren"
   },
   "siteStorage": {
     "title": "Zu große Websitedaten",

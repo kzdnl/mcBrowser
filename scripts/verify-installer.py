@@ -33,6 +33,17 @@ def file_hash(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def installed_chrome():
+    if sys.platform == "darwin":
+        homes = (Path("/Applications"), Path.home() / "Applications")
+        binary = "Google Chrome.app/Contents/MacOS/Google Chrome"
+    else:
+        keys = ("LOCALAPPDATA", "ProgramW6432", "ProgramFiles", "ProgramFiles(x86)")
+        homes = (Path(os.environ[key]) for key in keys if os.environ.get(key))
+        binary = "Google/Chrome/Application/chrome.exe"
+    return next((home / binary for home in homes if (home / binary).is_file()), None)
+
+
 @contextmanager
 def windows_offline(package, destination, scratch):
     if not OFFLINE:
@@ -43,6 +54,8 @@ def windows_offline(package, destination, scratch):
                 destination / "runtime/firefox/FirefoxSetup.exe",
                 scratch / "user/data/mozilla-firefox" / PINS["firefoxVersion"] / "firefox.exe",
                 scratch / "user/data/chromium" / PINS["chromiumVersion"] / "chrome-win/chrome.exe"]
+    if chrome := installed_chrome():
+        programs.append(chrome)
     probe = scratch / "offline-probe.exe"
     shutil.copy2(Path(os.environ["SystemRoot"]) / "System32/curl.exe", probe)
     programs.append(probe)
@@ -71,7 +84,7 @@ def windows_offline(package, destination, scratch):
 
 
 
-def verify_profile_windows(executable, root, engine):
+def verify_profile_windows(executable, root, engine, installed=None):
     """Use the desktop's normal reopen action and two independent browser windows on one origin."""
     profiles = root / "data" / "profiles"
     settings = root / "data" / "settings"
@@ -81,7 +94,10 @@ def verify_profile_windows(executable, root, engine):
     }))
     firefox = engine == "firefox"
     ua = "Firefox/" if firefox else "Chrome/"
-    if firefox:
+    if installed:
+        browser_dir, binary = installed.parent, installed.name
+        history = "Default/History"
+    elif firefox:
         browser_dir = root / "data/mozilla-firefox" / PINS["firefoxVersion"]
         binary = "Firefox.app/Contents/MacOS/firefox" if sys.platform == "darwin" else "firefox.exe"
         history = "places.sqlite"
@@ -205,7 +221,19 @@ def verify_profile_windows(executable, root, engine):
                     if any(not json.loads((profiles / i / "metadata.json").read_bytes()).get("last_launch") for i in ids):
                         raise RuntimeError("The launch timestamp was not saved")
                     if not (browser_dir / binary).is_file():
-                        raise RuntimeError(f"The fresh profile did not use bundled {engine}")
+                        raise RuntimeError(f"The selected {engine} executable is missing")
+                    if installed and stage == "write":
+                        for ident in ids:
+                            pid = json.loads((profiles / ident / "metadata.json").read_bytes())["process_id"]
+                            if sys.platform == "darwin":
+                                command = subprocess.check_output(["ps", "-ww", "-p", str(pid), "-o", "command="], text=True)
+                                correct = command.strip().startswith(str(installed) + " ")
+                            else:
+                                path = subprocess.check_output(["powershell", "-NoProfile", "-Command",
+                                    f"(Get-Process -Id {int(pid)}).Path"], text=True).strip()
+                                correct = bool(path) and os.path.samefile(path, installed)
+                            if not correct:
+                                raise RuntimeError(f"The profile did not open the selected {engine} executable")
                     if sys.platform == "win32" and stage == "write":
                         subprocess.run(["powershell", "-NoProfile", "-Command",
                             "if (!(Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Where-Object "
@@ -312,6 +340,8 @@ def start_and_check(executable, scratch):
 
     for engine in ("firefox", "chromium"):
         verify_profile_windows(executable, root, engine)
+    if chrome := installed_chrome():
+        verify_profile_windows(executable, root, "chrome", chrome)
 
 
 def verify(package, scratch):

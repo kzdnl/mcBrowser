@@ -3940,6 +3940,10 @@ pub fn run_with_builder(
         tauri::async_runtime::block_on(
           team_lock::PROFILE_LOCK.release_all_held_within(team_lock::SHUTDOWN_RELEASE_TIMEOUT),
         );
+        #[cfg(target_os = "windows")]
+        if QUIT_CONFIRMED.load(Ordering::SeqCst) {
+          tauri::async_runtime::block_on(app_auto_updater::apply_automatic_installer_on_exit());
+        }
       }
 
       #[cfg(target_os = "macos")]

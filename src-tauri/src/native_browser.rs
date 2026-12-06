@@ -315,15 +315,39 @@ pub fn running(profile: &BrowserProfile) -> Option<u32> {
 }
 
 /// Raise the local window belonging to this profile's actual browser process.
-pub async fn show_window(profile: &BrowserProfile) -> Result<(), String> {
+pub async fn show_window(
+  _handle: &tauri::AppHandle,
+  profile: &BrowserProfile,
+) -> Result<(), String> {
   let pid = running(profile).ok_or_else(|| crate::backend_error("PROFILE_NOT_RUNNING"))?;
   #[cfg(target_os = "macos")]
   let raised = {
-    use objc2_app_kit::{NSApplicationActivationOptions, NSRunningApplication};
-    NSRunningApplication::runningApplicationWithProcessIdentifier(pid as i32).is_some_and(|app| {
-      app.unhide();
-      app.activateWithOptions(NSApplicationActivationOptions::ActivateAllWindows)
-    })
+    use objc2_app_kit::{NSApplication, NSApplicationActivationOptions, NSRunningApplication};
+    let (result, raised) = tokio::sync::oneshot::channel();
+    _handle
+      .run_on_main_thread(move || {
+        let focused = NSRunningApplication::runningApplicationWithProcessIdentifier(pid as i32)
+          .is_some_and(|target| {
+            target.unhide();
+            let options = NSApplicationActivationOptions::ActivateAllWindows;
+            if target.isActive() {
+              return true;
+            }
+            if objc2::available!(macos = 14.0) {
+              let main = objc2::MainThreadMarker::new().expect("AppKit main thread");
+              NSApplication::sharedApplication(main).yieldActivationToApplication(&target);
+              target.activateFromApplication_options(
+                &NSRunningApplication::currentApplication(),
+                options,
+              )
+            } else {
+              target.activateWithOptions(options)
+            }
+          });
+        let _ = result.send(focused);
+      })
+      .map_err(|_| crate::backend_error("PROFILE_WINDOW_UNAVAILABLE"))?;
+    raised.await.unwrap_or(false)
   };
   #[cfg(windows)]
   let raised = raise_windows_window(pid);

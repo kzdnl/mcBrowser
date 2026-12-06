@@ -435,7 +435,6 @@
       "stopLeader": "Bu profili ve tüm takipçilerini durdur",
       "stopFollower": "{{leaderName}} profilinin işlemlerini takip ediyor",
       "desyncedTooltip": "Eşitleme {{url}} adresinde başarısız oldu",
-      "paidFeature": "Eşitleyici ücretli bir özelliktir",
       "wayfernOnly": "Yalnızca Wayfern profilleri eşitlenebilir",
       "selectFollowers": "Takipçi Profilleri Seçin",
       "selectFollowersDesc": "Lider profilin işlemlerini yansıtacak profilleri seçin. Yalnızca durdurulmuş Wayfern profilleri seçilebilir.",
@@ -596,7 +595,7 @@
     "advancedOptions": "Gelişmiş seçenekler",
     "moreOptions": "Diğer seçenekler",
     "hourlyLimit": {
-      "reached": "Planınızın yeni profil sınırına ulaştınız. Bir sonrakini yaklaşık {{minutes}} dk sonra oluşturabilirsiniz."
+      "reached": "{{minutes}} dakika sonra tekrar deneyin."
     },
     "group": {
       "notFound": "Grup bulunamadı."
@@ -912,7 +911,6 @@
       "verifyAndLogin": "Doğrula ve giriş yap",
       "loggingIn": "Giriş yapılıyor...",
       "connected": "Bağlı",
-      "plan": "Plan",
       "profiles": "Profiller",
       "profileUsage": "{{used}} / {{limit}}",
       "manageAccount": "Hesabı yönet",
@@ -1053,7 +1051,6 @@
       "remoteDescription": "Uzak MCP uç noktasını doğrudan çağırın veya listede olmayan bir istemciye ekleyin.",
       "response": "Yanıt",
       "language": "Dil",
-      "paid": "Ücretli plan gerektirir",
       "tokenIncluded": "Kopyalanan kod tam token'ınızı içerir. Gizli tutun.",
       "credentialIncluded": "Kopyalanan kod tam kimlik bilginizi içerir. Gizli tutun.",
       "languages": {
@@ -1252,8 +1249,7 @@
       "selectFile": "Dosya Seç",
       "preview": "{{count}} çerez bulundu",
       "success": "{{imported}} çerez başarıyla içe aktarıldı ({{replaced}} değiştirildi)",
-      "error": "Çerezler içe aktarılamadı",
-      "proFeature": "Çerez içe aktarma bir Pro özelliğidir"
+      "error": "Çerezler içe aktarılamadı"
     },
     "export": {
       "title": "Çerezleri Dışa Aktar",
@@ -1566,7 +1562,7 @@
     "productSub": "Ürün Alt Bilgisi",
     "brand": "Marka",
     "brandVersion": "Marka Sürümü",
-    "proFeature": "Bu bir Pro özelliğidir",
+    "proFeature": "Bu tarayıcı bu ayarı desteklemiyor.",
     "generateFingerprint": "Parmak İzi Oluştur",
     "regenerateFingerprint": "Parmak izini yeniden oluştur",
     "regenerateConfirmTitle": "Bu parmak izi yeniden oluşturulsun mu?",
@@ -1718,9 +1714,8 @@
     },
     "fingerprint": {
       "notSupported": "Parmak izi düzenleme yalnızca Wayfern profillerinde kullanılabilir.",
-      "lockedTitle": "Parmak izini görüntülemek ve düzenlemek bir Pro özelliğidir",
-      "lockedDescription": "Bir profilin parmak izini görüntülemek ve düzenlemek etkin bir ücretli plan gerektirir.",
-      "customValuesKept": "Özel parmak izi değerleriniz saklanır. Hesapta etkin bir Pro planı olduğunda uygulanır."
+      "lockedTitle": "Bu tarayıcı bu ayarı desteklemiyor.",
+      "customValuesKept": "Ayarlarınız bu profilde saklanır."
     },
     "syncStatusValue": {
       "waiting": "Bekliyor",
@@ -2611,7 +2606,7 @@
     "cookieImportRemoteSession": "Bu profili bir uzak oturum kullanırken çerezler içe aktarılamaz. Eşitlemenin bitmesini bekleyin.",
     "cookieImportNoCookies": "Yapıştırdığınız içerikte çerez bulunamadı.",
     "selfHostedRequiresLogout": "Kendi sunucunuzu yapılandırmadan önce mcBrowser hesabınızdan çıkış yapın.",
-    "fingerprintRequiresPro": "Parmak izini görüntülemek veya düzenlemek etkin bir ücretli plan gerektirir.",
+    "fingerprintRequiresPro": "Bu tarayıcı bu ayarı desteklemiyor.",
     "proxyNotWorking": "Seçilen proxy çalışmıyor, bu nedenle profil oluşturulmadı.",
     "proxyPaymentRequired": "Seçilen proxy ödeme gerektiriyor (402). Aboneliği sona ermiş olabilir. Profil oluşturulmadı.",
     "vpnNotWorking": "Seçilen VPN çalışmıyor, bu nedenle profil oluşturulmadı.",
@@ -2659,8 +2654,8 @@
     "cloudBrowserUpdating": "Bulut tarayıcısı Wayfern sürümünüze güncelleniyor. Birkaç dakika sonra tekrar deneyin.",
     "remoteRateLimited": "Çok fazla istek. Biraz bekleyip tekrar deneyin.",
     "remoteNoCapacity": "Şu anda boş uzak makine yok. Birkaç dakika sonra tekrar deneyin.",
-    "remoteNotEntitled": "Planınız uzaktan çalıştırmayı içermiyor.",
-    "remoteInteractiveNotEntitled": "Planınızdaki uzak saatler yalnızca Cookie Bot için geçerlidir, elle kullanılan uzak oturumlar için değil.",
+    "remoteNotEntitled": "Bu hizmet kullanılamıyor.",
+    "remoteInteractiveNotEntitled": "Bu hizmet kullanılamıyor.",
     "remoteRequiresRemoteExitNode": "Bu profilin proxy'si yalnızca bu bilgisayarda çalışır (örneğin 127.0.0.1 veya yerel ağ adresi). Uzak oturumlar bizim sunucularımızda çalıştığı için genel bir adrese sahip bir proxy gerekir.",
     "remoteProxyKindUnsupported": "Bu profil {{kind}} proxy kullanıyor; bunun için sunucularımızda çalışmayan Xray bileşeni gerekiyor. Uzak oturumlar bizim sunucularımızda çalıştığı için HTTP, HTTPS, SOCKS veya WireGuard çıkışı bağlayın.",
     "remoteSessionRefused": "Uzak makine bu oturumu reddetti.",
@@ -2669,7 +2664,7 @@
     "remoteSyncInProgress": "Bu profil hâlâ buluta yükleniyor. Eşitleme bitince tekrar deneyin.",
     "remoteHoursExhausted": "Bu ayki {{granted}} uzak saatinizin {{used}} saatinin tamamını kullandınız.",
     "notTeamMember": "Herhangi bir ekibin üyesi değilsiniz.",
-    "cookieBotNotEntitled": "Planınız Cookie Bot'u içermiyor.",
+    "cookieBotNotEntitled": "Bu hizmet kullanılamıyor.",
     "cookieBotNotEnrolled": "Bu profil henüz Cookie Bot için ayarlanmadı.",
     "cookieBotScheduleConflict": "{{email}} bu profili zaten {{time}} saatinde ısıtıyor.",
     "cookieBotRunInProgress": "Bu profil için zaten devam eden bir çalışma var.",
@@ -2721,15 +2716,15 @@
     "wayfernFingerprintApplyFailed": "Bu profilin parmak izi uygulanamadı, bu yüzden tarayıcı başlatılmadı. {{detail}}",
     "wayfernFingerprintGenerationFailed": "Bu profil için parmak izi oluşturulamadı. {{detail}}",
     "wayfernGenerationLimitReached": "Geçici parmak izi oluşturma sınırına ulaşıldı. Daha sonra tekrar deneyin.",
-    "wayfernCrossOsRequiresPlan": "Bu profil {{detail}} olarak çalışıyor ve bu bilgisayarda başka bir işletim sistemi var. Burada açmak için Pro veya Team planı gerekir.",
+    "wayfernCrossOsRequiresPlan": "Bu profil {{detail}} kullanıyor. Uyumlu bir sistemde açın.",
     "wayfernCrossOsPrimaryDevice": "Bu profil {{detail}} olarak çalışıyor. Başka bir işletim sistemi için olan profiller yalnızca birincil cihazınızda çalışır. Diğer bilgisayarlarınızda mcBrowser oturumunu kapatın, ardından yeniden deneyin.",
     "wayfernIdentityRefused": "Tarayıcı bu profili açamadı ve kapatıldı. {{detail}}",
-    "wayfernInstanceLimitReached": "Planınız için çok fazla tarayıcı açık. Bir tarayıcıyı kapatıp tekrar deneyin.",
+    "wayfernInstanceLimitReached": "Hizmet meşgul. Daha sonra tekrar deneyin.",
     "tooManyBrowsersRunning": "Devam etmek için bir tarayıcı penceresini kapatın.",
-    "wayfernPlanCheckUnavailable": "Planınız şu anda kontrol edilemedi. Kısa süre sonra yeniden deneyin.",
-    "wayfernCustomFingerprintRequiresPlan": "Planınız özel parmak izlerini içermiyor.",
+    "wayfernPlanCheckUnavailable": "Hizmet meşgul. Daha sonra tekrar deneyin.",
+    "wayfernCustomFingerprintRequiresPlan": "Bu tarayıcı bu ayarı desteklemiyor.",
     "wayfernGenerationUnavailable": "Şu anda parmak izi oluşturulamadı. Daha sonra tekrar deneyin.",
-    "profileGenerationLimitReached": "Planınızın yeni profil sınırına ulaştınız. Yenisini oluşturmadan önce yaklaşık {{minutes}} dakika bekleyin.",
+    "profileGenerationLimitReached": "{{minutes}} dakika sonra tekrar deneyin.",
     "wayfernBrowserBusy": "Tarayıcı meşguldü. Tekrar deneyin.",
     "wayfernBrowserExited": "Tarayıcı başlatılırken kapandı. {{detail}}",
     "wayfernScreenNotOffered": "Bu ekran boyutu kullanılamıyor. Başka bir boyut veya Herhangi seçin.",
@@ -2749,7 +2744,7 @@
     "mcpRemoteRequiresSignIn": "Uzaktan kontrolü açmadan önce mcBrowser hesabınıza giriş yapın.",
     "mcpRemoteUnauthorized": "mcBrowser cloud bu cihazın kimlik bilgilerini reddetti. Çıkış yapıp yeniden giriş yapın.",
     "mcpRemoteSlotTaken": "Bu hesapta başka bir mcBrowser örneği zaten bağlı. Aynı anda yalnızca biri uzaktan kontrol edilebilir.",
-    "mcpRemoteNotEntitled": "Planınız uzak MCP'yi içermiyor.",
+    "mcpRemoteNotEntitled": "Bu hizmet kullanılamıyor.",
     "mcpRemoteUnreachable": "Şu anda mcBrowser cloud'a ulaşılamıyor. Otomatik olarak yeniden bağlanılıyor.",
     "mcpRemoteKeyMissing": "Bu cihazda henüz uzak MCP kimlik bilgisi yok. Önce bir tane oluşturun, ardından istemciyi yeniden ekleyin.",
     "mcpRemoteKeyLimit": "Bu hesap tutabileceği en fazla MCP kimlik bilgisine zaten sahip. Hesap sayfasından birini iptal edip yeniden deneyin.",
@@ -2769,7 +2764,7 @@
     "remoteProfileNotSynced": "Bu profil buluta yüklenmeyi henüz tamamlamadı. İlk eşitlemenin bitmesini bekleyip tekrar deneyin.",
     "trashEntryNotFound": "Bu öğe artık çöp kutusunda değil.",
     "trashRestoreConflict": "Aynı kimliğe sahip bir öğe zaten var, bu nedenle bu öğe geri yüklenemez.",
-    "recipesNotEntitled": "Tarifler, Pro veya daha üst bir plan gerektirir.",
+    "recipesNotEntitled": "Bu hizmet kullanılamıyor.",
     "agentRecipeInvalid": "Bir tarifin adı ve en az bir adımı olmalı.",
     "agentRecipeNotFound": "Bu tarif artık yok.",
     "agentRequestNotFound": "Bu istek artık yok.",
@@ -2803,7 +2798,7 @@
     "systemProxyUnreachable": "mcBrowser, {{proxy}} sistem proxy'si üzerinden bağlanamadı. Sistem ağ ayarlarınızda proxy'yi düzeltin veya kapatın, ardından yeniden deneyin.",
     "profileRouteRequired": "Bu profilin proxy'si veya VPN'i yok. Bunlar olmadan başlatma, Ayarlar'daki Gizlilik bölümünde engellendi.",
     "profileRouteUnavailable": "Bu profilin proxy'si veya VPN'i kullanılamıyor, bu yüzden IP adresinizi gizli tutmak için başlatma durduruldu. Profile çalışan bir proxy veya VPN atayın.",
-    "wayfernLaunchArgsRequiresPro": "Özel başlatma argümanları için Pro veya üstü bir plan gerekir. Argümanları temizleyin veya planınızı yükseltin.",
+    "wayfernLaunchArgsRequiresPro": "Bu tarayıcı bu ayarı desteklemiyor.",
     "wayfernLaunchArgInvalid": "Her argüman için --name veya --name=value kullanın. Kontrol karakterlerine izin verilmez.",
     "wayfernLaunchArgReserved": "{{argument}} argümanını mcBrowser yönetir. Bu argümanı kaldırın.",
     "wayfernLaunchArgNotAllowed": "{{argument}} desteklenen bir başlatma argümanı değil. Kaldırın.",
@@ -2880,7 +2875,7 @@
     "restorePointFailed": "Geri yükleme noktası başarısız oldu: {{detail}}",
     "restorePointsNeedSync": "Geri yükleme noktaları için bu profilde eşitleme açık olmalı.",
     "accountSyncSignInRequired": "Kendi eşitleme sunucunuzu kullanmak için mcBrowser hesabınızla oturum açın.",
-    "accountSyncPlanRequired": "Kendi eşitleme sunucunuz için ücretli bir plan gerekir.",
+    "accountSyncPlanRequired": "Bu hizmet kullanılamıyor.",
     "syncServerUrlInvalid": "Sunucunun tam adresini girin, örneğin https://sync.example.com.",
     "syncServerUnreachable": "Eşitleme sunucusuna bağlanılamadı.",
     "syncServerStorageUnreachable": "Eşitleme sunucusu yanıt veriyor, ancak bu bilgisayar {{endpoint}} adresindeki depolamaya bağlanamıyor.",
@@ -2925,7 +2920,7 @@
     "syncPasswordBlocksRemoteRun": "Eşitleme şifrelemesi parolası bu profilin eşitlenen ayarlarını şifreler ve uzak sunucu bunları çözemez. Uzakta çalıştırmak için Eşitleme şifrelemesi ayarlarından parolayı kaldırın.",
     "agentNotEntitled": "Ajan bu hesapta kullanılamıyor.",
     "noCredits": "Ajan için kredi kalmadı.",
-    "agentPlanRequired": "Ajan kredileri ücretli planlarla gelir.",
+    "agentPlanRequired": "Bu hizmet kullanılamıyor.",
     "taskBudget": "Görev kredi sınırına ulaştı.",
     "agentUnsupported": "Bu tarayıcı sürümü ajanı çalıştıramaz. Wayfern'i güncelle.",
     "agentBusy": "Bu profil zaten bir görev çalıştırıyor.",
@@ -2957,7 +2952,7 @@
     "extensionNotFromStore": "Bu uzantı Chrome Web Mağazası'ndan gelmedi.",
     "extensionUpdateNeedsConsent": "Yeni sürüm daha fazla erişim istiyor: {{permissions}}",
     "bookmarksFileInvalid": "mcBrowser bu dosyadan yer imlerini okuyamıyor. Chrome'un Bookmarks dosyasını veya dışa aktarılmış bir HTML dosyasını kullanın.",
-    "previewsNotEntitled": "Canlı önizlemeler için Pro veya üstü plan gerekir.",
+    "previewsNotEntitled": "Bu hizmet kullanılamıyor.",
     "agentRoutineLimit": "En fazla rutin sayısına ulaştınız. Yeni bir rutin eklemek için birini silin.",
     "agentScheduleTooOften": "Bir rutin en fazla 5 dakikada bir çalışabilir.",
     "desktopOffline": "mcBrowser planlanan saatte açık değildi.",
@@ -3067,7 +3062,6 @@
     "loggedOut": "Çıkış yapıldı",
     "signedOut": "Oturum kapatıldı",
     "signedOutDescription": "Bulut eşitlemesi, şifreli profiller ve ekip özelliklerini etkinleştirmek için oturum açın.",
-    "plan": "{{plan}} planı · {{period}}",
     "teamSeat": "{{team}} ekibinde {{role}} koltuğu",
     "teamSeatUnnamed": "Bir ekipte {{role}} koltuğu",
     "refresh": "Yenile",
@@ -3207,7 +3201,7 @@
       "goCookieBot": "çerezler ısıtma bot gezinme",
       "goAgent": "yapay zeka mcp asistan otomasyon",
       "goIntegrations": "api mcp rest token entegrasyonlar otomasyon",
-      "goAccount": "hesap bulut giriş abonelik plan fatura ekip senkronizasyon",
+      "goAccount": "hesap bulut giriş cihazlar eşitleme",
       "goSettings": "tercihler seçenekler tema dil sesler görünüm",
       "goTrash": "çöp kutusu silinenler geri yükle",
       "createProfile": "yeni ekle profil tarayıcı",
@@ -3279,15 +3273,6 @@
       "grant": "Erişime izin ver",
       "requesting": "İsteniyor…"
     },
-    "license": {
-      "title": "Lisanslama",
-      "body": "mcBrowser açık kaynaklıdır ve kullanımı ücretsizdir.",
-      "agree": "Anladım",
-      "personalTitle": "Kişisel kullanım",
-      "personalDesc": "Sonsuza dek ücretsiz.",
-      "commercialTitle": "Ticari kullanım",
-      "commercialDesc": "2 haftalık değerlendirme için ücretsiz. Sonrasında ücretli bir plan, projenin bakımını ve gelişimini sürdürmesini sağlar."
-    },
     "progress": "Kurulum ilerlemesi"
   },
   "wayfernBlocked": {
@@ -3296,7 +3281,7 @@
   },
   "profileGenerationLimit": {
     "title": "Profil sınırına ulaşıldı",
-    "description": "Planınızın yeni profil sınırına ulaşıldı. Yakında yeniden profil oluşturabilirsiniz. Hesabınız engellenmedi."
+    "description": "Hizmet meşgul. Daha sonra tekrar deneyin."
   },
   "wayfernConfigDialog": {
     "titleView": "Parmak İzi Ayarlarını Görüntüle - {{name}} ({{browser}})",
@@ -3616,7 +3601,6 @@
     },
     "actionBar": {
       "enrol": "Cookie Bot'a kaydet",
-      "proRequired": "Cookie Bot için ücretli bir plan gerekir",
       "noneEligible": "Seçili profillerin hiçbiri uzaktan ısıtılamaz"
     },
     "actions": {
@@ -3656,7 +3640,7 @@
       "other": "Sona erdi: {{reason}}"
     },
     "outcome": {
-      "notEntitled": "Planınıza dahil değil",
+      "notEntitled": "Bu hizmet kullanılamıyor.",
       "syncDisabled": "Bu profilde bulut eşitlemesi kapalı",
       "encryptedSync": "Uçtan uca şifreli eşitleme desteklenmiyor",
       "proxyRequired": "Bağlı proxy veya VPN yok",
@@ -3923,8 +3907,8 @@
       "signedOutTitle": "Ajanınızla çalışmak için giriş yapın",
       "signedOutBody": "Ajanınız mcBrowser'a mcBrowser hesabınız üzerinden ulaşır. Bağlamak için giriş yapın.",
       "signedOutAction": "Hesabı aç",
-      "planTitle": "Uzaktan kontrol planınıza dahil değil",
-      "planBody": "Kendi ajanınızı bağlamak için uzaktan kontrol içeren bir plan gerekir.",
+      "planTitle": "Bu hizmet kullanılamıyor.",
+      "planBody": "Bu hizmet kullanılamıyor.",
       "planAction": "Hesabı aç",
       "remoteOffTitle": "Uzaktan kontrol kapalı",
       "remoteOffBody": "Ajanınız mcBrowser'a uzaktan kontrol üzerinden bağlanır. Uzaktan kontrolü açın, ardından mcBrowser'u ajanınıza ekleyin.",
@@ -4099,7 +4083,7 @@
       "deleted": "Tarif silindi",
       "deleteTitle": "{{name}} silinsin mi?",
       "deleteDescription": "Tarif tüm cihazlardan silinir.",
-      "needsAutomation": "Tarifler tarayıcıları açıp yönettiği için Pro veya daha üst bir plan gerektirir. Ajanınız profilleri, proxy'leri ve grupları yönetmeye devam edebilir.",
+      "needsAutomation": "Bu hizmet kullanılamıyor.",
       "runAria": "{{name}} tarifini şimdi çalıştır",
       "runTitle": "{{name}} tarifini çalıştır",
       "runDescription": "mcBrowser bulutu adımları seçtiğiniz profilde bir kez oynatır.",
@@ -4118,7 +4102,7 @@
       "new": "Yeni zamanlama",
       "empty": "Henüz zamanlama yok.",
       "needsRecipe": "Önce Tarifler sekmesinde bir tarif oluşturun: bir zamanlama bir tarifi çalıştırır.",
-      "needsPlan": "Zamanlanmış tarifler takvime göre uzak filoda veya bu bilgisayarda çalışır. Solo, Pro, Team ve Enterprise'a dahildir.",
+      "needsPlan": "Zamanlama kullanılamıyor.",
       "name": "Ad",
       "namePlaceholder": "Gece kontrolü",
       "recipe": "Tarif",
@@ -4278,8 +4262,8 @@
         "minutes_other": "{{count}} dakikada bir"
       },
       "paused": "Duraklatıldı",
-      "pausedPlan": "Zamanlama duraklatıldı. Zamanlamalar için ücretli plan gerekir.",
-      "pausedResume": "Planınız zamanlama içermediği sırada zamanlama duraklatıldı."
+      "pausedPlan": "Zamanlama kullanılamıyor.",
+      "pausedResume": "Zamanlama kullanılamıyor."
     },
     "chat": {
       "chooseProfile": "Profil seçin",
@@ -4300,7 +4284,7 @@
       "replyPlaceholder": "Yanıt (isteğe bağlı)",
       "fresh": "Ajan önceki göreve devam edemedi ve baştan başlıyor. Önceki mesajları görmez.",
       "noCreditsTitle": "Kredi kalmadı",
-      "noCreditsBody": "Ajan bir sonraki döneme veya kredi satın alana kadar durur.",
+      "noCreditsBody": "Hizmet meşgul. Daha sonra tekrar deneyin.",
       "worked_one": "{{count}} adım tamamlandı",
       "worked_other": "{{count}} adım tamamlandı",
       "groups": "Gruplar",
@@ -4322,7 +4306,7 @@
         "custom": "Özel",
         "day": "Gün",
         "at": "Saat",
-        "needsPlan": "Zamanlamalar ücretli plan gerektirir"
+        "needsPlan": "Zamanlama kullanılamıyor."
       },
       "host": {
         "save": "Yeni rutin",
@@ -4946,7 +4930,7 @@
       "network": "Ağ",
       "privacy": "Gizlilik ve veriler",
       "connect": "Bağlantılar",
-      "plan": "Planınıza dahil",
+      "plan": "Kullanılabilir özellikler",
       "agent": "Ajan"
     },
     "progress": "{{total}} ipucundan {{read}} tanesi okundu",
@@ -5318,7 +5302,7 @@
   },
   "launchNotice": {
     "fingerprintEditsNotApplied": "{{name}} özel parmak izi değişiklikleri olmadan başlatılıyor",
-    "fingerprintEditsNeedPro": "Değişiklikleriniz saklanır ve etkin bir Pro planıyla yeniden uygulanır."
+    "fingerprintEditsNeedPro": "Ayarlarınız bu profilde saklanır."
   },
   "ephemeralStorage": {
     "onDisk": "Bu bilgisayarda geçici profiller verilerini diske yazar. mcBrowser, tarayıcı kapandığında bu verileri siler. Verileri bellekte tutmak için WinFsp'yi yükleyin.",

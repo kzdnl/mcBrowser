@@ -1226,7 +1226,11 @@ impl AppAutoUpdater {
         .unwrap_or("")
         .to_lowercase();
       if ext == "msi" || ext == "exe" {
-        *PENDING_UPDATE.lock().unwrap() = Some(PendingUpdate::Installer(extracted_app_path));
+        *PENDING_UPDATE.lock().unwrap() = Some(PendingUpdate::Installer(VerifiedInstaller {
+          path: extracted_app_path,
+          sha256: expected_sha256,
+          automatic: update_info.auto_install,
+        }));
         return Ok((filename, bytes, "installer_deferred_to_restart"));
       }
       *stage = "install";
@@ -2055,9 +2059,6 @@ rm "{}"
 
     #[cfg(target_os = "windows")]
     {
-      use std::ffi::OsStr;
-      use std::os::windows::ffi::OsStrExt;
-
       let pending = PENDING_UPDATE.lock().unwrap().take();
 
       if let Some(PendingUpdate::Portable(package)) = pending {
@@ -2068,90 +2069,11 @@ rm "{}"
           return Err(e);
         }
         Self::relaunch_after_exit(&exe)?;
-      } else if let Some(PendingUpdate::Installer(installer_path)) = pending {
-        if let Err(e) = Self::prepare_windows_installer().await {
-          *PENDING_UPDATE.lock().unwrap() = Some(PendingUpdate::Installer(installer_path));
+      } else if let Some(PendingUpdate::Installer(installer)) = pending {
+        if let Err(e) = installer.launch().await {
+          *PENDING_UPDATE.lock().unwrap() = Some(PendingUpdate::Installer(installer));
           return Err(e);
         }
-
-        // Use ShellExecuteW to run the installer directly — no batch script,
-        // no cmd.exe console window. The NSIS/MSI installer handles killing the
-        // old process and restarting the app natively (via /UPDATE and
-        // AUTOLAUNCHAPP flags).
-        let ext = installer_path
-          .extension()
-          .and_then(|e| e.to_str())
-          .unwrap_or("")
-          .to_lowercase();
-
-        let (file, parameters) = match ext.as_str() {
-          "exe" => {
-            // NSIS installer: /S for silent, /UPDATE tells it this is an update
-            let file = installer_path.as_os_str().to_os_string();
-            let params = std::ffi::OsString::from("/S /UPDATE");
-            (file, params)
-          }
-          "msi" => {
-            // MSI: run msiexec.exe with the package
-            let msiexec = std::env::var("SYSTEMROOT")
-              .map(|p| format!("{p}\\System32\\msiexec.exe"))
-              .unwrap_or_else(|_| "msiexec.exe".to_string());
-            let file = std::ffi::OsString::from(msiexec);
-            let params = std::ffi::OsString::from(format!(
-              "/i {} /quiet /norestart /promptrestart AUTOLAUNCHAPP=True",
-              installer_path
-                .to_str()
-                .map(|p| format!("\"{p}\""))
-                .unwrap_or_default()
-            ));
-            (file, params)
-          }
-          _ => {
-            return Err("Unsupported Windows installer format for restart".into());
-          }
-        };
-
-        fn encode_wide(s: impl AsRef<OsStr>) -> Vec<u16> {
-          s.as_ref().encode_wide().chain(std::iter::once(0)).collect()
-        }
-
-        let file_w = encode_wide(&file);
-        let params_w = encode_wide(&parameters);
-
-        // Take the binding from the `windows` crate rather than writing the
-        // declaration here. A hand-written one is what put the wrong width on
-        // `SendMessageTimeoutA`'s out-parameter in `default_browser.rs`, and
-        // that killed the process on every click of "Set as default browser".
-        // No compiler and no lint can see such a mistake. The generated binding
-        // cannot drift from the real ABI, so there is nothing to get wrong.
-        use windows::core::{w, PCWSTR};
-        use windows::Win32::UI::Shell::ShellExecuteW;
-        use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-
-        let result = unsafe {
-          ShellExecuteW(
-            None,
-            w!("open"),
-            PCWSTR(file_w.as_ptr()),
-            PCWSTR(params_w.as_ptr()),
-            PCWSTR::null(),
-            SW_SHOWNORMAL,
-          )
-        };
-
-        // ShellExecuteW reports success as a value above 32. Anything at or
-        // below that is an error code wearing a handle's type. Read it as a
-        // signed value: the old `as usize` turned every negative code into a
-        // very large number, which read as success.
-        let code = result.0 as isize;
-        if code <= 32 {
-          return Err(format!("ShellExecuteW failed with code {code}").into());
-        }
-        log::info!(
-          "Update installer launched via ShellExecuteW file={:?} params={:?}; exiting so it can replace the app",
-          file,
-          parameters
-        );
       } else {
         Self::relaunch_after_exit(&self.get_current_app_path()?)?;
       }
@@ -2431,11 +2353,136 @@ fn status_logged(cmd: &mut Command, purpose: &str) -> std::io::Result<std::proce
   Ok(status)
 }
 
+#[cfg(target_os = "windows")]
+struct VerifiedInstaller {
+  path: PathBuf,
+  sha256: String,
+  automatic: bool,
+}
+
+#[cfg(target_os = "windows")]
+impl VerifiedInstaller {
+  async fn launch(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    let installer_path = &self.path;
+    let name = installer_path
+      .file_name()
+      .and_then(OsStr::to_str)
+      .ok_or("Missing installer name")?;
+    // The verified download can have spent hours on disk while the user was working.
+    AppAutoUpdater::verify_update_checksum(installer_path, name, &self.sha256, None)?;
+    AppAutoUpdater::prepare_windows_installer().await?;
+    // Use ShellExecuteW to run the installer directly — no batch script,
+    // no cmd.exe console window. The NSIS/MSI installer handles killing the
+    // old process and restarting the app natively (via /UPDATE and
+    // AUTOLAUNCHAPP flags).
+    let ext = installer_path
+      .extension()
+      .and_then(|e| e.to_str())
+      .unwrap_or("")
+      .to_lowercase();
+
+    let (file, parameters) = match ext.as_str() {
+      "exe" => {
+        // NSIS installer: /S for silent, /UPDATE tells it this is an update
+        let file = installer_path.as_os_str().to_os_string();
+        let params = std::ffi::OsString::from("/S /UPDATE");
+        (file, params)
+      }
+      "msi" => {
+        // MSI: run msiexec.exe with the package
+        let msiexec = std::env::var("SYSTEMROOT")
+          .map(|p| format!("{p}\\System32\\msiexec.exe"))
+          .unwrap_or_else(|_| "msiexec.exe".to_string());
+        let file = std::ffi::OsString::from(msiexec);
+        let params = std::ffi::OsString::from(format!(
+          "/i {} /quiet /norestart /promptrestart AUTOLAUNCHAPP=True",
+          installer_path
+            .to_str()
+            .map(|p| format!("\"{p}\""))
+            .unwrap_or_default()
+        ));
+        (file, params)
+      }
+      _ => {
+        return Err("Unsupported Windows installer format for restart".into());
+      }
+    };
+
+    fn encode_wide(s: impl AsRef<OsStr>) -> Vec<u16> {
+      s.as_ref().encode_wide().chain(std::iter::once(0)).collect()
+    }
+
+    let file_w = encode_wide(&file);
+    let params_w = encode_wide(&parameters);
+
+    // Take the binding from the `windows` crate rather than writing the
+    // declaration here. A hand-written one is what put the wrong width on
+    // `SendMessageTimeoutA`'s out-parameter in `default_browser.rs`, and
+    // that killed the process on every click of "Set as default browser".
+    // No compiler and no lint can see such a mistake. The generated binding
+    // cannot drift from the real ABI, so there is nothing to get wrong.
+    use windows::core::{w, PCWSTR};
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    let result = unsafe {
+      ShellExecuteW(
+        None,
+        w!("open"),
+        PCWSTR(file_w.as_ptr()),
+        PCWSTR(params_w.as_ptr()),
+        PCWSTR::null(),
+        SW_SHOWNORMAL,
+      )
+    };
+
+    // ShellExecuteW reports success as a value above 32. Anything at or
+    // below that is an error code wearing a handle's type. Read it as a
+    // signed value: the old `as usize` turned every negative code into a
+    // very large number, which read as success.
+    let code = result.0 as isize;
+    if code <= 32 {
+      return Err(format!("ShellExecuteW failed with code {code}").into());
+    }
+    log::info!(
+      "Update installer launched via ShellExecuteW file={:?} params={:?}; exiting so it can replace the app",
+      file,
+      parameters
+    );
+    Ok(())
+  }
+}
+
+#[cfg(target_os = "windows")]
+pub(crate) async fn apply_automatic_installer_on_exit() {
+  let enabled = crate::settings_manager::SettingsManager::instance()
+    .load_settings()
+    .is_ok_and(|settings| !settings.disable_auto_updates);
+  if !enabled {
+    return;
+  }
+  let pending = {
+    let mut slot = PENDING_UPDATE.lock().unwrap();
+    if matches!(slot.as_ref(), Some(PendingUpdate::Installer(installer)) if installer.automatic) {
+      slot.take()
+    } else {
+      None
+    }
+  };
+  if let Some(PendingUpdate::Installer(installer)) = pending {
+    if let Err(e) = installer.launch().await {
+      log::warn!("Automatic update deferred until the next session: {e}");
+    }
+  }
+}
+
 /// A downloaded Windows update that runs at "Restart now".
 #[cfg(target_os = "windows")]
 enum PendingUpdate {
   /// An NSIS or MSI installer.
-  Installer(PathBuf),
+  Installer(VerifiedInstaller),
   /// The unpacked files of the portable ZIP.
   Portable(PathBuf),
 }
@@ -2446,6 +2493,25 @@ static PENDING_UPDATE: std::sync::Mutex<Option<PendingUpdate>> = std::sync::Mute
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[cfg(target_os = "windows")]
+  #[tokio::test]
+  async fn a_changed_cached_installer_is_rejected_before_launch() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("mcBrowser-setup.exe");
+    std::fs::write(&path, b"changed after the download").unwrap();
+    let installer = VerifiedInstaller {
+      path,
+      sha256: "0".repeat(64),
+      automatic: true,
+    };
+    assert!(installer
+      .launch()
+      .await
+      .unwrap_err()
+      .to_string()
+      .contains("UPDATE_CHECKSUM_MISMATCH"));
+  }
 
   #[cfg(target_os = "macos")]
   #[test]

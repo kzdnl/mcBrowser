@@ -3344,7 +3344,7 @@ test("the first profile gets one coach mark on its Launch button, and the page s
     "ui-onboarding-tour",
     async (app) => {
       await app.waitForText(en.welcome.title);
-      await app.clickText(en.welcome.skip, { roles: ["button"] });
+      await app.clickText(en.welcome.next, { roles: ["button"] });
       await app.waitFor(
         () =>
           app.execute(

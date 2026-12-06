@@ -1,0 +1,27 @@
+name: Verify published desktop update
+on:
+  workflow_dispatch:
+    inputs:
+      previous:
+        description: Published version to upgrade from
+        required: true
+        default: "0.37.0"
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Upgrade an installed client through its public release channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS_VERSION: ${{ inputs.previous }}
+        run: python scripts/verify-published-update.py

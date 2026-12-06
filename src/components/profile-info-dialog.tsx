@@ -2844,9 +2844,6 @@ function FingerprintSectionInline({
             <h3 className="text-sm font-medium text-foreground">
               {t("profileInfo.fingerprint.lockedTitle")}
             </h3>
-            <p className="max-w-[48ch] text-sm text-pretty text-muted-foreground">
-              {t("profileInfo.fingerprint.lockedDescription")}
-            </p>
             {hasCustomValues && (
               <p
                 data-slot="profile-fingerprint-overrides-kept"

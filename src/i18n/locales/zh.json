@@ -435,7 +435,6 @@
       "stopLeader": "停止此配置文件及其所有跟随者",
       "stopFollower": "正在跟随 {{leaderName}} 的操作",
       "desyncedTooltip": "在 {{url}} 同步失败",
-      "paidFeature": "同步器是付费功能",
       "wayfernOnly": "只有 Wayfern 配置文件可以同步",
       "selectFollowers": "选择跟随者配置文件",
       "selectFollowersDesc": "选择将复制领导者配置文件操作的配置文件。只能选择已停止的 Wayfern 配置文件。",
@@ -596,7 +595,7 @@
     "advancedOptions": "高级选项",
     "moreOptions": "更多选项",
     "hourlyLimit": {
-      "reached": "你已达到套餐的新建配置文件上限。约 {{minutes}} 分钟后可创建下一个。"
+      "reached": "请在 {{minutes}} 分钟后重试。"
     },
     "group": {
       "notFound": "未找到分组。"
@@ -912,7 +911,6 @@
       "verifyAndLogin": "验证并登录",
       "loggingIn": "登录中...",
       "connected": "已连接",
-      "plan": "套餐",
       "profiles": "配置文件",
       "profileUsage": "{{used}} / {{limit}}",
       "manageAccount": "管理账户",
@@ -1053,7 +1051,6 @@
       "remoteDescription": "直接调用远程 MCP 端点，或将其添加到列表中没有的客户端。",
       "response": "响应",
       "language": "语言",
-      "paid": "需要付费套餐",
       "tokenIncluded": "复制的代码包含你的完整令牌。妥善保管。",
       "credentialIncluded": "复制的代码包含你的完整凭据。妥善保管。",
       "languages": {
@@ -1252,8 +1249,7 @@
       "selectFile": "选择文件",
       "preview": "找到 {{count}} 个 Cookies",
       "success": "成功导入 {{imported}} 个 Cookies（替换了 {{replaced}} 个）",
-      "error": "导入 Cookies 失败",
-      "proFeature": "导入 Cookies 是 Pro 功能"
+      "error": "导入 Cookies 失败"
     },
     "export": {
       "title": "导出 Cookies",
@@ -1566,7 +1562,7 @@
     "productSub": "产品子版本",
     "brand": "品牌",
     "brandVersion": "品牌版本",
-    "proFeature": "这是 Pro 功能",
+    "proFeature": "此浏览器不支持这项设置。",
     "generateFingerprint": "生成指纹",
     "regenerateFingerprint": "重新生成指纹",
     "regenerateConfirmTitle": "要重新生成此指纹吗？",
@@ -1718,9 +1714,8 @@
     },
     "fingerprint": {
       "notSupported": "指纹编辑仅适用于 Wayfern 配置文件。",
-      "lockedTitle": "查看和编辑指纹是 Pro 功能",
-      "lockedDescription": "查看和编辑配置文件的指纹需要有效的付费方案。",
-      "customValuesKept": "你的自定义指纹值已保留。当账户拥有有效的 Pro 套餐时生效。"
+      "lockedTitle": "此浏览器不支持这项设置。",
+      "customValuesKept": "设置已保存在此配置文件中。"
     },
     "syncStatusValue": {
       "waiting": "等待中",
@@ -2611,7 +2606,7 @@
     "cookieImportRemoteSession": "远程会话正在占用此配置文件，无法导入 Cookie。等待同步完成。",
     "cookieImportNoCookies": "在你粘贴的内容中没有找到 Cookie。",
     "selfHostedRequiresLogout": "在配置自托管服务器之前先退出 mcBrowser 账户。",
-    "fingerprintRequiresPro": "查看或编辑指纹需要有效的付费方案。",
+    "fingerprintRequiresPro": "此浏览器不支持这项设置。",
     "proxyNotWorking": "所选代理无法使用，因此未创建配置文件。",
     "proxyPaymentRequired": "所选代理需要付费（402），其订阅可能已过期，因此未创建配置文件。",
     "vpnNotWorking": "所选 VPN 无法使用，因此未创建配置文件。",
@@ -2659,8 +2654,8 @@
     "cloudBrowserUpdating": "云端浏览器正在更新到你的 Wayfern 版本。几分钟后再试。",
     "remoteRateLimited": "请求过于频繁。稍候再试。",
     "remoteNoCapacity": "当前没有空闲的远程机器。几分钟后再试。",
-    "remoteNotEntitled": "你的套餐不包含远程运行。",
-    "remoteInteractiveNotEntitled": "您的套餐中的远程时长仅供 Cookie Bot 使用，不能用于手动远程会话。",
+    "remoteNotEntitled": "此服务不可用。",
+    "remoteInteractiveNotEntitled": "此服务不可用。",
     "remoteRequiresRemoteExitNode": "此配置文件的代理仅在本机可用（例如 127.0.0.1 或局域网地址）。远程会话在我们的主机上运行，因此需要具有公网地址的代理。",
     "remoteProxyKindUnsupported": "此配置文件使用 {{kind}} 代理，它需要我们主机未运行的 Xray 组件。远程会话在我们的主机上运行，改用 HTTP、HTTPS、SOCKS 或 WireGuard 出口。",
     "remoteSessionRefused": "远程机器拒绝了此会话。",
@@ -2669,7 +2664,7 @@
     "remoteSyncInProgress": "此配置文件仍在上传到云同步。等待同步完成后重试。",
     "remoteHoursExhausted": "本月 {{granted}} 小时远程时长已全部用完（已用 {{used}}）。",
     "notTeamMember": "你不属于任何团队。",
-    "cookieBotNotEntitled": "你的套餐不包含 Cookie Bot。",
+    "cookieBotNotEntitled": "此服务不可用。",
     "cookieBotNotEnrolled": "此配置文件尚未为 Cookie Bot 配置。",
     "cookieBotScheduleConflict": "{{email}} 已在 {{time}} 养这个配置文件。",
     "cookieBotRunInProgress": "此配置文件已有一次运行正在进行。",
@@ -2721,15 +2716,15 @@
     "wayfernFingerprintApplyFailed": "无法应用此配置文件的指纹，因此浏览器未启动。{{detail}}",
     "wayfernFingerprintGenerationFailed": "无法为此配置文件创建指纹。{{detail}}",
     "wayfernGenerationLimitReached": "已达到临时指纹生成上限。稍后再试。",
-    "wayfernCrossOsRequiresPlan": "此配置文件以 {{detail}} 身份运行，而这台电脑使用其他操作系统。要在此处打开，需要 Pro 或 Team 套餐。",
+    "wayfernCrossOsRequiresPlan": "此配置文件使用 {{detail}}，请在兼容的系统上打开。",
     "wayfernCrossOsPrimaryDevice": "此配置文件以 {{detail}} 身份运行。其他操作系统的配置文件只能在您的主设备上运行。在其他电脑上退出 mcBrowser 登录，然后重试。",
     "wayfernIdentityRefused": "浏览器无法打开此配置文件，因此已被关闭。{{detail}}",
-    "wayfernInstanceLimitReached": "当前套餐下打开的浏览器过多。关闭一个浏览器后重试。",
+    "wayfernInstanceLimitReached": "服务繁忙，请稍后重试。",
     "tooManyBrowsersRunning": "关闭一个浏览器窗口以继续。",
-    "wayfernPlanCheckUnavailable": "目前无法检查你的套餐。稍后再试。",
-    "wayfernCustomFingerprintRequiresPlan": "你的套餐不包含自定义指纹。",
+    "wayfernPlanCheckUnavailable": "服务繁忙，请稍后重试。",
+    "wayfernCustomFingerprintRequiresPlan": "此浏览器不支持这项设置。",
     "wayfernGenerationUnavailable": "目前无法创建指纹。稍后再试。",
-    "profileGenerationLimitReached": "你已达到当前套餐的新建配置文件上限。等待约 {{minutes}} 分钟后再创建。",
+    "profileGenerationLimitReached": "请在 {{minutes}} 分钟后重试。",
     "wayfernBrowserBusy": "浏览器正忙。重试。",
     "wayfernBrowserExited": "浏览器在启动过程中关闭了。{{detail}}",
     "wayfernScreenNotOffered": "该屏幕尺寸不可用。选择其他尺寸或“任意”。",
@@ -2749,7 +2744,7 @@
     "mcpRemoteRequiresSignIn": "启用远程控制前，先登录 mcBrowser 账户。",
     "mcpRemoteUnauthorized": "mcBrowser 云拒绝了此设备的凭据。退出登录后重新登录。",
     "mcpRemoteSlotTaken": "此账户已有另一个 mcBrowser 实例连接。同一时间只能远程控制一个。",
-    "mcpRemoteNotEntitled": "你的方案不包含远程 MCP。",
+    "mcpRemoteNotEntitled": "此服务不可用。",
     "mcpRemoteUnreachable": "当前无法连接 mcBrowser 云。正在自动重新连接。",
     "mcpRemoteKeyMissing": "此设备尚未保存远程 MCP 凭证。先创建一个，然后重新添加客户端。",
     "mcpRemoteKeyLimit": "此账户持有的 MCP 凭据已达上限。在账户页面撤销一个后再试。",
@@ -2769,7 +2764,7 @@
     "remoteProfileNotSynced": "此配置文件尚未完成上传到云同步。等待首次同步完成后再试。",
     "trashEntryNotFound": "此项已不在回收站中。",
     "trashRestoreConflict": "已存在相同 ID 的项目，因此无法恢复。",
-    "recipesNotEntitled": "配方需要 Pro 或更高方案。",
+    "recipesNotEntitled": "此服务不可用。",
     "agentRecipeInvalid": "配方需要名称和至少一个步骤。",
     "agentRecipeNotFound": "该配方已不存在。",
     "agentRequestNotFound": "该请求已不存在。",
@@ -2803,7 +2798,7 @@
     "systemProxyUnreachable": "mcBrowser 无法通过系统代理 {{proxy}} 连接。在系统网络设置中修正或关闭该代理，然后重试。",
     "profileRouteRequired": "此配置文件没有代理或 VPN。设置的“隐私”中已阻止在没有它们的情况下启动。",
     "profileRouteUnavailable": "此配置文件的代理或 VPN 不可用，为隐藏您的 IP 地址已停止启动。为该配置文件分配可用的代理或 VPN。",
-    "wayfernLaunchArgsRequiresPro": "自定义启动参数需要 Pro 或更高套餐。清除参数或升级套餐。",
+    "wayfernLaunchArgsRequiresPro": "此浏览器不支持这项设置。",
     "wayfernLaunchArgInvalid": "每个参数使用 --name 或 --name=value 格式。不允许使用控制字符。",
     "wayfernLaunchArgReserved": "{{argument}} 由 mcBrowser 管理。移除此参数。",
     "wayfernLaunchArgNotAllowed": "{{argument}} 不是受支持的启动参数。移除它。",
@@ -2880,7 +2875,7 @@
     "restorePointFailed": "还原点操作失败：{{detail}}",
     "restorePointsNeedSync": "使用还原点需要为此配置文件开启同步。",
     "accountSyncSignInRequired": "登录 mcBrowser 账户以使用你自己的同步服务器。",
-    "accountSyncPlanRequired": "使用你自己的同步服务器需要付费套餐。",
+    "accountSyncPlanRequired": "此服务不可用。",
     "syncServerUrlInvalid": "输入服务器的完整地址，例如 https://sync.example.com。",
     "syncServerUnreachable": "无法连接到同步服务器。",
     "syncServerStorageUnreachable": "同步服务器有响应，但此计算机无法连接到其位于 {{endpoint}} 的存储。",
@@ -2925,7 +2920,7 @@
     "syncPasswordBlocksRemoteRun": "同步加密密码加密了此配置文件已同步的设置，远程主机无法解密。要远程运行，在同步加密设置中删除密码。",
     "agentNotEntitled": "此账户无法使用智能体。",
     "noCredits": "智能体额度已用完。",
-    "agentPlanRequired": "智能体额度随付费套餐提供。",
+    "agentPlanRequired": "此服务不可用。",
     "taskBudget": "任务已达到额度上限。",
     "agentUnsupported": "此浏览器版本无法运行智能体。更新 Wayfern。",
     "agentBusy": "此配置文件已在运行任务。",
@@ -2957,7 +2952,7 @@
     "extensionNotFromStore": "此扩展并非来自 Chrome 应用商店。",
     "extensionUpdateNeedsConsent": "新版本请求更多权限：{{permissions}}",
     "bookmarksFileInvalid": "mcBrowser 无法从此文件读取书签。使用 Chrome 的 Bookmarks 文件或导出的 HTML 文件。",
-    "previewsNotEntitled": "实时预览需要 Pro 或更高套餐。",
+    "previewsNotEntitled": "此服务不可用。",
     "agentRoutineLimit": "例程数量已达上限。请删除一个后再添加。",
     "agentScheduleTooOften": "例程最多每 5 分钟运行一次。",
     "desktopOffline": "计划时间 mcBrowser 未打开。",
@@ -3067,7 +3062,6 @@
     "loggedOut": "已退出",
     "signedOut": "未登录",
     "signedOutDescription": "登录以启用云同步、加密配置文件和团队功能。",
-    "plan": "{{plan}} 套餐 · {{period}}",
     "teamSeat": "{{team}} 的{{role}}席位",
     "teamSeatUnnamed": "团队{{role}}席位",
     "refresh": "刷新",
@@ -3207,7 +3201,7 @@
       "goCookieBot": "cookie 预热 机器人 浏览",
       "goAgent": "ai mcp 助手 自动化",
       "goIntegrations": "api mcp rest 令牌 集成 自动化",
-      "goAccount": "账户 云 登录 订阅 套餐 账单 团队 同步",
+      "goAccount": "账户 云 登录 设备 同步",
       "goSettings": "偏好 选项 主题 语言 声音 外观",
       "goTrash": "回收站 已删除 恢复",
       "createProfile": "新建 添加 配置文件 浏览器",
@@ -3279,15 +3273,6 @@
       "grant": "允许访问",
       "requesting": "正在请求…"
     },
-    "license": {
-      "title": "许可",
-      "body": "mcBrowser 是开源软件，可免费使用。",
-      "agree": "我知道了",
-      "personalTitle": "个人使用",
-      "personalDesc": "永久免费。",
-      "commercialTitle": "商业使用",
-      "commercialDesc": "在 2 周评估期内免费。之后需要付费方案，这有助于本项目的持续维护与发展。"
-    },
     "progress": "设置进度"
   },
   "wayfernBlocked": {
@@ -3296,7 +3281,7 @@
   },
   "profileGenerationLimit": {
     "title": "已达到配置文件上限",
-    "description": "已达到当前套餐的新建配置文件上限。稍后即可继续新建。你的账号不会被封禁。"
+    "description": "服务繁忙，请稍后重试。"
   },
   "wayfernConfigDialog": {
     "titleView": "查看指纹设置 - {{name}} ({{browser}})",
@@ -3616,7 +3601,6 @@
     },
     "actionBar": {
       "enrol": "加入 Cookie Bot",
-      "proRequired": "Cookie Bot 需要付费套餐",
       "noneEligible": "所选配置文件都无法远程养号"
     },
     "actions": {
@@ -3656,7 +3640,7 @@
       "other": "已结束：{{reason}}"
     },
     "outcome": {
-      "notEntitled": "当前套餐不包含此功能",
+      "notEntitled": "此服务不可用。",
       "syncDisabled": "该配置文件已关闭云同步",
       "encryptedSync": "不支持端到端加密同步",
       "proxyRequired": "未绑定代理或 VPN",
@@ -3923,8 +3907,8 @@
       "signedOutTitle": "登录后即可与你的智能体协作",
       "signedOutBody": "你的智能体通过你的 mcBrowser 账户连接到 mcBrowser。登录以连接它。",
       "signedOutAction": "打开账户",
-      "planTitle": "你的套餐不包含远程控制",
-      "planBody": "连接你自己的智能体需要包含远程控制的套餐。",
+      "planTitle": "此服务不可用。",
+      "planBody": "此服务不可用。",
       "planAction": "打开账户",
       "remoteOffTitle": "远程控制已关闭",
       "remoteOffBody": "你的智能体通过远程控制连接到 mcBrowser。先开启远程控制，然后将 mcBrowser 添加到你的智能体。",
@@ -4099,7 +4083,7 @@
       "deleted": "已删除配方",
       "deleteTitle": "删除 {{name}}？",
       "deleteDescription": "配方会从所有设备上删除。",
-      "needsAutomation": "配方会打开并操控浏览器，因此需要 Pro 或更高方案。你的智能体仍可管理配置文件、代理和分组。",
+      "needsAutomation": "此服务不可用。",
       "runAria": "立即运行 {{name}}",
       "runTitle": "运行 {{name}}",
       "runDescription": "mcBrowser 云会在你选择的配置文件上回放这些步骤一次。",
@@ -4118,7 +4102,7 @@
       "new": "新建计划",
       "empty": "还没有计划。",
       "needsRecipe": "先在“配方”标签页创建配方：计划会运行配方。",
-      "needsPlan": "计划配方会按日程在远程机群或此电脑上运行。包含在 Solo、Pro、Team 和 Enterprise 中。",
+      "needsPlan": "定时功能不可用。",
       "name": "名称",
       "namePlaceholder": "夜间检查",
       "recipe": "配方",
@@ -4278,8 +4262,8 @@
         "minutes_other": "每 {{count}} 分钟"
       },
       "paused": "已暂停",
-      "pausedPlan": "计划已暂停。计划功能需要付费套餐。",
-      "pausedResume": "在您的套餐不含计划功能期间，此计划已暂停。"
+      "pausedPlan": "定时功能不可用。",
+      "pausedResume": "定时功能不可用。"
     },
     "chat": {
       "chooseProfile": "选择配置文件",
@@ -4300,7 +4284,7 @@
       "replyPlaceholder": "回复（可选）",
       "fresh": "智能体无法继续之前的任务，将重新开始。它看不到之前的消息。",
       "noCreditsTitle": "积分已用完",
-      "noCreditsBody": "智能体将暂停，直到下一个周期或你购买更多积分。",
+      "noCreditsBody": "服务繁忙，请稍后重试。",
       "worked_one": "已完成 {{count}} 步",
       "worked_other": "已完成 {{count}} 步",
       "groups": "分组",
@@ -4322,7 +4306,7 @@
         "custom": "自定义",
         "day": "星期",
         "at": "时间",
-        "needsPlan": "定时运行需要付费套餐"
+        "needsPlan": "定时功能不可用。"
       },
       "host": {
         "save": "新建例程",
@@ -4946,7 +4930,7 @@
       "network": "网络",
       "privacy": "隐私与数据",
       "connect": "连接",
-      "plan": "您的套餐已包含",
+      "plan": "可用功能",
       "agent": "智能体"
     },
     "progress": "已读 {{read}} / {{total}}",
@@ -5318,7 +5302,7 @@
   },
   "launchNotice": {
     "fingerprintEditsNotApplied": "{{name}} 将在不含自定义指纹更改的情况下启动",
-    "fingerprintEditsNeedPro": "你的更改已保留，在 Pro 套餐有效时会再次生效。"
+    "fingerprintEditsNeedPro": "设置已保存在此配置文件中。"
   },
   "ephemeralStorage": {
     "onDisk": "在这台电脑上,临时配置文件会把数据写入磁盘。浏览器关闭时 mcBrowser 会清除这些数据。安装 WinFsp 可将数据保留在内存中。",

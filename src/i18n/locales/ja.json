@@ -435,7 +435,6 @@
       "stopLeader": "このプロフィールとすべてのフォロワーを停止",
       "stopFollower": "{{leaderName}}のアクションを追従中",
       "desyncedTooltip": "{{url}}で同期に失敗しました",
-      "paidFeature": "シンクロナイザーは有料機能です",
       "wayfernOnly": "Wayfernプロフィールのみ同期可能です",
       "selectFollowers": "フォロワープロフィールを選択",
       "selectFollowersDesc": "リーダープロフィールのアクションを複製するプロフィールを選択してください。停止中のWayfernプロフィールのみ選択できます。",
@@ -596,7 +595,7 @@
     "advancedOptions": "詳細オプション",
     "moreOptions": "その他のオプション",
     "hourlyLimit": {
-      "reached": "ご利用プランの新規プロファイル上限に達しました。次は約{{minutes}}分後に作成できます。"
+      "reached": "{{minutes}} 分後に再試行してください。"
     },
     "group": {
       "notFound": "グループが見つかりません。"
@@ -912,7 +911,6 @@
       "verifyAndLogin": "認証してログイン",
       "loggingIn": "ログイン中...",
       "connected": "接続済み",
-      "plan": "プラン",
       "profiles": "プロファイル",
       "profileUsage": "{{used}} / {{limit}}",
       "manageAccount": "アカウント管理",
@@ -1053,7 +1051,6 @@
       "remoteDescription": "リモート MCP エンドポイントを直接呼び出すか、一覧にないクライアントに追加します。",
       "response": "レスポンス",
       "language": "言語",
-      "paid": "有料プランが必要です",
       "tokenIncluded": "コピーしたコードにはトークン全体が含まれます。他人に共有しないでください。",
       "credentialIncluded": "コピーしたコードには資格情報全体が含まれます。他人に共有しないでください。",
       "languages": {
@@ -1252,8 +1249,7 @@
       "selectFile": "ファイルを選択",
       "preview": "{{count}}件のCookieが見つかりました",
       "success": "{{imported}}件のCookieをインポートしました（{{replaced}}件を置換）",
-      "error": "Cookieのインポートに失敗しました",
-      "proFeature": "Cookieのインポートはプロ機能です"
+      "error": "Cookieのインポートに失敗しました"
     },
     "export": {
       "title": "Cookieのエクスポート",
@@ -1566,7 +1562,7 @@
     "productSub": "プロダクトサブ",
     "brand": "ブランド",
     "brandVersion": "ブランドバージョン",
-    "proFeature": "これはPro機能です",
+    "proFeature": "このブラウザーはこの設定に対応していません。",
     "generateFingerprint": "フィンガープリントを生成",
     "regenerateFingerprint": "フィンガープリントを再生成",
     "regenerateConfirmTitle": "このフィンガープリントを再生成しますか？",
@@ -1718,9 +1714,8 @@
     },
     "fingerprint": {
       "notSupported": "フィンガープリント編集は Wayfern プロファイルでのみ利用できます。",
-      "lockedTitle": "フィンガープリントの表示と編集は Pro 機能です",
-      "lockedDescription": "プロファイルのフィンガープリントを表示・編集するには、有効な有料プランが必要です。",
-      "customValuesKept": "カスタムのフィンガープリント値は保存されています。アカウントに有効な Pro プランがあるときに適用されます。"
+      "lockedTitle": "このブラウザーはこの設定に対応していません。",
+      "customValuesKept": "設定はこのプロファイルに保存されています。"
     },
     "syncStatusValue": {
       "waiting": "待機中",
@@ -2611,7 +2606,7 @@
     "cookieImportRemoteSession": "リモートセッションがこのプロファイルを使用している間は Cookie をインポートできません。同期の完了をお待ちください。",
     "cookieImportNoCookies": "貼り付けた内容から Cookie が見つかりませんでした。",
     "selfHostedRequiresLogout": "セルフホストサーバーを設定する前に mcBrowser アカウントからサインアウトしてください。",
-    "fingerprintRequiresPro": "フィンガープリントの表示または編集には有効な有料プランが必要です。",
+    "fingerprintRequiresPro": "このブラウザーはこの設定に対応していません。",
     "proxyNotWorking": "選択したプロキシが機能していないため、プロファイルは作成されませんでした。",
     "proxyPaymentRequired": "選択したプロキシは支払いが必要です（402）。サブスクリプションが期限切れの可能性があります。そのため、プロファイルは作成されませんでした。",
     "vpnNotWorking": "選択したVPNが機能していないため、プロファイルは作成されませんでした。",
@@ -2659,8 +2654,8 @@
     "cloudBrowserUpdating": "クラウドブラウザーをお使いの Wayfern のバージョンに更新しています。数分後にもう一度お試しください。",
     "remoteRateLimited": "リクエストが多すぎます。少し待ってからもう一度お試しください。",
     "remoteNoCapacity": "現在空いているリモートマシンがありません。数分後にもう一度お試しください。",
-    "remoteNotEntitled": "ご利用のプランにはリモート実行が含まれていません。",
-    "remoteInteractiveNotEntitled": "ご利用のプランのリモート時間は Cookie Bot 専用で、手動のリモートセッションには使えません。",
+    "remoteNotEntitled": "このサービスは利用できません。",
+    "remoteInteractiveNotEntitled": "このサービスは利用できません。",
     "remoteRequiresRemoteExitNode": "このプロファイルのプロキシはこのコンピューター上でのみ有効です（127.0.0.1 やローカルネットワークのアドレスなど）。リモートセッションは当社のホスト上で実行されるため、公開アドレスを持つプロキシが必要です。",
     "remoteProxyKindUnsupported": "このプロファイルは {{kind}} プロキシを使用していますが、これには当社のホストが実行していない Xray サイドカーが必要です。リモートセッションは当社のホスト上で実行されるため、HTTP、HTTPS、SOCKS または WireGuard の出口に変更してください。",
     "remoteSessionRefused": "リモートマシンがこのセッションを拒否しました。",
@@ -2669,7 +2664,7 @@
     "remoteSyncInProgress": "このプロファイルはまだクラウド同期にアップロード中です。同期の完了を待ってからお試しください。",
     "remoteHoursExhausted": "今月のリモート時間 {{granted}} のうち {{used}} をすべて使い切りました。",
     "notTeamMember": "どのチームにも所属していません。",
-    "cookieBotNotEntitled": "ご利用のプランには Cookie Bot が含まれていません。",
+    "cookieBotNotEntitled": "このサービスは利用できません。",
     "cookieBotNotEnrolled": "このプロファイルはまだ Cookie Bot 用に設定されていません。",
     "cookieBotScheduleConflict": "{{email}} がすでにこのプロファイルを {{time}} にウォームアップしています。",
     "cookieBotRunInProgress": "このプロファイルではすでに実行が進行中です。",
@@ -2721,15 +2716,15 @@
     "wayfernFingerprintApplyFailed": "このプロファイルのフィンガープリントを適用できなかったため、ブラウザーは起動しませんでした。{{detail}}",
     "wayfernFingerprintGenerationFailed": "このプロファイルのフィンガープリントを作成できませんでした。{{detail}}",
     "wayfernGenerationLimitReached": "一時的なフィンガープリント生成上限に達しました。しばらくしてから再度お試しください。",
-    "wayfernCrossOsRequiresPlan": "このプロファイルは {{detail}} として動作し、このコンピューターでは別のオペレーティングシステムが動作しています。ここで開くには Pro または Team プランが必要です。",
+    "wayfernCrossOsRequiresPlan": "このプロファイルは {{detail}} を使用しています。対応するシステムで開いてください。",
     "wayfernCrossOsPrimaryDevice": "このプロファイルは {{detail}} として動作します。別のオペレーティングシステムのプロファイルは、プライマリデバイスでのみ実行できます。ほかのコンピューターで mcBrowser からサインアウトしてから、もう一度お試しください。",
     "wayfernIdentityRefused": "ブラウザーがこのプロファイルを開けなかったため、終了しました。{{detail}}",
-    "wayfernInstanceLimitReached": "ご利用のプランでは、開いているブラウザーが多すぎます。ブラウザーを1つ閉じてからもう一度お試しください。",
+    "wayfernInstanceLimitReached": "サービスが混み合っています。後ほど再試行してください。",
     "tooManyBrowsersRunning": "続行するには、ブラウザーのウィンドウを1つ閉じてください。",
-    "wayfernPlanCheckUnavailable": "現在、ご利用のプランを確認できません。しばらくしてからもう一度お試しください。",
-    "wayfernCustomFingerprintRequiresPlan": "ご利用のプランにはカスタムフィンガープリントが含まれていません。",
+    "wayfernPlanCheckUnavailable": "サービスが混み合っています。後ほど再試行してください。",
+    "wayfernCustomFingerprintRequiresPlan": "このブラウザーはこの設定に対応していません。",
     "wayfernGenerationUnavailable": "現在、フィンガープリントを作成できません。しばらくしてから再度お試しください。",
-    "profileGenerationLimitReached": "ご利用プランの新規プロファイル上限に達しました。次の作成まで約{{minutes}}分お待ちください。",
+    "profileGenerationLimitReached": "{{minutes}} 分後に再試行してください。",
     "wayfernBrowserBusy": "ブラウザーが処理中でした。もう一度お試しください。",
     "wayfernBrowserExited": "ブラウザーが起動中に終了しました。{{detail}}",
     "wayfernScreenNotOffered": "その画面サイズは利用できません。別のサイズか「指定なし」を選んでください。",
@@ -2749,7 +2744,7 @@
     "mcpRemoteRequiresSignIn": "リモート制御を有効にする前に mcBrowser アカウントにサインインしてください。",
     "mcpRemoteUnauthorized": "mcBrowser クラウドがこのデバイスの資格情報を拒否しました。サインアウトして、もう一度サインインしてください。",
     "mcpRemoteSlotTaken": "このアカウントの別の mcBrowser インスタンスがすでに接続されています。リモート制御できるのは同時に 1 台だけです。",
-    "mcpRemoteNotEntitled": "現在のプランにはリモート MCP が含まれていません。",
+    "mcpRemoteNotEntitled": "このサービスは利用できません。",
     "mcpRemoteUnreachable": "現在 mcBrowser クラウドに接続できません。自動的に再接続します。",
     "mcpRemoteKeyMissing": "このデバイスにはまだリモート MCP 資格情報がありません。先に作成してから、クライアントをもう一度追加してください。",
     "mcpRemoteKeyLimit": "このアカウントはすでに保持できる MCP 認証情報の上限に達しています。アカウントページで 1 つ取り消してから、もう一度お試しください。",
@@ -2769,7 +2764,7 @@
     "remoteProfileNotSynced": "このプロファイルはクラウド同期へのアップロードがまだ完了していません。最初の同期が完了してから、もう一度お試しください。",
     "trashEntryNotFound": "この項目はもうゴミ箱にありません。",
     "trashRestoreConflict": "同じIDのものがすでに存在するため、復元できません。",
-    "recipesNotEntitled": "レシピには Pro プラン以上が必要です。",
+    "recipesNotEntitled": "このサービスは利用できません。",
     "agentRecipeInvalid": "レシピには名前と 1 つ以上のステップが必要です。",
     "agentRecipeNotFound": "そのレシピは存在しません。",
     "agentRequestNotFound": "そのリクエストはもう存在しません。",
@@ -2803,7 +2798,7 @@
     "systemProxyUnreachable": "システムプロキシ {{proxy}} 経由で接続できませんでした。システムのネットワーク設定でプロキシを修正するか無効にしてから、もう一度お試しください。",
     "profileRouteRequired": "このプロファイルにはプロキシも VPN もありません。設定の「プライバシー」で、これらなしの起動がブロックされています。",
     "profileRouteUnavailable": "このプロファイルのプロキシまたは VPN が利用できないため、IP アドレスを隠すために起動を停止しました。動作するプロキシまたは VPN をプロファイルに割り当ててください。",
-    "wayfernLaunchArgsRequiresPro": "カスタム起動引数には Pro 以上のプランが必要です。引数を削除するか、プランをアップグレードしてください。",
+    "wayfernLaunchArgsRequiresPro": "このブラウザーはこの設定に対応していません。",
     "wayfernLaunchArgInvalid": "各引数には --name または --name=value を使用してください。制御文字は使用できません。",
     "wayfernLaunchArgReserved": "{{argument}} は mcBrowser が管理します。この引数を削除してください。",
     "wayfernLaunchArgNotAllowed": "{{argument}} は対応していない起動引数です。削除してください。",
@@ -2880,7 +2875,7 @@
     "restorePointFailed": "復元ポイントの処理に失敗しました: {{detail}}",
     "restorePointsNeedSync": "復元ポイントには、このプロファイルの同期をオンにする必要があります。",
     "accountSyncSignInRequired": "独自の同期サーバーを使用するには、mcBrowser アカウントにサインインしてください。",
-    "accountSyncPlanRequired": "独自の同期サーバーには有料プランが必要です。",
+    "accountSyncPlanRequired": "このサービスは利用できません。",
     "syncServerUrlInvalid": "サーバーの完全なアドレスを入力してください（例: https://sync.example.com）。",
     "syncServerUnreachable": "同期サーバーに接続できませんでした。",
     "syncServerStorageUnreachable": "同期サーバーは応答していますが、このコンピューターは {{endpoint}} のストレージに接続できません。",
@@ -2925,7 +2920,7 @@
     "syncPasswordBlocksRemoteRun": "同期暗号化のパスワードがこのプロファイルの同期済み設定を暗号化しているため、リモートホストでは復号できません。リモートで実行するには、同期暗号化の設定でパスワードを削除してください。",
     "agentNotEntitled": "このアカウントではエージェントを使用できません。",
     "noCredits": "エージェントのクレジットが残っていません。",
-    "agentPlanRequired": "エージェントのクレジットは有料プランに含まれます。",
+    "agentPlanRequired": "このサービスは利用できません。",
     "taskBudget": "タスクがクレジット上限に達しました。",
     "agentUnsupported": "このブラウザのバージョンではエージェントを実行できません。Wayfern を更新してください。",
     "agentBusy": "このプロファイルはすでにタスクを実行中です。",
@@ -2957,7 +2952,7 @@
     "extensionNotFromStore": "この拡張機能は Chrome ウェブストアから追加されたものではありません。",
     "extensionUpdateNeedsConsent": "新しいバージョンは追加のアクセスを求めています: {{permissions}}",
     "bookmarksFileInvalid": "このファイルからブックマークを読み込めません。Chrome の Bookmarks ファイルか、書き出した HTML ファイルを使ってください。",
-    "previewsNotEntitled": "ライブプレビューには Pro 以上のプランが必要です。",
+    "previewsNotEntitled": "このサービスは利用できません。",
     "agentRoutineLimit": "ルーティンの上限に達しています。新しく追加するには、1つ削除してください。",
     "agentScheduleTooOften": "ルーティンは最短でも5分に1回までしか実行できません。",
     "desktopOffline": "予定時刻に mcBrowser が起動していませんでした。",
@@ -3067,7 +3062,6 @@
     "loggedOut": "ログアウトしました",
     "signedOut": "未ログイン",
     "signedOutDescription": "クラウド同期、暗号化プロファイル、チーム機能を有効にするにはサインインしてください。",
-    "plan": "{{plan}} プラン · {{period}}",
     "teamSeat": "{{team}} の{{role}}シート",
     "teamSeatUnnamed": "チームの{{role}}シート",
     "refresh": "更新",
@@ -3207,7 +3201,7 @@
       "goCookieBot": "クッキー ウォームアップ ボット 閲覧",
       "goAgent": "ai mcp アシスタント 自動化",
       "goIntegrations": "api mcp rest トークン 連携 自動化",
-      "goAccount": "アカウント クラウド ログイン サブスク プラン 請求 チーム 同期",
+      "goAccount": "アカウント クラウド ログイン デバイス 同期",
       "goSettings": "環境設定 オプション テーマ 言語 サウンド 外観",
       "goTrash": "ゴミ箱 削除済み 復元",
       "createProfile": "新規 追加 プロファイル ブラウザ",
@@ -3279,15 +3273,6 @@
       "grant": "アクセスを許可",
       "requesting": "リクエスト中…"
     },
-    "license": {
-      "title": "ライセンス",
-      "body": "mcBrowser はオープンソースで、無料で利用できます。",
-      "agree": "了解しました",
-      "personalTitle": "個人利用",
-      "personalDesc": "永久に無料です。",
-      "commercialTitle": "商用利用",
-      "commercialDesc": "2週間の評価期間は無料です。その後は有料プランが必要で、これによりプロジェクトの維持と発展が支えられます。"
-    },
     "progress": "セットアップの進行状況"
   },
   "wayfernBlocked": {
@@ -3296,7 +3281,7 @@
   },
   "profileGenerationLimit": {
     "title": "プロファイルの上限に達しました",
-    "description": "ご利用プランの新規プロファイル上限に達しました。まもなく再び作成できます。アカウントはブロックされていません。"
+    "description": "サービスが混み合っています。後ほど再試行してください。"
   },
   "wayfernConfigDialog": {
     "titleView": "フィンガープリント設定を表示 - {{name}} ({{browser}})",
@@ -3616,7 +3601,6 @@
     },
     "actionBar": {
       "enrol": "Cookie Bot に登録",
-      "proRequired": "Cookie Bot には有料プランが必要です",
       "noneEligible": "選択したプロファイルはいずれもリモートでウォームアップできません"
     },
     "actions": {
@@ -3656,7 +3640,7 @@
       "other": "終了: {{reason}}"
     },
     "outcome": {
-      "notEntitled": "現在のプランには含まれていません",
+      "notEntitled": "このサービスは利用できません。",
       "syncDisabled": "このプロファイルはクラウド同期がオフです",
       "encryptedSync": "エンドツーエンド暗号化された同期には対応していません",
       "proxyRequired": "プロキシまたは VPN が設定されていません",
@@ -3923,8 +3907,8 @@
       "signedOutTitle": "エージェントと連携するにはサインインしてください",
       "signedOutBody": "エージェントは mcBrowser アカウントを通じて mcBrowser に接続します。接続するにはサインインしてください。",
       "signedOutAction": "アカウントを開く",
-      "planTitle": "ご利用のプランにはリモート制御が含まれていません",
-      "planBody": "独自のエージェントを接続するには、リモート制御を含むプランが必要です。",
+      "planTitle": "このサービスは利用できません。",
+      "planBody": "このサービスは利用できません。",
       "planAction": "アカウントを開く",
       "remoteOffTitle": "リモート制御がオフです",
       "remoteOffBody": "エージェントはリモート制御を通じて mcBrowser に接続します。オンにしてから、エージェントに mcBrowser を追加してください。",
@@ -4099,7 +4083,7 @@
       "deleted": "レシピを削除しました",
       "deleteTitle": "{{name}} を削除しますか？",
       "deleteDescription": "レシピはすべての端末から削除されます。",
-      "needsAutomation": "レシピはブラウザを開いて操作するため、Pro プラン以上が必要です。エージェントは引き続きプロファイル、プロキシ、グループを管理できます。",
+      "needsAutomation": "このサービスは利用できません。",
       "runAria": "{{name}} を今すぐ実行",
       "runTitle": "{{name}} を実行",
       "runDescription": "mcBrowser クラウドが、選んだプロファイルでステップを 1 回再生します。",
@@ -4118,7 +4102,7 @@
       "new": "新しいスケジュール",
       "empty": "スケジュールはまだありません。",
       "needsRecipe": "先に「レシピ」タブでレシピを作成してください。スケジュールはレシピを実行します。",
-      "needsPlan": "スケジュールされたレシピは予定どおりに、リモートフリートまたはこのコンピューターで実行されます。Solo、Pro、Team、Enterprise に含まれます。",
+      "needsPlan": "スケジュール機能は利用できません。",
       "name": "名前",
       "namePlaceholder": "夜間チェック",
       "recipe": "レシピ",
@@ -4278,8 +4262,8 @@
         "minutes_other": "{{count}} 分ごと"
       },
       "paused": "一時停止中",
-      "pausedPlan": "スケジュールは一時停止中です。スケジュールには有料プランが必要です。",
-      "pausedResume": "プランにスケジュールが含まれていなかった間、スケジュールは一時停止されました。"
+      "pausedPlan": "スケジュール機能は利用できません。",
+      "pausedResume": "スケジュール機能は利用できません。"
     },
     "chat": {
       "chooseProfile": "プロファイルを選択",
@@ -4300,7 +4284,7 @@
       "replyPlaceholder": "返信（任意）",
       "fresh": "エージェントは前のタスクを続けられず、最初からやり直します。前のメッセージは見えません。",
       "noCreditsTitle": "クレジットがありません",
-      "noCreditsBody": "次の期間まで、またはクレジットを購入するまでエージェントは停止します。",
+      "noCreditsBody": "サービスが混み合っています。後ほど再試行してください。",
       "worked_one": "{{count}} ステップを実行",
       "worked_other": "{{count}} ステップを実行",
       "groups": "グループ",
@@ -4322,7 +4306,7 @@
         "custom": "カスタム",
         "day": "曜日",
         "at": "時刻",
-        "needsPlan": "スケジュールには有料プランが必要です"
+        "needsPlan": "スケジュール機能は利用できません。"
       },
       "host": {
         "save": "新しいルーティン",
@@ -4946,7 +4930,7 @@
       "network": "ネットワーク",
       "privacy": "プライバシーとデータ",
       "connect": "連携",
-      "plan": "プランに含まれる機能",
+      "plan": "利用可能な機能",
       "agent": "エージェント"
     },
     "progress": "{{total}} 件中 {{read}} 件既読",
@@ -5318,7 +5302,7 @@
   },
   "launchNotice": {
     "fingerprintEditsNotApplied": "{{name}} はカスタムのフィンガープリント変更なしで起動します",
-    "fingerprintEditsNeedPro": "変更は保存されており、有効な Pro プランで再び適用されます。"
+    "fingerprintEditsNeedPro": "設定はこのプロファイルに保存されています。"
   },
   "ephemeralStorage": {
     "onDisk": "このコンピューターでは、一時的なプロファイルはデータをディスクに書き込みます。ブラウザを閉じると mcBrowser がそのデータを消去します。データをメモリに保持するには WinFsp をインストールしてください。",

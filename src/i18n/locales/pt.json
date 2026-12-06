@@ -436,7 +436,6 @@
       "stopLeader": "Parar este perfil e todos os seus seguidores",
       "stopFollower": "Seguindo as ações de {{leaderName}}",
       "desyncedTooltip": "A sincronização falhou em {{url}}",
-      "paidFeature": "O sincronizador é um recurso pago",
       "wayfernOnly": "Apenas perfis Wayfern podem ser sincronizados",
       "selectFollowers": "Selecionar perfis seguidores",
       "selectFollowersDesc": "Escolha os perfis que replicarão as ações do perfil líder. Apenas perfis Wayfern parados podem ser selecionados.",
@@ -597,7 +596,7 @@
     "advancedOptions": "Opções avançadas",
     "moreOptions": "Mais opções",
     "hourlyLimit": {
-      "reached": "Você atingiu o limite de novos perfis do seu plano. Poderá criar o próximo em cerca de {{minutes}} min."
+      "reached": "Tente novamente em {{minutes}} min."
     },
     "group": {
       "notFound": "Nenhum grupo encontrado."
@@ -917,7 +916,6 @@
       "verifyAndLogin": "Verificar e entrar",
       "loggingIn": "Entrando...",
       "connected": "Conectado",
-      "plan": "Plano",
       "profiles": "Perfis",
       "profileUsage": "{{used}} / {{limit}}",
       "manageAccount": "Gerenciar conta",
@@ -1062,7 +1060,6 @@
       "remoteDescription": "Chame o endpoint MCP remoto diretamente ou adicione-o a um cliente que não está na lista.",
       "response": "Resposta",
       "language": "Linguagem",
-      "paid": "Requer um plano pago",
       "tokenIncluded": "O código copiado inclui seu token completo. Mantenha-o privado.",
       "credentialIncluded": "O código copiado inclui sua credencial completa. Mantenha-a privada.",
       "languages": {
@@ -1263,8 +1260,7 @@
       "selectFile": "Escolher Arquivo",
       "preview": "{{count}} cookies encontrados",
       "success": "{{imported}} cookies importados com sucesso ({{replaced}} substituídos)",
-      "error": "Falha ao importar cookies",
-      "proFeature": "A importação de cookies é um recurso Pro"
+      "error": "Falha ao importar cookies"
     },
     "export": {
       "title": "Exportar Cookies",
@@ -1577,7 +1573,7 @@
     "productSub": "Produto Sub",
     "brand": "Marca",
     "brandVersion": "Versão da Marca",
-    "proFeature": "Este é um recurso Pro",
+    "proFeature": "Este navegador não suporta esta configuração.",
     "generateFingerprint": "Gerar Impressão Digital",
     "regenerateFingerprint": "Regenerar impressão digital",
     "regenerateConfirmTitle": "Regenerar esta impressão digital?",
@@ -1729,9 +1725,8 @@
     },
     "fingerprint": {
       "notSupported": "A edição de impressão digital só está disponível para perfis Wayfern.",
-      "lockedTitle": "Visualizar e editar a impressão digital é um recurso Pro",
-      "lockedDescription": "Visualizar e editar a impressão digital de um perfil requer um plano pago ativo.",
-      "customValuesKept": "Seus valores de impressão digital personalizados são mantidos. Eles se aplicam quando a conta tem um plano Pro ativo."
+      "lockedTitle": "Este navegador não suporta esta configuração.",
+      "customValuesKept": "As configurações estão guardadas neste perfil."
     },
     "syncStatusValue": {
       "waiting": "Aguardando",
@@ -2630,7 +2625,7 @@
     "cookieImportRemoteSession": "Não é possível importar cookies enquanto uma sessão remota controla este perfil. Aguarde a sincronização terminar.",
     "cookieImportNoCookies": "Nenhum cookie foi encontrado no que você colou.",
     "selfHostedRequiresLogout": "Saia da sua conta mcBrowser antes de configurar um servidor auto-hospedado.",
-    "fingerprintRequiresPro": "Visualizar ou editar a impressão digital requer um plano pago ativo.",
+    "fingerprintRequiresPro": "Este navegador não suporta esta configuração.",
     "proxyNotWorking": "O proxy selecionado não está funcionando, então o perfil não foi criado.",
     "proxyPaymentRequired": "O proxy selecionado exige pagamento (402). Sua assinatura pode ter expirado. O perfil não foi criado.",
     "vpnNotWorking": "A VPN selecionada não está funcionando, então o perfil não foi criado.",
@@ -2678,8 +2673,8 @@
     "cloudBrowserUpdating": "O navegador na nuvem está sendo atualizado para a sua versão do Wayfern. Tente novamente em alguns minutos.",
     "remoteRateLimited": "Solicitações demais. Aguarde um momento e tente novamente.",
     "remoteNoCapacity": "Nenhuma máquina remota está livre agora. Tente novamente em alguns minutos.",
-    "remoteNotEntitled": "Seu plano não inclui execução remota.",
-    "remoteInteractiveNotEntitled": "Seu plano inclui horas remotas apenas para o Cookie Bot, não para sessões remotas interativas.",
+    "remoteNotEntitled": "Este serviço não está disponível.",
+    "remoteInteractiveNotEntitled": "Este serviço não está disponível.",
     "remoteRequiresRemoteExitNode": "O proxy deste perfil só funciona neste computador (por exemplo 127.0.0.1 ou um endereço de rede local). As sessões remotas são executadas nos nossos servidores, por isso precisam de um proxy com endereço público.",
     "remoteProxyKindUnsupported": "Este perfil usa um proxy {{kind}}, que precisa do componente Xray que os nossos servidores não executam. As sessões remotas são executadas nos nossos servidores, por isso associe uma saída HTTP, HTTPS, SOCKS ou WireGuard.",
     "remoteSessionRefused": "A máquina remota recusou esta sessão.",
@@ -2688,7 +2683,7 @@
     "remoteSyncInProgress": "Este perfil ainda está sendo enviado para a sincronização na nuvem. Aguarde a conclusão e tente novamente.",
     "remoteHoursExhausted": "Você usou as {{used}} de suas {{granted}} horas remotas deste mês.",
     "notTeamMember": "Você não faz parte de nenhuma equipe.",
-    "cookieBotNotEntitled": "Seu plano não inclui o Cookie Bot.",
+    "cookieBotNotEntitled": "Este serviço não está disponível.",
     "cookieBotNotEnrolled": "Este perfil ainda não está configurado para o Cookie Bot.",
     "cookieBotScheduleConflict": "{{email}} já aquece este perfil às {{time}}.",
     "cookieBotRunInProgress": "Já há uma execução em andamento para este perfil.",
@@ -2740,15 +2735,15 @@
     "wayfernFingerprintApplyFailed": "Não foi possível aplicar a impressão digital deste perfil, por isso o navegador não foi iniciado. {{detail}}",
     "wayfernFingerprintGenerationFailed": "Não foi possível criar uma impressão digital para este perfil. {{detail}}",
     "wayfernGenerationLimitReached": "Limite temporário de geração de impressões digitais atingido. Tente novamente mais tarde.",
-    "wayfernCrossOsRequiresPlan": "Este perfil é executado como {{detail}} e este computador usa outro sistema operativo. Para o abrir aqui, é necessário um plano Pro ou Team.",
+    "wayfernCrossOsRequiresPlan": "Este perfil usa {{detail}}. Abra-o num sistema compatível.",
     "wayfernCrossOsPrimaryDevice": "Este perfil é executado como {{detail}}. Os perfis de outro sistema operativo só funcionam no seu dispositivo principal. Saia do mcBrowser nos seus outros computadores e tente novamente.",
     "wayfernIdentityRefused": "O navegador não conseguiu abrir este perfil e foi fechado. {{detail}}",
-    "wayfernInstanceLimitReached": "Há navegadores abertos demais para o seu plano. Feche um navegador e tente novamente.",
+    "wayfernInstanceLimitReached": "O serviço está ocupado. Tente novamente mais tarde.",
     "tooManyBrowsersRunning": "Feche uma janela do navegador para continuar.",
-    "wayfernPlanCheckUnavailable": "Não foi possível verificar o seu plano agora. Tente novamente em instantes.",
-    "wayfernCustomFingerprintRequiresPlan": "O seu plano não inclui impressões digitais personalizadas.",
+    "wayfernPlanCheckUnavailable": "O serviço está ocupado. Tente novamente mais tarde.",
+    "wayfernCustomFingerprintRequiresPlan": "Este navegador não suporta esta configuração.",
     "wayfernGenerationUnavailable": "Não foi possível criar uma impressão digital agora. Tente novamente mais tarde.",
-    "profileGenerationLimitReached": "Você atingiu o limite de novos perfis do seu plano. Aguarde cerca de {{minutes}} minutos antes de criar outro.",
+    "profileGenerationLimitReached": "Tente novamente em {{minutes}} min.",
     "wayfernBrowserBusy": "O navegador estava ocupado. Tente novamente.",
     "wayfernBrowserExited": "O navegador fechou durante a inicialização. {{detail}}",
     "wayfernScreenNotOffered": "Esse tamanho de tela não está disponível. Escolha outro tamanho ou Qualquer.",
@@ -2768,7 +2763,7 @@
     "mcpRemoteRequiresSignIn": "Inicie sessão na sua conta mcBrowser antes de ativar o controlo remoto.",
     "mcpRemoteUnauthorized": "A mcBrowser cloud recusou as credenciais deste dispositivo. Termine a sessão e inicie-a novamente.",
     "mcpRemoteSlotTaken": "Já existe outra instância do mcBrowser ligada nesta conta. Só uma pode ser controlada remotamente de cada vez.",
-    "mcpRemoteNotEntitled": "O seu plano não inclui o MCP remoto.",
+    "mcpRemoteNotEntitled": "Este serviço não está disponível.",
     "mcpRemoteUnreachable": "Não é possível contactar a mcBrowser cloud neste momento. A reconectar automaticamente.",
     "mcpRemoteKeyMissing": "Este dispositivo ainda não tem uma credencial MCP remota. Crie uma primeiro e adicione o cliente novamente.",
     "mcpRemoteKeyLimit": "Esta conta já tem o máximo de credenciais MCP que pode manter. Revogue uma na página da conta e tente novamente.",
@@ -2788,7 +2783,7 @@
     "remoteProfileNotSynced": "Este perfil ainda não terminou de ser enviado para a sincronização na nuvem. Aguarde a conclusão da primeira sincronização e tente novamente.",
     "trashEntryNotFound": "Isto não está mais na lixeira.",
     "trashRestoreConflict": "Já existe algo com o mesmo ID, então isto não pode ser restaurado.",
-    "recipesNotEntitled": "As receitas requerem o plano Pro ou superior.",
+    "recipesNotEntitled": "Este serviço não está disponível.",
     "agentRecipeInvalid": "Uma receita precisa de um nome e pelo menos um passo.",
     "agentRecipeNotFound": "Essa receita já não existe.",
     "agentRequestNotFound": "Esse pedido já não existe.",
@@ -2822,7 +2817,7 @@
     "systemProxyUnreachable": "O mcBrowser não conseguiu se conectar pelo proxy do sistema {{proxy}}. Corrija ou desative o proxy nas configurações de rede do sistema e tente novamente.",
     "profileRouteRequired": "Este perfil não tem proxy nem VPN. Inicializações sem eles estão bloqueadas em Configurações, em Privacidade.",
     "profileRouteUnavailable": "O proxy ou a VPN deste perfil não está disponível, então a inicialização foi interrompida para manter seu endereço IP oculto. Atribua ao perfil um proxy ou uma VPN que funcione.",
-    "wayfernLaunchArgsRequiresPro": "Argumentos de inicialização personalizados exigem o Pro ou um plano superior. Limpe os argumentos ou atualize seu plano.",
+    "wayfernLaunchArgsRequiresPro": "Este navegador não suporta esta configuração.",
     "wayfernLaunchArgInvalid": "Use --name ou --name=value para cada argumento. Caracteres de controle não são permitidos.",
     "wayfernLaunchArgReserved": "O mcBrowser controla {{argument}}. Remova este argumento.",
     "wayfernLaunchArgNotAllowed": "{{argument}} não é um argumento de inicialização compatível. Remova-o.",
@@ -2899,7 +2894,7 @@
     "restorePointFailed": "O ponto de restauração falhou: {{detail}}",
     "restorePointsNeedSync": "Pontos de restauração precisam da sincronização ativada neste perfil.",
     "accountSyncSignInRequired": "Entre na sua conta mcBrowser para usar o seu próprio servidor de sincronização.",
-    "accountSyncPlanRequired": "O seu próprio servidor de sincronização requer um plano pago.",
+    "accountSyncPlanRequired": "Este serviço não está disponível.",
     "syncServerUrlInvalid": "Digite o endereço completo do servidor, por exemplo https://sync.example.com.",
     "syncServerUnreachable": "Não foi possível conectar ao servidor de sincronização.",
     "syncServerStorageUnreachable": "O servidor de sincronização responde, mas este computador não consegue conectar ao armazenamento em {{endpoint}}.",
@@ -2945,7 +2940,7 @@
     "syncPasswordBlocksRemoteRun": "A senha da criptografia de sincronização criptografa as configurações sincronizadas deste perfil, e um host remoto não consegue descriptografá-las. Para executá-lo remotamente, remova a senha nas configurações de Criptografia de sincronização.",
     "agentNotEntitled": "O agente não está disponível nesta conta.",
     "noCredits": "Não há mais créditos para o agente.",
-    "agentPlanRequired": "Os créditos do agente vêm com um plano pago.",
+    "agentPlanRequired": "Este serviço não está disponível.",
     "taskBudget": "A tarefa atingiu seu limite de créditos.",
     "agentUnsupported": "Esta versão do navegador não executa o agente. Atualize o Wayfern.",
     "agentBusy": "Este perfil já está executando uma tarefa.",
@@ -2977,7 +2972,7 @@
     "extensionNotFromStore": "Esta extensão não veio da Chrome Web Store.",
     "extensionUpdateNeedsConsent": "A nova versão pede mais acesso: {{permissions}}",
     "bookmarksFileInvalid": "O mcBrowser não consegue ler favoritos deste arquivo. Use o arquivo Bookmarks do Chrome ou um arquivo HTML exportado.",
-    "previewsNotEntitled": "As pré-visualizações ao vivo precisam do plano Pro ou superior.",
+    "previewsNotEntitled": "Este serviço não está disponível.",
     "agentRoutineLimit": "Você tem o número máximo de rotinas. Exclua uma para adicionar outra.",
     "agentScheduleTooOften": "Uma rotina pode ser executada no máximo uma vez a cada 5 minutos.",
     "desktopOffline": "O mcBrowser não estava aberto no horário agendado.",
@@ -3087,7 +3082,6 @@
     "loggedOut": "Sessão encerrada",
     "signedOut": "Sem sessão",
     "signedOutDescription": "Entre para ativar sincronização na nuvem, perfis criptografados e recursos de equipe.",
-    "plan": "Plano {{plan}} · {{period}}",
     "teamSeat": "Assento de {{role}} em {{team}}",
     "teamSeatUnnamed": "Assento de {{role}} em uma equipe",
     "refresh": "Atualizar",
@@ -3227,7 +3221,7 @@
       "goCookieBot": "cookies aquecer bot navegar",
       "goAgent": "ia mcp assistente automação",
       "goIntegrations": "api mcp rest token integrações automação",
-      "goAccount": "conta nuvem entrar assinatura plano cobrança equipe sincronização",
+      "goAccount": "conta nuvem sessão dispositivos sincronização",
       "goSettings": "preferências opções tema idioma sons aparência",
       "goTrash": "lixeira excluídos restaurar",
       "createProfile": "novo adicionar perfil navegador",
@@ -3299,15 +3293,6 @@
       "grant": "Permitir acesso",
       "requesting": "Solicitando…"
     },
-    "license": {
-      "title": "Licenciamento",
-      "body": "O mcBrowser é de código aberto e gratuito.",
-      "agree": "Entendi",
-      "personalTitle": "Uso pessoal",
-      "personalDesc": "Gratuito para sempre.",
-      "commercialTitle": "Uso comercial",
-      "commercialDesc": "Gratuito durante uma avaliação de 2 semanas. Depois, um plano pago mantém o projeto ativo e próspero."
-    },
     "progress": "Progresso da configuração"
   },
   "wayfernBlocked": {
@@ -3316,7 +3301,7 @@
   },
   "profileGenerationLimit": {
     "title": "Limite de perfis atingido",
-    "description": "O limite de novos perfis do seu plano foi atingido. Em breve poderá criar perfis novamente. A sua conta não está bloqueada."
+    "description": "O serviço está ocupado. Tente novamente mais tarde."
   },
   "wayfernConfigDialog": {
     "titleView": "Ver configurações de impressão digital - {{name}} ({{browser}})",
@@ -3653,7 +3638,6 @@
     },
     "actionBar": {
       "enrol": "Inscrever no Cookie Bot",
-      "proRequired": "O Cookie Bot requer um plano pago",
       "noneEligible": "Nenhum dos perfis selecionados pode ser aquecido remotamente"
     },
     "actions": {
@@ -3694,7 +3678,7 @@
       "other": "Terminou: {{reason}}"
     },
     "outcome": {
-      "notEntitled": "Não está incluído no seu plano",
+      "notEntitled": "Este serviço não está disponível.",
       "syncDisabled": "A sincronização está desligada neste perfil",
       "encryptedSync": "A sincronização com criptografia ponta a ponta não é suportada",
       "proxyRequired": "Sem proxy nem VPN associado",
@@ -3971,8 +3955,8 @@
       "signedOutTitle": "Inicie sessão para trabalhar com o seu agente",
       "signedOutBody": "O seu agente chega ao mcBrowser através da sua conta mcBrowser. Inicie sessão para o ligar.",
       "signedOutAction": "Abrir conta",
-      "planTitle": "O controlo remoto não faz parte do seu plano",
-      "planBody": "Para ligar o seu próprio agente, precisa de um plano com controlo remoto.",
+      "planTitle": "Este serviço não está disponível.",
+      "planBody": "Este serviço não está disponível.",
       "planAction": "Abrir conta",
       "remoteOffTitle": "O controlo remoto está desligado",
       "remoteOffBody": "O seu agente liga-se ao mcBrowser através do controlo remoto. Ative-o e depois adicione o mcBrowser ao seu agente.",
@@ -4147,7 +4131,7 @@
       "deleted": "Receita eliminada",
       "deleteTitle": "Eliminar {{name}}?",
       "deleteDescription": "A receita é removida de todos os dispositivos.",
-      "needsAutomation": "As receitas abrem e controlam navegadores, por isso requerem o plano Pro ou superior. O seu agente continua a poder gerir perfis, proxies e grupos.",
+      "needsAutomation": "Este serviço não está disponível.",
       "runAria": "Executar {{name}} agora",
       "runTitle": "Executar {{name}}",
       "runDescription": "O mcBrowser cloud reproduz os passos uma vez no perfil que você escolher.",
@@ -4166,7 +4150,7 @@
       "new": "Novo agendamento",
       "empty": "Ainda não há agendamentos.",
       "needsRecipe": "Crie primeiro uma receita na aba Receitas: um agendamento executa uma.",
-      "needsPlan": "As receitas agendadas rodam em um calendário, na frota remota ou neste computador. Fazem parte do Solo, Pro, Team e Enterprise.",
+      "needsPlan": "O agendamento não está disponível.",
       "name": "Nome",
       "namePlaceholder": "Verificação noturna",
       "recipe": "Receita",
@@ -4330,8 +4314,8 @@
         "minutes_other": "A cada {{count}} minutos"
       },
       "paused": "Pausada",
-      "pausedPlan": "O agendamento está pausado. Agendamentos exigem um plano pago.",
-      "pausedResume": "O agendamento foi pausado enquanto seu plano não incluía agendamentos."
+      "pausedPlan": "O agendamento não está disponível.",
+      "pausedResume": "O agendamento não está disponível."
     },
     "chat": {
       "chooseProfile": "Escolher um perfil",
@@ -4352,7 +4336,7 @@
       "replyPlaceholder": "Resposta (opcional)",
       "fresh": "O agente não conseguiu continuar a tarefa anterior e recomeça. Ele não vê as mensagens anteriores.",
       "noCreditsTitle": "Sem créditos",
-      "noCreditsBody": "O agente para até o próximo período ou até você comprar mais créditos.",
+      "noCreditsBody": "O serviço está ocupado. Tente novamente mais tarde.",
       "worked_one": "Concluiu {{count}} passo",
       "worked_many": "Concluiu {{count}} passos",
       "worked_other": "Concluiu {{count}} passos",
@@ -4375,7 +4359,7 @@
         "custom": "Personalizado",
         "day": "Dia",
         "at": "Hora",
-        "needsPlan": "Agendamentos precisam de um plano pago"
+        "needsPlan": "O agendamento não está disponível."
       },
       "host": {
         "save": "Nova rotina",
@@ -4999,7 +4983,7 @@
       "network": "Rede",
       "privacy": "Privacidade e dados",
       "connect": "Conectar",
-      "plan": "Incluído no seu plano",
+      "plan": "Funcionalidades disponíveis",
       "agent": "Agente"
     },
     "progress": "{{read}} de {{total}} lidas",
@@ -5374,7 +5358,7 @@
   },
   "launchNotice": {
     "fingerprintEditsNotApplied": "{{name}} inicia sem as alterações personalizadas de impressão digital",
-    "fingerprintEditsNeedPro": "Suas alterações ficam guardadas e voltam a valer com um plano Pro ativo."
+    "fingerprintEditsNeedPro": "As configurações estão guardadas neste perfil."
   },
   "ephemeralStorage": {
     "onDisk": "Neste computador, os perfis efêmeros gravam seus dados no disco. O mcBrowser os apaga quando o navegador fecha. Instale o WinFsp para manter os dados na memória.",

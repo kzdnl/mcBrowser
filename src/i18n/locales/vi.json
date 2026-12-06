@@ -435,7 +435,6 @@
       "stopLeader": "Dừng hồ sơ này và tất cả hồ sơ đi theo",
       "stopFollower": "Đang đi theo hành động của {{leaderName}}",
       "desyncedTooltip": "Đồng bộ thất bại tại {{url}}",
-      "paidFeature": "Trình đồng bộ là tính năng trả phí",
       "wayfernOnly": "Chỉ hồ sơ Wayfern mới có thể đồng bộ",
       "selectFollowers": "Chọn hồ sơ đi theo",
       "selectFollowersDesc": "Chọn các hồ sơ sẽ phản chiếu hành động của hồ sơ dẫn đầu. Chỉ hồ sơ Wayfern đã dừng mới có thể chọn.",
@@ -596,7 +595,7 @@
     "advancedOptions": "Tùy chọn nâng cao",
     "moreOptions": "Tùy chọn khác",
     "hourlyLimit": {
-      "reached": "Bạn đã đạt giới hạn hồ sơ mới của gói. Bạn có thể tạo hồ sơ tiếp theo sau khoảng {{minutes}} phút."
+      "reached": "Hãy thử lại sau {{minutes}} phút."
     },
     "group": {
       "notFound": "Không tìm thấy nhóm."
@@ -912,7 +911,6 @@
       "verifyAndLogin": "Xác minh và đăng nhập",
       "loggingIn": "Đang đăng nhập...",
       "connected": "Đã kết nối",
-      "plan": "Gói",
       "profiles": "Profile",
       "profileUsage": "{{used}} / {{limit}}",
       "manageAccount": "Quản lý tài khoản",
@@ -1053,7 +1051,6 @@
       "remoteDescription": "Gọi trực tiếp endpoint MCP từ xa, hoặc thêm nó vào một client không có trong danh sách.",
       "response": "Phản hồi",
       "language": "Ngôn ngữ",
-      "paid": "Cần gói trả phí",
       "tokenIncluded": "Mã đã sao chép chứa toàn bộ token của bạn. Hãy giữ bí mật.",
       "credentialIncluded": "Mã đã sao chép chứa toàn bộ thông tin xác thực của bạn. Hãy giữ bí mật.",
       "languages": {
@@ -1252,8 +1249,7 @@
       "selectFile": "Chọn tệp",
       "preview": "Tìm thấy {{count}} cookie",
       "success": "Đã nhập thành công {{imported}} cookie (đã thay thế {{replaced}})",
-      "error": "Nhập cookie thất bại",
-      "proFeature": "Nhập cookie là tính năng Pro"
+      "error": "Nhập cookie thất bại"
     },
     "export": {
       "title": "Xuất cookie",
@@ -1566,7 +1562,7 @@
     "productSub": "Phụ phẩm",
     "brand": "Thương hiệu",
     "brandVersion": "Phiên bản thương hiệu",
-    "proFeature": "Đây là tính năng Pro",
+    "proFeature": "Trình duyệt này không hỗ trợ cài đặt này.",
     "generateFingerprint": "Tạo vân tay",
     "regenerateFingerprint": "Tạo lại vân tay",
     "regenerateConfirmTitle": "Tạo lại vân tay này?",
@@ -1718,9 +1714,8 @@
     },
     "fingerprint": {
       "notSupported": "Chỉnh sửa vân tay chỉ khả dụng cho profile Wayfern.",
-      "lockedTitle": "Xem và chỉnh sửa vân tay là tính năng Pro",
-      "lockedDescription": "Việc xem và chỉnh sửa vân tay của profile yêu cầu gói trả phí đang hoạt động.",
-      "customValuesKept": "Các giá trị vân tay tùy chỉnh của bạn được giữ lại. Chúng áp dụng khi tài khoản có gói Pro đang hoạt động."
+      "lockedTitle": "Trình duyệt này không hỗ trợ cài đặt này.",
+      "customValuesKept": "Các cài đặt được lưu trong hồ sơ này."
     },
     "syncStatusValue": {
       "waiting": "Đang chờ",
@@ -2611,7 +2606,7 @@
     "cookieImportRemoteSession": "Không thể nhập cookie khi một phiên từ xa đang giữ hồ sơ này. Hãy đợi quá trình đồng bộ hoàn tất.",
     "cookieImportNoCookies": "Không tìm thấy cookie nào trong nội dung bạn đã dán.",
     "selfHostedRequiresLogout": "Đăng xuất khỏi tài khoản mcBrowser trước khi cấu hình máy chủ tự lưu trữ.",
-    "fingerprintRequiresPro": "Xem hoặc chỉnh sửa vân tay yêu cầu gói trả phí đang hoạt động.",
+    "fingerprintRequiresPro": "Trình duyệt này không hỗ trợ cài đặt này.",
     "proxyNotWorking": "Proxy đã chọn không hoạt động, nên profile chưa được tạo.",
     "proxyPaymentRequired": "Proxy đã chọn yêu cầu thanh toán (402). Gói đăng ký của nó có thể đã hết hạn. Profile chưa được tạo.",
     "vpnNotWorking": "VPN đã chọn không hoạt động, nên profile chưa được tạo.",
@@ -2659,8 +2654,8 @@
     "cloudBrowserUpdating": "Trình duyệt đám mây đang cập nhật lên phiên bản Wayfern của bạn. Hãy thử lại sau vài phút.",
     "remoteRateLimited": "Quá nhiều yêu cầu. Hãy đợi một lát rồi thử lại.",
     "remoteNoCapacity": "Hiện không có máy từ xa nào rảnh. Hãy thử lại sau vài phút.",
-    "remoteNotEntitled": "Gói của bạn không bao gồm chạy từ xa.",
-    "remoteInteractiveNotEntitled": "Gói của bạn chỉ bao gồm giờ từ xa cho Cookie Bot, không dùng cho phiên từ xa thao tác trực tiếp.",
+    "remoteNotEntitled": "Dịch vụ này hiện không khả dụng.",
+    "remoteInteractiveNotEntitled": "Dịch vụ này hiện không khả dụng.",
     "remoteRequiresRemoteExitNode": "Proxy của hồ sơ này chỉ hoạt động trên máy tính này (ví dụ 127.0.0.1 hoặc địa chỉ mạng nội bộ). Phiên từ xa chạy trên máy chủ của chúng tôi nên cần proxy có địa chỉ công khai.",
     "remoteProxyKindUnsupported": "Hồ sơ này dùng proxy {{kind}}, vốn cần thành phần Xray mà máy chủ của chúng tôi không chạy. Phiên từ xa chạy trên máy chủ của chúng tôi nên hãy gắn lối ra HTTP, HTTPS, SOCKS hoặc WireGuard.",
     "remoteSessionRefused": "Máy từ xa đã từ chối phiên này.",
@@ -2669,7 +2664,7 @@
     "remoteSyncInProgress": "Hồ sơ này vẫn đang tải lên đồng bộ đám mây. Hãy đợi đồng bộ xong rồi thử lại.",
     "remoteHoursExhausted": "Bạn đã dùng hết {{used}} trong {{granted}} giờ từ xa của tháng này.",
     "notTeamMember": "Bạn không thuộc nhóm nào.",
-    "cookieBotNotEntitled": "Gói của bạn không bao gồm Cookie Bot.",
+    "cookieBotNotEntitled": "Dịch vụ này hiện không khả dụng.",
     "cookieBotNotEnrolled": "Hồ sơ này chưa được thiết lập cho Cookie Bot.",
     "cookieBotScheduleConflict": "{{email}} đã làm ấm hồ sơ này lúc {{time}}.",
     "cookieBotRunInProgress": "Đã có một lần chạy đang diễn ra cho hồ sơ này.",
@@ -2721,15 +2716,15 @@
     "wayfernFingerprintApplyFailed": "Không thể áp dụng dấu vân tay của hồ sơ này nên trình duyệt chưa được khởi chạy. {{detail}}",
     "wayfernFingerprintGenerationFailed": "Không thể tạo dấu vân tay cho hồ sơ này. {{detail}}",
     "wayfernGenerationLimitReached": "Đã đạt giới hạn tạm thời về tạo dấu vân tay. Thử lại sau.",
-    "wayfernCrossOsRequiresPlan": "Hồ sơ này chạy dưới dạng {{detail}}, còn máy tính này dùng hệ điều hành khác. Để mở hồ sơ ở đây, bạn cần gói Pro hoặc Team.",
+    "wayfernCrossOsRequiresPlan": "Hồ sơ này dùng {{detail}}. Hãy mở trên hệ thống tương thích.",
     "wayfernCrossOsPrimaryDevice": "Hồ sơ này chạy dưới dạng {{detail}}. Hồ sơ cho hệ điều hành khác chỉ chạy trên thiết bị chính của bạn. Hãy đăng xuất mcBrowser trên các máy tính khác, rồi thử lại.",
     "wayfernIdentityRefused": "Trình duyệt không mở được hồ sơ này nên đã bị đóng. {{detail}}",
-    "wayfernInstanceLimitReached": "Có quá nhiều trình duyệt đang mở so với gói của bạn. Hãy đóng một trình duyệt rồi thử lại.",
+    "wayfernInstanceLimitReached": "Dịch vụ đang bận. Hãy thử lại sau.",
     "tooManyBrowsersRunning": "Hãy đóng một cửa sổ trình duyệt để tiếp tục.",
-    "wayfernPlanCheckUnavailable": "Hiện không thể kiểm tra gói của bạn. Hãy thử lại sau giây lát.",
-    "wayfernCustomFingerprintRequiresPlan": "Gói của bạn không bao gồm dấu vân tay tùy chỉnh.",
+    "wayfernPlanCheckUnavailable": "Dịch vụ đang bận. Hãy thử lại sau.",
+    "wayfernCustomFingerprintRequiresPlan": "Trình duyệt này không hỗ trợ cài đặt này.",
     "wayfernGenerationUnavailable": "Hiện không thể tạo dấu vân tay. Thử lại sau.",
-    "profileGenerationLimitReached": "Bạn đã đạt giới hạn hồ sơ mới của gói hiện tại. Hãy đợi khoảng {{minutes}} phút trước khi tạo hồ sơ tiếp theo.",
+    "profileGenerationLimitReached": "Hãy thử lại sau {{minutes}} phút.",
     "wayfernBrowserBusy": "Trình duyệt đang bận. Hãy thử lại.",
     "wayfernBrowserExited": "Trình duyệt đã đóng khi đang khởi động. {{detail}}",
     "wayfernScreenNotOffered": "Kích thước màn hình đó không khả dụng. Hãy chọn kích thước khác hoặc Bất kỳ.",
@@ -2749,7 +2744,7 @@
     "mcpRemoteRequiresSignIn": "Đăng nhập tài khoản mcBrowser trước khi bật điều khiển từ xa.",
     "mcpRemoteUnauthorized": "mcBrowser cloud đã từ chối thông tin xác thực của thiết bị này. Hãy đăng xuất rồi đăng nhập lại.",
     "mcpRemoteSlotTaken": "Một phiên bản mcBrowser khác trên tài khoản này đã kết nối. Mỗi lần chỉ điều khiển từ xa được một máy.",
-    "mcpRemoteNotEntitled": "Gói của bạn không bao gồm MCP từ xa.",
+    "mcpRemoteNotEntitled": "Dịch vụ này hiện không khả dụng.",
     "mcpRemoteUnreachable": "Hiện không kết nối được tới mcBrowser cloud. Đang tự động kết nối lại.",
     "mcpRemoteKeyMissing": "Thiết bị này chưa có thông tin xác thực MCP từ xa. Hãy tạo một thông tin trước, rồi thêm lại ứng dụng khách.",
     "mcpRemoteKeyLimit": "Tài khoản này đã có số thông tin xác thực MCP tối đa có thể giữ. Hãy thu hồi một cái trên trang tài khoản rồi thử lại.",
@@ -2769,7 +2764,7 @@
     "remoteProfileNotSynced": "Hồ sơ này chưa tải lên xong dịch vụ đồng bộ đám mây. Hãy đợi lần đồng bộ đầu tiên hoàn tất rồi thử lại.",
     "trashEntryNotFound": "Mục này không còn trong thùng rác.",
     "trashRestoreConflict": "Đã có một mục cùng ID nên không thể khôi phục mục này.",
-    "recipesNotEntitled": "Công thức yêu cầu gói Pro trở lên.",
+    "recipesNotEntitled": "Dịch vụ này hiện không khả dụng.",
     "agentRecipeInvalid": "Công thức cần có tên và ít nhất một bước.",
     "agentRecipeNotFound": "Công thức đó không còn nữa.",
     "agentRequestNotFound": "Yêu cầu đó không còn nữa.",
@@ -2803,7 +2798,7 @@
     "systemProxyUnreachable": "mcBrowser không thể kết nối qua proxy hệ thống {{proxy}}. Hãy sửa hoặc tắt proxy trong cài đặt mạng của hệ thống rồi thử lại.",
     "profileRouteRequired": "Hồ sơ này không có proxy hoặc VPN. Việc khởi chạy khi không có chúng đang bị chặn trong Cài đặt, mục Quyền riêng tư.",
     "profileRouteUnavailable": "Proxy hoặc VPN của hồ sơ này không khả dụng, nên việc khởi chạy đã dừng để giữ địa chỉ IP của bạn được ẩn. Hãy gán cho hồ sơ một proxy hoặc VPN hoạt động được.",
-    "wayfernLaunchArgsRequiresPro": "Tham số khởi chạy tùy chỉnh yêu cầu gói Pro trở lên. Xóa các tham số hoặc nâng cấp gói của bạn.",
+    "wayfernLaunchArgsRequiresPro": "Trình duyệt này không hỗ trợ cài đặt này.",
     "wayfernLaunchArgInvalid": "Dùng --name hoặc --name=value cho mỗi tham số. Không cho phép ký tự điều khiển.",
     "wayfernLaunchArgReserved": "mcBrowser quản lý {{argument}}. Hãy xóa tham số này.",
     "wayfernLaunchArgNotAllowed": "{{argument}} không phải là tham số khởi chạy được hỗ trợ. Hãy xóa nó.",
@@ -2880,7 +2875,7 @@
     "restorePointFailed": "Điểm khôi phục thất bại: {{detail}}",
     "restorePointsNeedSync": "Điểm khôi phục cần bật đồng bộ cho hồ sơ này.",
     "accountSyncSignInRequired": "Hãy đăng nhập tài khoản mcBrowser để dùng máy chủ đồng bộ riêng.",
-    "accountSyncPlanRequired": "Máy chủ đồng bộ riêng cần gói trả phí.",
+    "accountSyncPlanRequired": "Dịch vụ này hiện không khả dụng.",
     "syncServerUrlInvalid": "Nhập địa chỉ đầy đủ của máy chủ, ví dụ https://sync.example.com.",
     "syncServerUnreachable": "Không kết nối được tới máy chủ đồng bộ.",
     "syncServerStorageUnreachable": "Máy chủ đồng bộ có phản hồi, nhưng máy tính này không kết nối được tới bộ lưu trữ tại {{endpoint}}.",
@@ -2925,7 +2920,7 @@
     "syncPasswordBlocksRemoteRun": "Mật khẩu mã hóa đồng bộ mã hóa các cài đặt đã đồng bộ của hồ sơ này, và máy chủ từ xa không thể giải mã chúng. Để chạy từ xa, hãy xóa mật khẩu trong cài đặt Mã hóa đồng bộ.",
     "agentNotEntitled": "Tác tử không khả dụng cho tài khoản này.",
     "noCredits": "Tác tử đã hết tín dụng.",
-    "agentPlanRequired": "Tín dụng tác tử đi kèm gói trả phí.",
+    "agentPlanRequired": "Dịch vụ này hiện không khả dụng.",
     "taskBudget": "Tác vụ đã chạm giới hạn tín dụng.",
     "agentUnsupported": "Phiên bản trình duyệt này không chạy được tác tử. Hãy cập nhật Wayfern.",
     "agentBusy": "Hồ sơ này đang chạy một tác vụ.",
@@ -2957,7 +2952,7 @@
     "extensionNotFromStore": "Tiện ích này không đến từ Chrome Web Store.",
     "extensionUpdateNeedsConsent": "Phiên bản mới yêu cầu thêm quyền: {{permissions}}",
     "bookmarksFileInvalid": "mcBrowser không đọc được dấu trang từ tệp này. Hãy dùng tệp Bookmarks của Chrome hoặc tệp HTML đã xuất.",
-    "previewsNotEntitled": "Xem trước trực tiếp cần gói Pro trở lên.",
+    "previewsNotEntitled": "Dịch vụ này hiện không khả dụng.",
     "agentRoutineLimit": "Bạn đã có số quy trình tối đa. Xóa một quy trình để thêm quy trình mới.",
     "agentScheduleTooOften": "Một quy trình chỉ có thể chạy tối đa 5 phút một lần.",
     "desktopOffline": "mcBrowser không mở vào thời điểm đã lên lịch.",
@@ -3067,7 +3062,6 @@
     "loggedOut": "Đã đăng xuất",
     "signedOut": "Đã đăng xuất",
     "signedOutDescription": "Đăng nhập để bật đồng bộ đám mây, profile mã hóa và tính năng nhóm.",
-    "plan": "Gói {{plan}} · {{period}}",
     "teamSeat": "Ghế {{role}} trong {{team}}",
     "teamSeatUnnamed": "Ghế {{role}} trong một nhóm",
     "refresh": "Làm mới",
@@ -3207,7 +3201,7 @@
       "goCookieBot": "cookie làm nóng bot duyệt web",
       "goAgent": "ai mcp trợ lý tự động hóa",
       "goIntegrations": "api mcp rest token tích hợp tự động hóa",
-      "goAccount": "tài khoản đám mây đăng nhập gói đăng ký thanh toán nhóm đồng bộ",
+      "goAccount": "tài khoản đám mây đăng nhập thiết bị đồng bộ",
       "goSettings": "tùy chọn giao diện chủ đề ngôn ngữ âm thanh",
       "goTrash": "thùng rác đã xóa khôi phục",
       "createProfile": "mới thêm profile trình duyệt",
@@ -3279,15 +3273,6 @@
       "grant": "Cho phép truy cập",
       "requesting": "Đang yêu cầu…"
     },
-    "license": {
-      "title": "Cấp phép",
-      "body": "mcBrowser là mã nguồn mở và miễn phí sử dụng.",
-      "agree": "Tôi hiểu",
-      "personalTitle": "Sử dụng cá nhân",
-      "personalDesc": "Miễn phí vĩnh viễn.",
-      "commercialTitle": "Sử dụng thương mại",
-      "commercialDesc": "Miễn phí dùng thử 2 tuần. Sau đó, gói trả phí giúp dự án được duy trì và phát triển."
-    },
     "progress": "Tiến độ thiết lập"
   },
   "wayfernBlocked": {
@@ -3296,7 +3281,7 @@
   },
   "profileGenerationLimit": {
     "title": "Đã đạt giới hạn hồ sơ",
-    "description": "Bạn đã đạt giới hạn hồ sơ mới của gói hiện tại. Bạn sẽ sớm tạo được hồ sơ trở lại. Tài khoản của bạn không bị khóa."
+    "description": "Dịch vụ đang bận. Hãy thử lại sau."
   },
   "wayfernConfigDialog": {
     "titleView": "Xem cài đặt vân tay - {{name}} ({{browser}})",
@@ -3616,7 +3601,6 @@
     },
     "actionBar": {
       "enrol": "Đăng ký vào Cookie Bot",
-      "proRequired": "Cookie Bot cần gói trả phí",
       "noneEligible": "Không hồ sơ nào đã chọn có thể làm ấm từ xa"
     },
     "actions": {
@@ -3656,7 +3640,7 @@
       "other": "Đã kết thúc: {{reason}}"
     },
     "outcome": {
-      "notEntitled": "Không có trong gói của bạn",
+      "notEntitled": "Dịch vụ này hiện không khả dụng.",
       "syncDisabled": "Hồ sơ này đang tắt đồng bộ đám mây",
       "encryptedSync": "Không hỗ trợ đồng bộ mã hoá đầu cuối",
       "proxyRequired": "Chưa gắn proxy hoặc VPN",
@@ -3923,8 +3907,8 @@
       "signedOutTitle": "Đăng nhập để làm việc với tác nhân của bạn",
       "signedOutBody": "Tác nhân kết nối với mcBrowser qua tài khoản mcBrowser của bạn. Hãy đăng nhập để kết nối.",
       "signedOutAction": "Mở tài khoản",
-      "planTitle": "Gói của bạn không có điều khiển từ xa",
-      "planBody": "Để kết nối tác nhân của riêng bạn, bạn cần gói có điều khiển từ xa.",
+      "planTitle": "Dịch vụ này hiện không khả dụng.",
+      "planBody": "Dịch vụ này hiện không khả dụng.",
       "planAction": "Mở tài khoản",
       "remoteOffTitle": "Điều khiển từ xa đang tắt",
       "remoteOffBody": "Tác nhân kết nối với mcBrowser qua điều khiển từ xa. Hãy bật nó, rồi thêm mcBrowser vào tác nhân của bạn.",
@@ -4099,7 +4083,7 @@
       "deleted": "Đã xoá công thức",
       "deleteTitle": "Xoá {{name}}?",
       "deleteDescription": "Công thức bị xoá trên mọi thiết bị.",
-      "needsAutomation": "Công thức mở và điều khiển trình duyệt nên cần gói Pro trở lên. Tác nhân của bạn vẫn có thể quản lý hồ sơ, proxy và nhóm.",
+      "needsAutomation": "Dịch vụ này hiện không khả dụng.",
       "runAria": "Chạy {{name}} ngay",
       "runTitle": "Chạy {{name}}",
       "runDescription": "mcBrowser cloud phát lại các bước một lần trên hồ sơ bạn chọn.",
@@ -4118,7 +4102,7 @@
       "new": "Lịch chạy mới",
       "empty": "Chưa có lịch chạy nào.",
       "needsRecipe": "Hãy tạo một công thức ở thẻ Công thức trước: lịch chạy sẽ chạy công thức đó.",
-      "needsPlan": "Công thức theo lịch chạy theo thời gian biểu, trên đội máy từ xa hoặc trên máy tính này. Có trong Solo, Pro, Team và Enterprise.",
+      "needsPlan": "Tính năng lên lịch không khả dụng.",
       "name": "Tên",
       "namePlaceholder": "Kiểm tra ban đêm",
       "recipe": "Công thức",
@@ -4278,8 +4262,8 @@
         "minutes_other": "Mỗi {{count}} phút"
       },
       "paused": "Đã tạm dừng",
-      "pausedPlan": "Lịch chạy đang tạm dừng. Lịch chạy cần gói trả phí.",
-      "pausedResume": "Lịch chạy đã tạm dừng khi gói của bạn không có lịch chạy."
+      "pausedPlan": "Tính năng lên lịch không khả dụng.",
+      "pausedResume": "Tính năng lên lịch không khả dụng."
     },
     "chat": {
       "chooseProfile": "Chọn hồ sơ",
@@ -4300,7 +4284,7 @@
       "replyPlaceholder": "Trả lời (tùy chọn)",
       "fresh": "Tác tử không thể tiếp tục nhiệm vụ trước và bắt đầu lại. Tác tử không thấy các tin nhắn trước.",
       "noCreditsTitle": "Hết tín dụng",
-      "noCreditsBody": "Tác tử dừng đến kỳ tiếp theo hoặc đến khi bạn mua thêm tín dụng.",
+      "noCreditsBody": "Dịch vụ đang bận. Hãy thử lại sau.",
       "worked_one": "Đã làm {{count}} bước",
       "worked_other": "Đã làm {{count}} bước",
       "groups": "Nhóm",
@@ -4322,7 +4306,7 @@
         "custom": "Tùy chỉnh",
         "day": "Ngày",
         "at": "Giờ",
-        "needsPlan": "Lịch chạy cần gói trả phí"
+        "needsPlan": "Tính năng lên lịch không khả dụng."
       },
       "host": {
         "save": "Quy trình mới",
@@ -4946,7 +4930,7 @@
       "network": "Mạng",
       "privacy": "Quyền riêng tư và dữ liệu",
       "connect": "Kết nối",
-      "plan": "Có trong gói của bạn",
+      "plan": "Tính năng khả dụng",
       "agent": "Tác tử"
     },
     "progress": "Đã đọc {{read}}/{{total}}",
@@ -5318,7 +5302,7 @@
   },
   "launchNotice": {
     "fingerprintEditsNotApplied": "{{name}} khởi chạy mà không có các thay đổi vân tay tùy chỉnh",
-    "fingerprintEditsNeedPro": "Các thay đổi của bạn được giữ lại và sẽ áp dụng lại khi có gói Pro đang hoạt động."
+    "fingerprintEditsNeedPro": "Các cài đặt được lưu trong hồ sơ này."
   },
   "ephemeralStorage": {
     "onDisk": "Trên máy tính này, hồ sơ tạm thời ghi dữ liệu vào ổ đĩa. mcBrowser xóa dữ liệu đó khi trình duyệt đóng. Hãy cài WinFsp để giữ dữ liệu trong bộ nhớ.",

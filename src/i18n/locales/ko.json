@@ -435,7 +435,6 @@
       "stopLeader": "이 프로필과 모든 팔로워 중지",
       "stopFollower": "{{leaderName}}의 작업을 따르는 중",
       "desyncedTooltip": "{{url}}에서 동기화 실패",
-      "paidFeature": "동기화는 유료 기능입니다",
       "wayfernOnly": "Wayfern 프로필만 동기화할 수 있습니다",
       "selectFollowers": "팔로워 프로필 선택",
       "selectFollowersDesc": "리더 프로필의 작업을 미러링할 프로필을 선택하세요. 중지된 Wayfern 프로필만 선택할 수 있습니다.",
@@ -596,7 +595,7 @@
     "advancedOptions": "고급 옵션",
     "moreOptions": "추가 옵션",
     "hourlyLimit": {
-      "reached": "현재 요금제의 새 프로필 한도에 도달했습니다. 약 {{minutes}}분 후에 다음 프로필을 만들 수 있습니다."
+      "reached": "{{minutes}}분 후에 다시 시도하세요."
     },
     "group": {
       "notFound": "그룹을 찾을 수 없습니다."
@@ -912,7 +911,6 @@
       "verifyAndLogin": "확인 및 로그인",
       "loggingIn": "로그인 중...",
       "connected": "연결됨",
-      "plan": "플랜",
       "profiles": "프로필",
       "profileUsage": "{{used}} / {{limit}}",
       "manageAccount": "계정 관리",
@@ -1053,7 +1051,6 @@
       "remoteDescription": "원격 MCP 엔드포인트를 직접 호출하거나 목록에 없는 클라이언트에 추가하세요.",
       "response": "응답",
       "language": "언어",
-      "paid": "유료 요금제가 필요합니다",
       "tokenIncluded": "복사한 코드에는 전체 토큰이 포함됩니다. 다른 사람과 공유하지 마세요.",
       "credentialIncluded": "복사한 코드에는 전체 자격 증명이 포함됩니다. 다른 사람과 공유하지 마세요.",
       "languages": {
@@ -1252,8 +1249,7 @@
       "selectFile": "파일 선택",
       "preview": "{{count}}개 쿠키 발견",
       "success": "{{imported}}개 쿠키를 가져왔습니다 ({{replaced}}개 교체됨)",
-      "error": "쿠키 가져오기 실패",
-      "proFeature": "쿠키 가져오기는 Pro 기능입니다"
+      "error": "쿠키 가져오기 실패"
     },
     "export": {
       "title": "쿠키 내보내기",
@@ -1566,7 +1562,7 @@
     "productSub": "제품 보조",
     "brand": "브랜드",
     "brandVersion": "브랜드 버전",
-    "proFeature": "이것은 Pro 기능입니다",
+    "proFeature": "이 브라우저는 이 설정을 지원하지 않습니다.",
     "generateFingerprint": "핑거프린트 생성",
     "regenerateFingerprint": "핑거프린트 재생성",
     "regenerateConfirmTitle": "이 핑거프린트를 재생성할까요?",
@@ -1718,9 +1714,8 @@
     },
     "fingerprint": {
       "notSupported": "핑거프린트 편집은 Wayfern 프로필에서만 사용할 수 있습니다.",
-      "lockedTitle": "핑거프린트 보기 및 편집은 Pro 기능입니다",
-      "lockedDescription": "프로필의 핑거프린트를 보고 편집하려면 활성 유료 요금제가 필요합니다.",
-      "customValuesKept": "사용자 지정 지문 값은 보관됩니다. 계정에 활성 Pro 요금제가 있으면 적용됩니다."
+      "lockedTitle": "이 브라우저는 이 설정을 지원하지 않습니다.",
+      "customValuesKept": "설정은 이 프로필에 저장됩니다."
     },
     "syncStatusValue": {
       "waiting": "대기 중",
@@ -2611,7 +2606,7 @@
     "cookieImportRemoteSession": "원격 세션이 이 프로필을 사용하는 동안에는 쿠키를 가져올 수 없습니다. 동기화가 끝날 때까지 기다리세요.",
     "cookieImportNoCookies": "붙여넣은 내용에서 쿠키를 찾지 못했습니다.",
     "selfHostedRequiresLogout": "자체 호스팅 서버를 구성하기 전에 mcBrowser 계정에서 로그아웃하세요.",
-    "fingerprintRequiresPro": "핑거프린트를 보거나 편집하려면 활성 유료 요금제가 필요합니다.",
+    "fingerprintRequiresPro": "이 브라우저는 이 설정을 지원하지 않습니다.",
     "proxyNotWorking": "선택한 프록시가 작동하지 않아 프로필이 생성되지 않았습니다.",
     "proxyPaymentRequired": "선택한 프록시는 결제가 필요합니다(402). 구독이 만료되었을 수 있어 프로필이 생성되지 않았습니다.",
     "vpnNotWorking": "선택한 VPN이 작동하지 않아 프로필이 생성되지 않았습니다.",
@@ -2659,8 +2654,8 @@
     "cloudBrowserUpdating": "클라우드 브라우저를 사용 중인 Wayfern 버전으로 업데이트하고 있습니다. 몇 분 후에 다시 시도하세요.",
     "remoteRateLimited": "요청이 너무 많습니다. 잠시 기다렸다가 다시 시도하세요.",
     "remoteNoCapacity": "지금은 사용 가능한 원격 머신이 없습니다. 몇 분 후에 다시 시도하세요.",
-    "remoteNotEntitled": "현재 요금제에는 원격 실행이 포함되어 있지 않습니다.",
-    "remoteInteractiveNotEntitled": "현재 플랜의 원격 시간은 Cookie Bot 전용이며, 직접 조작하는 원격 세션에는 사용할 수 없습니다.",
+    "remoteNotEntitled": "이 서비스를 사용할 수 없습니다.",
+    "remoteInteractiveNotEntitled": "이 서비스를 사용할 수 없습니다.",
     "remoteRequiresRemoteExitNode": "이 프로필의 프록시는 이 컴퓨터에서만 작동합니다(예: 127.0.0.1 또는 사설망 주소). 원격 세션은 당사 호스트에서 실행되므로 공용 주소를 가진 프록시가 필요합니다.",
     "remoteProxyKindUnsupported": "이 프로필은 {{kind}} 프록시를 사용하는데, 여기에는 당사 호스트가 실행하지 않는 Xray 사이드카가 필요합니다. 원격 세션은 당사 호스트에서 실행되므로 HTTP, HTTPS, SOCKS 또는 WireGuard 출구를 연결하세요.",
     "remoteSessionRefused": "원격 머신이 이 세션을 거부했습니다.",
@@ -2669,7 +2664,7 @@
     "remoteSyncInProgress": "이 프로필은 아직 클라우드 동기화에 업로드 중입니다. 동기화가 끝난 뒤 다시 시도하세요.",
     "remoteHoursExhausted": "이번 달 원격 시간 {{granted}}시간 중 {{used}}시간을 모두 사용했습니다.",
     "notTeamMember": "어떤 팀에도 속해 있지 않습니다.",
-    "cookieBotNotEntitled": "현재 요금제에는 Cookie Bot이 포함되어 있지 않습니다.",
+    "cookieBotNotEntitled": "이 서비스를 사용할 수 없습니다.",
     "cookieBotNotEnrolled": "이 프로필은 아직 Cookie Bot용으로 설정되지 않았습니다.",
     "cookieBotScheduleConflict": "{{email}} 님이 이미 이 프로필을 {{time}}에 예열합니다.",
     "cookieBotRunInProgress": "이 프로필에서 이미 실행이 진행 중입니다.",
@@ -2721,15 +2716,15 @@
     "wayfernFingerprintApplyFailed": "이 프로필의 지문을 적용하지 못해 브라우저를 시작하지 않았습니다. {{detail}}",
     "wayfernFingerprintGenerationFailed": "이 프로필의 지문을 만들지 못했습니다. {{detail}}",
     "wayfernGenerationLimitReached": "일시적인 지문 생성 한도에 도달했습니다. 나중에 다시 시도하세요.",
-    "wayfernCrossOsRequiresPlan": "이 프로필은 {{detail}}(으)로 실행되며, 이 컴퓨터는 다른 운영체제를 사용합니다. 여기에서 열려면 Pro 또는 Team 플랜이 필요합니다.",
+    "wayfernCrossOsRequiresPlan": "이 프로필은 {{detail}}을 사용합니다. 호환되는 시스템에서 여세요.",
     "wayfernCrossOsPrimaryDevice": "이 프로필은 {{detail}}(으)로 실행됩니다. 다른 운영체제용 프로필은 기본 기기에서만 실행됩니다. 다른 컴퓨터의 mcBrowser에서 로그아웃한 후 다시 시도하세요.",
     "wayfernIdentityRefused": "브라우저가 이 프로필을 열지 못해 종료되었습니다. {{detail}}",
-    "wayfernInstanceLimitReached": "현재 요금제 기준으로 열려 있는 브라우저가 너무 많습니다. 브라우저를 하나 닫고 다시 시도하세요.",
+    "wayfernInstanceLimitReached": "서비스가 사용 중입니다. 나중에 다시 시도하세요.",
     "tooManyBrowsersRunning": "계속하려면 브라우저 창을 하나 닫으세요.",
-    "wayfernPlanCheckUnavailable": "지금은 요금제를 확인할 수 없습니다. 잠시 후 다시 시도하세요.",
-    "wayfernCustomFingerprintRequiresPlan": "현재 요금제에는 사용자 지정 지문이 포함되어 있지 않습니다.",
+    "wayfernPlanCheckUnavailable": "서비스가 사용 중입니다. 나중에 다시 시도하세요.",
+    "wayfernCustomFingerprintRequiresPlan": "이 브라우저는 이 설정을 지원하지 않습니다.",
     "wayfernGenerationUnavailable": "지금은 지문을 만들 수 없습니다. 나중에 다시 시도하세요.",
-    "profileGenerationLimitReached": "현재 요금제의 새 프로필 한도에 도달했습니다. 약 {{minutes}}분 후에 다시 시도하세요.",
+    "profileGenerationLimitReached": "{{minutes}}분 후에 다시 시도하세요.",
     "wayfernBrowserBusy": "브라우저가 사용 중이었습니다. 다시 시도하세요.",
     "wayfernBrowserExited": "브라우저가 시작되는 도중에 종료되었습니다. {{detail}}",
     "wayfernScreenNotOffered": "해당 화면 크기는 사용할 수 없습니다. 다른 크기나 모두를 선택하세요.",
@@ -2749,7 +2744,7 @@
     "mcpRemoteRequiresSignIn": "원격 제어를 켜기 전에 mcBrowser 계정에 로그인하세요.",
     "mcpRemoteUnauthorized": "mcBrowser 클라우드가 이 기기의 자격 증명을 거부했습니다. 로그아웃한 뒤 다시 로그인하세요.",
     "mcpRemoteSlotTaken": "이 계정의 다른 mcBrowser 인스턴스가 이미 연결되어 있습니다. 한 번에 하나만 원격 제어할 수 있습니다.",
-    "mcpRemoteNotEntitled": "현재 요금제에는 원격 MCP가 포함되어 있지 않습니다.",
+    "mcpRemoteNotEntitled": "이 서비스를 사용할 수 없습니다.",
     "mcpRemoteUnreachable": "지금은 mcBrowser 클라우드에 연결할 수 없습니다. 자동으로 다시 연결합니다.",
     "mcpRemoteKeyMissing": "이 기기에는 아직 원격 MCP 자격 증명이 없습니다. 먼저 하나를 만든 다음 클라이언트를 다시 추가하세요.",
     "mcpRemoteKeyLimit": "이 계정은 보유할 수 있는 MCP 자격 증명 수의 상한에 이미 도달했습니다. 계정 페이지에서 하나를 취소한 뒤 다시 시도하세요.",
@@ -2769,7 +2764,7 @@
     "remoteProfileNotSynced": "이 프로필은 아직 클라우드 동기화 업로드가 완료되지 않았습니다. 첫 동기화가 끝난 후 다시 시도하세요.",
     "trashEntryNotFound": "이 항목은 더 이상 휴지통에 없습니다.",
     "trashRestoreConflict": "같은 ID의 항목이 이미 있어 복원할 수 없습니다.",
-    "recipesNotEntitled": "레시피는 Pro 요금제 이상이 필요합니다.",
+    "recipesNotEntitled": "이 서비스를 사용할 수 없습니다.",
     "agentRecipeInvalid": "레시피에는 이름과 최소 한 개의 단계가 필요합니다.",
     "agentRecipeNotFound": "해당 레시피가 더 이상 없습니다.",
     "agentRequestNotFound": "해당 요청이 더 이상 없습니다.",
@@ -2803,7 +2798,7 @@
     "systemProxyUnreachable": "시스템 프록시 {{proxy}}를 통해 연결하지 못했습니다. 시스템 네트워크 설정에서 프록시를 수정하거나 끈 다음 다시 시도하세요.",
     "profileRouteRequired": "이 프로필에는 프록시나 VPN이 없습니다. 설정의 개인정보 보호에서 이 경우의 실행이 차단되어 있습니다.",
     "profileRouteUnavailable": "이 프로필의 프록시나 VPN을 사용할 수 없어 IP 주소를 숨기기 위해 실행을 중단했습니다. 작동하는 프록시나 VPN을 프로필에 지정하세요.",
-    "wayfernLaunchArgsRequiresPro": "사용자 지정 실행 인수에는 Pro 이상의 요금제가 필요합니다. 인수를 지우거나 요금제를 업그레이드하세요.",
+    "wayfernLaunchArgsRequiresPro": "이 브라우저는 이 설정을 지원하지 않습니다.",
     "wayfernLaunchArgInvalid": "각 인수에 --name 또는 --name=value를 사용하세요. 제어 문자는 허용되지 않습니다.",
     "wayfernLaunchArgReserved": "{{argument}}은(는) McBrowser이 관리합니다. 이 인수를 제거하세요.",
     "wayfernLaunchArgNotAllowed": "{{argument}}은(는) 지원되지 않는 실행 인수입니다. 제거하세요.",
@@ -2880,7 +2875,7 @@
     "restorePointFailed": "복원 지점 작업이 실패했습니다: {{detail}}",
     "restorePointsNeedSync": "복원 지점을 쓰려면 이 프로필의 동기화를 켜야 합니다.",
     "accountSyncSignInRequired": "자체 동기화 서버를 사용하려면 mcBrowser 계정에 로그인하세요.",
-    "accountSyncPlanRequired": "자체 동기화 서버에는 유료 플랜이 필요합니다.",
+    "accountSyncPlanRequired": "이 서비스를 사용할 수 없습니다.",
     "syncServerUrlInvalid": "서버의 전체 주소를 입력하세요. 예: https://sync.example.com",
     "syncServerUnreachable": "동기화 서버에 연결할 수 없습니다.",
     "syncServerStorageUnreachable": "동기화 서버는 응답하지만 이 컴퓨터가 {{endpoint}}의 저장소에 연결할 수 없습니다.",
@@ -2925,7 +2920,7 @@
     "syncPasswordBlocksRemoteRun": "동기화 암호화 비밀번호가 이 프로필의 동기화된 설정을 암호화하므로 원격 호스트가 복호화할 수 없습니다. 원격으로 실행하려면 동기화 암호화 설정에서 비밀번호를 제거하세요.",
     "agentNotEntitled": "이 계정에서는 에이전트를 사용할 수 없습니다.",
     "noCredits": "에이전트 크레딧이 남아 있지 않습니다.",
-    "agentPlanRequired": "에이전트 크레딧은 유료 플랜에 포함됩니다.",
+    "agentPlanRequired": "이 서비스를 사용할 수 없습니다.",
     "taskBudget": "작업이 크레딧 한도에 도달했습니다.",
     "agentUnsupported": "이 브라우저 버전은 에이전트를 실행할 수 없습니다. Wayfern을 업데이트하세요.",
     "agentBusy": "이 프로필은 이미 작업을 실행 중입니다.",
@@ -2957,7 +2952,7 @@
     "extensionNotFromStore": "이 확장 프로그램은 Chrome 웹 스토어에서 가져온 것이 아닙니다.",
     "extensionUpdateNeedsConsent": "새 버전이 더 많은 권한을 요청합니다: {{permissions}}",
     "bookmarksFileInvalid": "이 파일에서 북마크를 읽을 수 없습니다. Chrome의 Bookmarks 파일이나 내보낸 HTML 파일을 사용하세요.",
-    "previewsNotEntitled": "실시간 미리보기에는 Pro 이상 요금제가 필요합니다.",
+    "previewsNotEntitled": "이 서비스를 사용할 수 없습니다.",
     "agentRoutineLimit": "루틴이 최대 개수입니다. 새 루틴을 추가하려면 하나를 삭제하세요.",
     "agentScheduleTooOften": "루틴은 최대 5분에 한 번 실행할 수 있습니다.",
     "desktopOffline": "예약된 시간에 McBrowser이 열려 있지 않았습니다.",
@@ -3067,7 +3062,6 @@
     "loggedOut": "로그아웃됨",
     "signedOut": "로그아웃됨",
     "signedOutDescription": "클라우드 동기화, 암호화된 프로필 및 팀 기능을 사용하려면 로그인하세요.",
-    "plan": "{{plan}} 요금제 · {{period}}",
     "teamSeat": "{{team}}의 {{role}} 시트",
     "teamSeatUnnamed": "팀의 {{role}} 시트",
     "refresh": "새로 고침",
@@ -3207,7 +3201,7 @@
       "goCookieBot": "쿠키 워밍업 봇 탐색",
       "goAgent": "ai mcp 어시스턴트 자동화",
       "goIntegrations": "api mcp rest 토큰 연동 자동화",
-      "goAccount": "계정 클라우드 로그인 구독 요금제 결제 팀 동기화",
+      "goAccount": "계정 클라우드 로그인 기기 동기화",
       "goSettings": "환경설정 옵션 테마 언어 소리 모양",
       "goTrash": "휴지통 삭제됨 복원",
       "createProfile": "새로 추가 프로필 브라우저 만들기",
@@ -3279,15 +3273,6 @@
       "grant": "액세스 허용",
       "requesting": "요청 중…"
     },
-    "license": {
-      "title": "라이선스",
-      "body": "mcBrowser는 오픈 소스이며 무료로 사용할 수 있습니다.",
-      "agree": "이해했습니다",
-      "personalTitle": "개인 사용",
-      "personalDesc": "영구적으로 무료입니다.",
-      "commercialTitle": "상업적 사용",
-      "commercialDesc": "2주간의 평가 기간 동안 무료입니다. 이후에는 유료 요금제가 필요하며, 이를 통해 프로젝트가 유지되고 발전할 수 있습니다."
-    },
     "progress": "설정 진행 상황"
   },
   "wayfernBlocked": {
@@ -3296,7 +3281,7 @@
   },
   "profileGenerationLimit": {
     "title": "프로필 한도에 도달했습니다",
-    "description": "현재 요금제의 새 프로필 한도에 도달했습니다. 곧 다시 만들 수 있습니다. 계정은 차단되지 않았습니다."
+    "description": "서비스가 사용 중입니다. 나중에 다시 시도하세요."
   },
   "wayfernConfigDialog": {
     "titleView": "핑거프린트 설정 보기 - {{name}} ({{browser}})",
@@ -3616,7 +3601,6 @@
     },
     "actionBar": {
       "enrol": "Cookie Bot에 등록",
-      "proRequired": "Cookie Bot에는 유료 요금제가 필요합니다",
       "noneEligible": "선택한 프로필 중 원격으로 예열할 수 있는 것이 없습니다"
     },
     "actions": {
@@ -3656,7 +3640,7 @@
       "other": "종료됨: {{reason}}"
     },
     "outcome": {
-      "notEntitled": "현재 요금제에 포함되어 있지 않습니다",
+      "notEntitled": "이 서비스를 사용할 수 없습니다.",
       "syncDisabled": "이 프로필은 클라우드 동기화가 꺼져 있습니다",
       "encryptedSync": "종단 간 암호화 동기화는 지원되지 않습니다",
       "proxyRequired": "프록시나 VPN이 연결되어 있지 않습니다",
@@ -3923,8 +3907,8 @@
       "signedOutTitle": "에이전트와 함께 작업하려면 로그인하세요",
       "signedOutBody": "에이전트는 mcBrowser 계정을 통해 McBrowser에 연결됩니다. 연결하려면 로그인하세요.",
       "signedOutAction": "계정 열기",
-      "planTitle": "현재 요금제에는 원격 제어가 포함되어 있지 않습니다",
-      "planBody": "자신의 에이전트를 연결하려면 원격 제어가 포함된 요금제가 필요합니다.",
+      "planTitle": "이 서비스를 사용할 수 없습니다.",
+      "planBody": "이 서비스를 사용할 수 없습니다.",
       "planAction": "계정 열기",
       "remoteOffTitle": "원격 제어가 꺼져 있습니다",
       "remoteOffBody": "에이전트는 원격 제어를 통해 McBrowser에 연결됩니다. 원격 제어를 켠 다음 에이전트에 McBrowser을 추가하세요.",
@@ -4099,7 +4083,7 @@
       "deleted": "레시피를 삭제했습니다",
       "deleteTitle": "{{name}}을(를) 삭제할까요?",
       "deleteDescription": "레시피는 모든 기기에서 삭제됩니다.",
-      "needsAutomation": "레시피는 브라우저를 열고 조작하므로 Pro 요금제 이상이 필요합니다. 에이전트는 계속해서 프로필, 프록시, 그룹을 관리할 수 있습니다.",
+      "needsAutomation": "이 서비스를 사용할 수 없습니다.",
       "runAria": "{{name}} 지금 실행",
       "runTitle": "{{name}} 실행",
       "runDescription": "mcBrowser 클라우드가 선택한 프로필에서 단계를 한 번 재생합니다.",
@@ -4118,7 +4102,7 @@
       "new": "새 일정",
       "empty": "아직 일정이 없습니다.",
       "needsRecipe": "먼저 레시피 탭에서 레시피를 만드세요. 일정은 레시피를 실행합니다.",
-      "needsPlan": "예약된 레시피는 일정에 따라 원격 플릿이나 이 컴퓨터에서 실행됩니다. Solo, Pro, Team, Enterprise에 포함됩니다.",
+      "needsPlan": "예약 기능을 사용할 수 없습니다.",
       "name": "이름",
       "namePlaceholder": "야간 점검",
       "recipe": "레시피",
@@ -4278,8 +4262,8 @@
         "minutes_other": "{{count}}분마다"
       },
       "paused": "일시 중지됨",
-      "pausedPlan": "일정이 일시 중지되었습니다. 일정을 사용하려면 유료 플랜이 필요합니다.",
-      "pausedResume": "플랜에 일정 기능이 없던 동안 일정이 일시 중지되었습니다."
+      "pausedPlan": "예약 기능을 사용할 수 없습니다.",
+      "pausedResume": "예약 기능을 사용할 수 없습니다."
     },
     "chat": {
       "chooseProfile": "프로필 선택",
@@ -4300,7 +4284,7 @@
       "replyPlaceholder": "답장(선택 사항)",
       "fresh": "에이전트가 이전 작업을 이어갈 수 없어 새로 시작합니다. 이전 메시지는 보지 못합니다.",
       "noCreditsTitle": "크레딧이 없습니다",
-      "noCreditsBody": "다음 기간이 되거나 크레딧을 구매할 때까지 에이전트가 멈춥니다.",
+      "noCreditsBody": "서비스가 사용 중입니다. 나중에 다시 시도하세요.",
       "worked_one": "{{count}}단계 완료",
       "worked_other": "{{count}}단계 완료",
       "groups": "그룹",
@@ -4322,7 +4306,7 @@
         "custom": "사용자 지정",
         "day": "요일",
         "at": "시간",
-        "needsPlan": "일정에는 유료 요금제가 필요합니다"
+        "needsPlan": "예약 기능을 사용할 수 없습니다."
       },
       "host": {
         "save": "새 루틴",
@@ -4946,7 +4930,7 @@
       "network": "네트워크",
       "privacy": "개인정보와 데이터",
       "connect": "연결",
-      "plan": "요금제에 포함",
+      "plan": "사용 가능한 기능",
       "agent": "에이전트"
     },
     "progress": "{{total}}개 중 {{read}}개 읽음",
@@ -5318,7 +5302,7 @@
   },
   "launchNotice": {
     "fingerprintEditsNotApplied": "{{name}}은(는) 사용자 지정 지문 변경 없이 실행됩니다",
-    "fingerprintEditsNeedPro": "변경 사항은 보관되며 활성 Pro 플랜에서 다시 적용됩니다."
+    "fingerprintEditsNeedPro": "설정은 이 프로필에 저장됩니다."
   },
   "ephemeralStorage": {
     "onDisk": "이 컴퓨터에서는 임시 프로필이 데이터를 디스크에 기록합니다. 브라우저를 닫으면 McBrowser이 데이터를 지웁니다. 데이터를 메모리에 유지하려면 WinFsp를 설치하세요.",

@@ -1264,12 +1264,12 @@ pub async fn clear_agent_activity() -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn show_profile_window(profile_id: String) -> Result<(), String> {
+pub async fn show_profile_window(app: tauri::AppHandle, profile_id: String) -> Result<(), String> {
   let profile = crate::profile::ProfileManager::instance()
     .find_profile(&profile_id)
     .map_err(|_| crate::backend_error("PROFILE_NOT_FOUND"))?;
   if crate::native_browser::supports(&profile.browser) {
-    return crate::native_browser::show_window(&profile).await;
+    return crate::native_browser::show_window(&app, &profile).await;
   }
   crate::mcp_server::McpServer::instance()
     .bring_profile_to_front(&profile_id)

@@ -1603,6 +1603,10 @@
     "cannotLaunchUnknown": "This profile was created on a different operating system and can't be launched here"
   },
   "profileInfo": {
+    "sessionSettings": {
+      "title": "Keep website sessions",
+      "description": "Open this address in the profile's browser window and select Continue where you left off to stay signed in after closing it."
+    },
     "title": "Profile details",
     "tabs": {
       "info": "Info",

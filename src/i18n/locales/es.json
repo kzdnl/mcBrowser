@@ -1614,6 +1614,10 @@
     "cannotLaunchUnknown": "Este perfil fue creado en otro sistema operativo y no se puede abrir aquí"
   },
   "profileInfo": {
+    "sessionSettings": {
+      "title": "Mantener las sesiones de los sitios",
+      "description": "Abre esta dirección en la ventana del navegador del perfil y elige «Continuar donde lo dejaste» para conservar las sesiones al cerrarla."
+    },
     "title": "Detalles del perfil",
     "tabs": {
       "info": "Info",

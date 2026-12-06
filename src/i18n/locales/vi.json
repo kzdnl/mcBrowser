@@ -1603,6 +1603,10 @@
     "cannotLaunchUnknown": "Profile này được tạo trên một hệ điều hành khác và không thể khởi chạy ở đây"
   },
   "profileInfo": {
+    "sessionSettings": {
+      "title": "Duy trì đăng nhập trên trang web",
+      "description": "Mở địa chỉ này trong cửa sổ trình duyệt của hồ sơ rồi chọn “Tiếp tục từ nơi bạn đã dừng lại” để duy trì đăng nhập sau khi đóng."
+    },
     "title": "Chi tiết profile",
     "tabs": {
       "info": "Thông tin",

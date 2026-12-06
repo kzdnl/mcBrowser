@@ -1603,6 +1603,10 @@
     "cannotLaunchUnknown": "Bu profil başka bir işletim sisteminde oluşturuldu ve burada başlatılamaz"
   },
   "profileInfo": {
+    "sessionSettings": {
+      "title": "Site oturumlarını açık tut",
+      "description": "Bu adresi profilin tarayıcı penceresinde açın ve kapattıktan sonra oturumları korumak için “Kaldığınız yerden devam edin” seçeneğini belirleyin."
+    },
     "title": "Profil ayrıntıları",
     "tabs": {
       "info": "Bilgi",

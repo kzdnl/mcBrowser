@@ -1603,6 +1603,10 @@
     "cannotLaunchUnknown": "Dieses Profil wurde auf einem anderen Betriebssystem erstellt und kann hier nicht gestartet werden"
   },
   "profileInfo": {
+    "sessionSettings": {
+      "title": "Angemeldet bleiben",
+      "description": "Öffne diese Adresse im Browserfenster des Profils und wähle „Dort weitermachen, wo du aufgehört hast“. Das erhält die Anmeldungen beim Schließen."
+    },
     "title": "Profildetails",
     "tabs": {
       "info": "Info",

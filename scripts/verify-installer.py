@@ -10,7 +10,6 @@ from pathlib import Path
 import plistlib
 import queue
 import shutil
-import sqlite3
 import struct
 import subprocess
 import sys
@@ -45,26 +44,31 @@ def installed_chrome():
     return next((home / binary for home in homes if (home / binary).is_file()), None)
 
 
-def chromium_cookie_digest(profile):
-    cookies = profile / "Default/Network/Cookies"
-    if not cookies.is_file():
-        cookies = profile / "Default/Cookies"
-    if not cookies.is_file():
-        return None
-    try:
-        with sqlite3.connect(cookies.as_uri() + "?mode=ro", uri=True, timeout=1) as db:
-            row = db.execute("SELECT encrypted_value FROM cookies WHERE name = 'mcqa' AND is_persistent = 1").fetchone()
-        return hashlib.sha256(row[0]).hexdigest() if row and row[0] else None
-    except sqlite3.OperationalError:
-        return None
-
-
 def windows_cookie_key_written(profile):
     try:
         keys = json.loads((profile / "Local State").read_bytes()).get("os_crypt", {})
         return bool(keys.get("encrypted_key") or keys.get("app_bound_encrypted_key"))
     except (FileNotFoundError, PermissionError, json.JSONDecodeError):
         return False
+
+
+def enable_test_session_restore(browser, profile):
+    # This browser owns only a disposable installer-test profile. Enable the
+    # native setting through its settings page so it writes its own protected pref.
+    helper = Path(__file__).with_name("verify-windows-session-setting.mjs")
+    process = subprocess.Popen([
+        browser, f"--user-data-dir={profile}", "--no-first-run",
+        "--no-default-browser-check", "--disable-background-mode",
+        "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "about:blank",
+    ])
+    try:
+        subprocess.run(["node", helper, profile], check=True, timeout=30)
+    finally:
+        subprocess.run(["taskkill", "/PID", str(process.pid)], check=True, capture_output=True, timeout=10)
+        process.wait(timeout=20)
+    prefs = json.loads((profile / "Default/Secure Preferences").read_bytes())
+    if prefs.get("session", {}).get("restore_on_startup") != 1:
+        raise RuntimeError("The test browser did not save its session restore setting")
 
 
 @contextmanager
@@ -128,12 +132,7 @@ def verify_profile_windows(executable, root, engine, installed=None):
         history = "Default/History"
     ids = [str(uuid.uuid4()), str(uuid.uuid4())]
     reports = queue.Queue()
-    # Standalone Chrome and Chromium on the hosted Windows desktop retain
-    # encrypted loopback cookies that a new process may not send. The test
-    # still requires isolation and preservation of the actual cookie record.
     windows_chromium = sys.platform == "win32" and not firefox
-    encrypted_cookies = {}
-    cookies_unavailable = set()
 
     class TestSite(http.server.BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -142,11 +141,18 @@ def verify_profile_windows(executable, root, engine, installed=None):
         def do_GET(self):
             path = self.path.strip("/").split("/")
             if len(path) == 3 and path[0] == "result":
-                reports.put((path[1], path[2], self.headers.get("User-Agent", "")))
+                marker, outcome = path[1:]
+                if outcome in ("write", "read") and outcome == self.server.active_stage:
+                    cookies = self.headers.get("Cookie", "").split("; ")
+                    if f"mcqa={marker}" not in cookies:
+                        outcome = "persistent-cookie-header"
+                    elif windows_chromium and f"mcqa-session={marker}" not in cookies:
+                        outcome = "session-cookie-header"
+                reports.put((marker, outcome, self.headers.get("User-Agent", "")))
                 self.send_response(204)
                 self.end_headers()
                 return
-            if len(path) != 2 or path[0] not in ids or path[1] not in ("write", "read"):
+            if len(path) != 2 or path[0] not in ids or path[1] not in ("prepare", "write", "read"):
                 self.send_error(404)
                 return
             marker, step = path
@@ -154,6 +160,13 @@ def verify_profile_windows(executable, root, engine, installed=None):
             if step != self.server.active_stage:
                 self.send_response(204)
                 self.end_headers()
+                return
+            if step == "prepare":
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(f"""<!doctype html><script>fetch('/result/{marker}/prepare');</script>""".encode())
                 return
             # The fixture contains synthetic markers only. Both profiles share an origin.
             html = f"""<!doctype html><meta charset="utf-8"><title>mcBrowser profile check</title>
@@ -164,9 +177,8 @@ def verify_profile_windows(executable, root, engine, installed=None):
             const cookie = readCookie();
             const local = readLocal();
             const writing = '{step}' === 'write';
-            const cookieUnavailable = {str(windows_chromium).lower()} && !writing && !cookie;
             const failures = [];
-            if (!cookieUnavailable && (writing ? cookie : cookie !== 'mcqa=' + marker)) failures.push('cookie');
+            if (writing ? cookie : cookie !== 'mcqa=' + marker) failures.push('cookie');
             if (writing ? local : local !== marker) failures.push('localStorage');
             if (writing && !failures.length) {{
               document.cookie = 'mcqa=' + marker + '; Path=/; Max-Age=86400';
@@ -188,12 +200,14 @@ def verify_profile_windows(executable, root, engine, installed=None):
               }};
               tx.oncomplete = () => {{
                 db.result.close();
-                report(failures.join('+') || (cookieUnavailable ? 'cookie-unavailable' : '{step}'));
+                report(failures.join('+') || '{step}');
               }};
               tx.onabort = () => report('indexeddb-abort');
             }};
             </script>""".encode()
             self.send_response(200)
+            if windows_chromium and step == "write":
+                self.send_header("Set-Cookie", f"mcqa-session={marker}; Path=/; HttpOnly; SameSite=Lax")
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(html)))
@@ -228,7 +242,8 @@ def verify_profile_windows(executable, root, engine, installed=None):
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            for stage in ("write", "read"):
+            stages = ("prepare", "write", "read") if windows_chromium else ("write", "read")
+            for stage in stages:
                 server.active_stage = stage
                 for ident in ids:
                     directory = profiles / ident
@@ -250,11 +265,8 @@ def verify_profile_windows(executable, root, engine, installed=None):
                             ident, value, agent = reports.get(timeout=1)
                         except queue.Empty:
                             continue
-                        persisted_only = windows_chromium and stage == "read" and value == "cookie-unavailable"
-                        if ua not in agent or (value != stage and not persisted_only):
+                        if ua not in agent or value != stage:
                             raise RuntimeError(f"{engine} check failed at {stage}: {value}, expected browser={ua in agent}")
-                        if persisted_only:
-                            cookies_unavailable.add(ident)
                         waiting.discard(ident)
                     if waiting:
                         raise TimeoutError(f"{engine} did not open {len(waiting)} profile(s) at {stage}")
@@ -306,22 +318,6 @@ def verify_profile_windows(executable, root, engine, installed=None):
                         profile = profiles / ident / "profile"
                         if not (profile / history).is_file():
                             raise RuntimeError("Browser history is missing from its own profile")
-                    check = ids if stage == "write" and not firefox else cookies_unavailable
-                    if check:
-                        deadline = time.monotonic() + 15
-                        saved = {}
-                        while len(saved) != len(check):
-                            for ident in check:
-                                if ident not in saved and (digest := chromium_cookie_digest(profiles / ident / "profile")):
-                                    saved[ident] = digest
-                            if time.monotonic() >= deadline:
-                                raise RuntimeError(f"{engine} did not persist both encrypted test cookies")
-                            if len(saved) != len(check):
-                                time.sleep(0.5)
-                        if stage == "write":
-                            encrypted_cookies.update(saved)
-                        elif any(encrypted_cookies[ident] != saved[ident] for ident in check):
-                            raise RuntimeError(f"{engine} changed an encrypted cookie while it was unavailable to the page")
                 finally:
                     close_windows()
                     app.terminate()
@@ -330,11 +326,12 @@ def verify_profile_windows(executable, root, engine, installed=None):
                     except subprocess.TimeoutExpired:
                         app.kill()
                         app.wait()
+                if stage == "prepare":
+                    for ident in ids:
+                        enable_test_session_restore(browser_dir / binary, profiles / ident / "profile")
         finally:
             server.shutdown()
     print(f"Verified two {engine} profiles isolated and persisted cookies, localStorage and IndexedDB across restarts.", flush=True)
-    if cookies_unavailable:
-        print(f"{engine} preserved the encrypted cookie records for {len(cookies_unavailable)} profiles without returning those cookies to the Windows fixture after reopening.", flush=True)
 
 
 def start_and_check(executable, scratch):
@@ -416,7 +413,10 @@ def start_and_check(executable, scratch):
 
     for engine in ("firefox", "chromium"):
         verify_profile_windows(executable, root, engine)
-    if chrome := installed_chrome():
+    chrome = installed_chrome()
+    if sys.platform == "win32" and not chrome:
+        raise RuntimeError("Windows acceptance requires the installed Google Chrome")
+    if chrome:
         verify_profile_windows(executable, root, "chrome", chrome)
 
 

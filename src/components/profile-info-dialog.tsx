@@ -116,6 +116,7 @@ import { translateBackendError } from "@/lib/backend-errors";
 import { getProfileIcon, getProfileNativeOs } from "@/lib/browser-utils";
 import { linesFromText } from "@/lib/lines";
 import { MOTION_DURATION, MOTION_EASE_OUT, MOTION_SPRING } from "@/lib/motion";
+import { getCurrentOS } from "@/lib/platform";
 import { rotateProxyIps } from "@/lib/proxy-rotation";
 import { formatDuration, formatTimeAgo } from "@/lib/relative-time";
 import type { RemoteHandoffState } from "@/lib/remote-sessions";
@@ -1050,6 +1051,10 @@ function ProfileInfoLayout({
   // being broken or the plan lacking the feature. Keep them listed and explain.
   const isEphemeral = profile.ephemeral === true;
   const isWayfernProfile = profile.browser === "wayfern";
+  const showSessionSettings =
+    getCurrentOS() === "windows" &&
+    !isEphemeral &&
+    (profile.browser === "chrome" || profile.browser === "chromium");
 
   const deleteAction = findAction("delete");
   const fingerprintAction = findAction("fingerprint");
@@ -1345,6 +1350,41 @@ function ProfileInfoLayout({
                 />
                 {!isEphemeral && (
                   <SiteStoragePanel profile={profile} isRunning={isRunning} />
+                )}
+                {showSessionSettings && (
+                  <div className="flex items-start gap-3 rounded-lg bg-foreground/5 px-3 py-2">
+                    <LuCookie className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium">
+                        {t("profileInfo.sessionSettings.title")}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {t("profileInfo.sessionSettings.description")}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="-ml-2 mt-1"
+                        aria-label={`${t("common.aria.copy")} chrome://settings/onStartup`}
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(
+                              "chrome://settings/onStartup",
+                            );
+                            showSuccessToast(t("toasts.success.copied"));
+                          } catch {
+                            showErrorToast(t("toasts.error.copyFailed"));
+                          }
+                        }}
+                      >
+                        <LuCopy className="size-3.5" />
+                        <span className="font-mono text-xs">
+                          chrome://settings/onStartup
+                        </span>
+                      </Button>
+                    </div>
+                  </div>
                 )}
 
                 {/* ID */}

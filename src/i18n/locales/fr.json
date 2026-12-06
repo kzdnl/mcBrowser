@@ -1614,6 +1614,10 @@
     "cannotLaunchUnknown": "Ce profil a été créé sur un autre système d'exploitation et ne peut pas être lancé ici"
   },
   "profileInfo": {
+    "sessionSettings": {
+      "title": "Conserver les connexions aux sites",
+      "description": "Ouvrez cette adresse dans la fenêtre du navigateur du profil et sélectionnez « Reprendre là où vous en étiez » pour rester connecté après la fermeture."
+    },
     "title": "Détails du profil",
     "tabs": {
       "info": "Info",

@@ -1603,6 +1603,10 @@
     "cannotLaunchUnknown": "此配置文件在其他操作系统上创建，无法在此启动"
   },
   "profileInfo": {
+    "sessionSettings": {
+      "title": "保留网站登录状态",
+      "description": "在此配置文件的浏览器窗口中打开此地址，然后选择“继续浏览上次打开的网页”，关闭后即可保留登录状态。"
+    },
     "title": "配置文件详情",
     "tabs": {
       "info": "信息",

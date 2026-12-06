@@ -5,6 +5,9 @@ from pathlib import Path
 import queue
 import runpy
 import subprocess
+import shutil
+import sqlite3
+from contextlib import closing
 import tempfile
 import threading
 import time
@@ -48,22 +51,51 @@ def check(browser, base, name, mode, server):
     state.mkdir()
     args = [browser, f"--user-data-dir={state}", "--no-first-run",
             "--no-default-browser-check", "--disable-background-mode"]
-    if mode == "empty-pref":
-        default = state / "Default"
-        default.mkdir()
-        (default / "Preferences").write_text("{}")
-    elif mode == "headless":
-        prime = subprocess.run([*args, "--headless", "--dump-dom", "about:blank"],
-                               capture_output=True, timeout=16)
-        print(name, "initialized browser", prime.returncode, flush=True)
-        assert prime.returncode == 0 and (state / "Default/Preferences").is_file()
+    if mode == "preference":
+        p = subprocess.Popen([*args, "chrome://settings/onStartup"])
+        command = r"""
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+for ($n=0; $n -lt 12; $n++) {
+    $win=(Get-Process -Id $env:QA_PID).MainWindowHandle
+    if ($win) {
+        $root=[System.Windows.Automation.AutomationElement]::FromHandle($win)
+        $condition=[System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::RadioButton)
+        $matches=$root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        foreach ($radio in $matches) {
+            Write-Output $radio.Current.Name
+            if ($radio.Current.Name -match 'Continue where you left off') {
+                $pattern=$null
+                if ($radio.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$pattern)) {
+                    $pattern.Select()
+                } elseif ($radio.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
+                    $pattern.Invoke()
+                } else { throw 'No selection action' }
+                exit 0
+            }
+        }
+    }
+    Start-Sleep -Seconds 1
+}
+exit 2
+"""
+        try:
+            subprocess.run(["powershell", "-NoProfile", "-Command", command], check=True, timeout=30,
+                           env={**os.environ, "QA_PID": str(p.pid)})
+            time.sleep(2)
+        finally:
+            subprocess.run(["taskkill", "/PID", str(p.pid)], capture_output=True, timeout=10)
+            p.wait(timeout=12)
+        for label in ("Preferences", "Secure Preferences"):
+            path = state / "Default" / label
+            if path.exists():
+                print(name, label, "restore", json.loads(path.read_bytes()).get("session", {}).get("restore_on_startup"), flush=True)
     else:
-        priming = subprocess.Popen([*args, "about:blank"])
-        time.sleep(3)
-        subprocess.run(["taskkill", "/PID", str(priming.pid)], check=True, capture_output=True, timeout=10)
-        priming.wait(timeout=15)
-        assert (state / "Default/Preferences").is_file()
-    args.append("--restore-last-session")
+        subprocess.run([*args, "--headless", "--dump-dom", "about:blank"],
+                       capture_output=True, timeout=18, check=True)
+        args.append("--restore-last-session")
     for step in ("write", "read"):
         server.stages = ("write", "probe") if step == "write" else ("read",)
         log = base / f"{name}-{step}.json"
@@ -83,6 +115,14 @@ def check(browser, base, name, mode, server):
                 p.terminate()
                 p.wait(timeout=10)
                 raise
+            database = state / "Default/Network/Cookies"
+            snapshot = base / f"{name}-{step}.sqlite"
+            if database.is_file():
+                shutil.copyfile(database, snapshot)
+                with closing(sqlite3.connect(snapshot.as_uri() + "?mode=ro", uri=True)) as db:
+                    print(name, step, "synthetic rows", db.execute(
+                        "SELECT name, is_persistent, length(encrypted_value) FROM cookies WHERE name IN ('persistent','session')"
+                    ).fetchall(), flush=True)
             if log.is_file():
                 capture = json.loads(log.read_bytes())
                 kinds = {v: k for k, v in capture["constants"]["logEventTypes"].items()}
@@ -109,7 +149,7 @@ with tempfile.TemporaryDirectory(prefix="mcbrowser-cookie-diag-", ignore_cleanup
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             for browser, name in ((chromium, "chromium"), (chrome, "chrome")):
-                for mode in ("empty-pref", "primed-window", "headless"):
+                for mode in ("flag", "preference"):
                     try:
                         check(browser, root, f"{name}-{mode}", mode, server)
                     except (AssertionError, subprocess.SubprocessError, queue.Empty) as error:

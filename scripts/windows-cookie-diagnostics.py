@@ -43,12 +43,22 @@ class Fixture(http.server.BaseHTTPRequestHandler):
             results.put((marker, stage, (f"persistent={marker}" in incoming, f"session={marker}" in incoming)))
 
 
-def check(browser, base, name, restore, server):
+def check(browser, base, name, mode, server):
     state = base / name
     state.mkdir()
     args = [browser, f"--user-data-dir={state}", "--no-first-run",
             "--no-default-browser-check", "--disable-background-mode"]
-    if restore:
+    if mode == "pref":
+        default = state / "Default"
+        default.mkdir()
+        (default / "Preferences").write_text(json.dumps({"session": {"restore_on_startup": 1}}))
+    if mode == "primed-flag":
+        server.stages = ()
+        priming = subprocess.Popen([*args, "about:blank"])
+        time.sleep(3)
+        subprocess.run(["taskkill", "/PID", str(priming.pid)], check=True, capture_output=True, timeout=10)
+        priming.wait(timeout=15)
+        assert (state / "Default/Preferences").is_file()
         args.append("--restore-last-session")
     for step in ("write", "read"):
         server.stages = ("write", "probe") if step == "write" else ("read",)
@@ -58,8 +68,8 @@ def check(browser, base, name, restore, server):
             marker, observed, carries = results.get(timeout=35)
             assert marker == name and observed == ("probe" if step == "write" else step), (marker, observed)
             print(name, step, "persistent/session cookie sent", carries, flush=True)
-            if step == "write":
-                assert all(carries)
+            if step == "write" or mode == "pref":
+                assert all(carries), (name, step, carries)
                 time.sleep(3)
         finally:
             subprocess.run(["taskkill", "/PID", str(p.pid)], capture_output=True, timeout=10)
@@ -95,7 +105,7 @@ with tempfile.TemporaryDirectory(prefix="mcbrowser-cookie-diag-", ignore_cleanup
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             for browser, name in ((chromium, "chromium"), (chrome, "chrome")):
-                for restore in (False, True):
-                    check(browser, root, f"{name}-{restore}", restore, server)
+                for mode in ("pref", "primed-flag"):
+                    check(browser, root, f"{name}-{mode}", mode, server)
         finally:
             server.shutdown()

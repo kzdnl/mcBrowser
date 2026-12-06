@@ -14,15 +14,5 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Test the signed 0.38.0 installer without an extra database connection
-        id: baseline
-        continue-on-error: true
-        shell: pwsh
-        env:
-          MCBROWSER_VERIFY_OFFLINE: '1'
-        run: |
-          python -c "import runpy, os; from pathlib import Path; runpy.run_path('scripts/verify-published-update.py')['release']('0.38.0', Path(os.environ['RUNNER_TEMP']))"
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python scripts/verify-installer.py "$env:RUNNER_TEMP/0.38.0/mcBrowser_0.38.0_x64-setup.exe"
       - name: Compare stock browser close and session restoration
         run: python scripts/windows-cookie-diagnostics.py

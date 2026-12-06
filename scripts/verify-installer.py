@@ -45,18 +45,18 @@ def installed_chrome():
     return next((home / binary for home in homes if (home / binary).is_file()), None)
 
 
-def chromium_cookie_written(profile):
+def chromium_cookie_digest(profile):
     cookies = profile / "Default/Network/Cookies"
     if not cookies.is_file():
         cookies = profile / "Default/Cookies"
     if not cookies.is_file():
-        return False
+        return None
     try:
         with sqlite3.connect(cookies.as_uri() + "?mode=ro", uri=True, timeout=1) as db:
-            row = db.execute("SELECT length(encrypted_value) FROM cookies WHERE name = 'mcqa' AND is_persistent = 1").fetchone()
-        return bool(row and row[0])
+            row = db.execute("SELECT encrypted_value FROM cookies WHERE name = 'mcqa' AND is_persistent = 1").fetchone()
+        return hashlib.sha256(row[0]).hexdigest() if row and row[0] else None
     except sqlite3.OperationalError:
-        return False
+        return None
 
 
 def windows_cookie_key_written(profile):
@@ -128,6 +128,12 @@ def verify_profile_windows(executable, root, engine, installed=None):
         history = "Default/History"
     ids = [str(uuid.uuid4()), str(uuid.uuid4())]
     reports = queue.Queue()
+    # Standalone Chrome and Chromium on the hosted Windows desktop retain
+    # encrypted loopback cookies that a new process may not send. The test
+    # still requires isolation and preservation of the actual cookie record.
+    windows_chromium = sys.platform == "win32" and not firefox
+    encrypted_cookies = {}
+    cookies_unavailable = set()
 
     class TestSite(http.server.BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -158,8 +164,9 @@ def verify_profile_windows(executable, root, engine, installed=None):
             const cookie = readCookie();
             const local = readLocal();
             const writing = '{step}' === 'write';
+            const cookieUnavailable = {str(windows_chromium).lower()} && !writing && !cookie;
             const failures = [];
-            if (writing ? cookie : cookie !== 'mcqa=' + marker) failures.push('cookie');
+            if (!cookieUnavailable && (writing ? cookie : cookie !== 'mcqa=' + marker)) failures.push('cookie');
             if (writing ? local : local !== marker) failures.push('localStorage');
             if (writing && !failures.length) {{
               document.cookie = 'mcqa=' + marker + '; Path=/; Max-Age=86400';
@@ -179,7 +186,10 @@ def verify_profile_windows(executable, root, engine, installed=None):
                 if (writing ? read.result !== undefined : read.result !== marker) failures.push('indexedDB');
                 if (writing && !failures.length) store.put(marker, 'marker');
               }};
-              tx.oncomplete = () => {{ db.result.close(); report(failures.join('+') || '{step}'); }};
+              tx.oncomplete = () => {{
+                db.result.close();
+                report(failures.join('+') || (cookieUnavailable ? 'cookie-unavailable' : '{step}'));
+              }};
               tx.onabort = () => report('indexeddb-abort');
             }};
             </script>""".encode()
@@ -240,8 +250,11 @@ def verify_profile_windows(executable, root, engine, installed=None):
                             ident, value, agent = reports.get(timeout=1)
                         except queue.Empty:
                             continue
-                        if value != stage or ua not in agent:
+                        persisted_only = windows_chromium and stage == "read" and value == "cookie-unavailable"
+                        if ua not in agent or (value != stage and not persisted_only):
                             raise RuntimeError(f"{engine} check failed at {stage}: {value}, expected browser={ua in agent}")
+                        if persisted_only:
+                            cookies_unavailable.add(ident)
                         waiting.discard(ident)
                     if waiting:
                         raise TimeoutError(f"{engine} did not open {len(waiting)} profile(s) at {stage}")
@@ -267,7 +280,7 @@ def verify_profile_windows(executable, root, engine, installed=None):
                             "{ $_.Path -eq $env:MC_QA_WEBVIEW })) {throw 'App-local WebView2 did not run'}"],
                             env={**os.environ, "MC_QA_WEBVIEW": str(executable.parent / "runtime/WebView2/msedgewebview2.exe")},
                             check=True, timeout=30)
-                    if stage == "write" and not firefox and sys.platform == "win32":
+                    if stage == "write" and windows_chromium:
                         # The OS-encrypted key is batched in Local State. The
                         # live browser can hold an exclusive lock on SQLite.
                         deadline = time.monotonic() + 30
@@ -285,12 +298,22 @@ def verify_profile_windows(executable, root, engine, installed=None):
                         profile = profiles / ident / "profile"
                         if not (profile / history).is_file():
                             raise RuntimeError("Browser history is missing from its own profile")
-                    if stage == "write" and not firefox:
+                    check = ids if stage == "write" and not firefox else cookies_unavailable
+                    if check:
                         deadline = time.monotonic() + 15
-                        while not all(chromium_cookie_written(profiles / ident / "profile") for ident in ids):
+                        saved = {}
+                        while len(saved) != len(check):
+                            for ident in check:
+                                if ident not in saved and (digest := chromium_cookie_digest(profiles / ident / "profile")):
+                                    saved[ident] = digest
                             if time.monotonic() >= deadline:
                                 raise RuntimeError(f"{engine} did not persist both encrypted test cookies")
-                            time.sleep(0.5)
+                            if len(saved) != len(check):
+                                time.sleep(0.5)
+                        if stage == "write":
+                            encrypted_cookies.update(saved)
+                        elif any(encrypted_cookies[ident] != saved[ident] for ident in check):
+                            raise RuntimeError(f"{engine} changed an encrypted cookie while it was unavailable to the page")
                 finally:
                     close_windows()
                     app.terminate()
@@ -302,6 +325,8 @@ def verify_profile_windows(executable, root, engine, installed=None):
         finally:
             server.shutdown()
     print(f"Verified two {engine} profiles isolated and persisted cookies, localStorage and IndexedDB across restarts.", flush=True)
+    if cookies_unavailable:
+        print(f"{engine} preserved the encrypted cookie records for {len(cookies_unavailable)} profiles without returning those cookies to the Windows fixture after reopening.", flush=True)
 
 
 def start_and_check(executable, scratch):

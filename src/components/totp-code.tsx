@@ -1,8 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { LuTrash2 } from "react-icons/lu";
 import { DeleteConfirmationDialog } from "@/components/delete-confirmation-dialog";
+import { AnimatedSwitch } from "@/components/ui/animated-switch";
 import { Button } from "@/components/ui/button";
 import { CopyToClipboard } from "@/components/ui/copy-to-clipboard";
 import {
@@ -166,14 +168,22 @@ export function TotpToolDialog({
   );
 }
 
-/** The profile's saved 2FA keys, shown as live codes. */
-export function ProfileTotpSection({
-  profileId,
-  isDisabled,
-}: {
+interface ProfileTotpProps {
   profileId: string;
   isDisabled?: boolean;
-}) {
+}
+
+interface TotpSync {
+  enabled: boolean;
+  available: boolean;
+}
+
+/** Reset codes, pending confirmation and pasted keys before rendering another profile. */
+export function ProfileTotpSection(props: ProfileTotpProps) {
+  return <ProfileTotpPanel key={props.profileId} {...props} />;
+}
+
+function ProfileTotpPanel({ profileId, isDisabled }: ProfileTotpProps) {
   const { t } = useTranslation();
   const now = useNow();
   const [entries, setEntries] = React.useState<TotpEntry[]>([]);
@@ -185,33 +195,85 @@ export function ProfileTotpSection({
   const [isAdding, setIsAdding] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [deleting, setDeleting] = React.useState<TotpEntry | null>(null);
+  const [sync, setSync] = React.useState<TotpSync | null>(null);
+  const [syncError, setSyncError] = React.useState(false);
+  const [savingSync, setSavingSync] = React.useState(false);
+  const switchId = React.useId();
+  const syncRead = React.useRef(0);
+  const listRead = React.useRef(0);
+
+  const loadSync = React.useCallback(async () => {
+    const request = ++syncRead.current;
+    try {
+      const state = await invoke<TotpSync>("get_profile_totp_sync", {
+        profileId,
+      });
+      if (request !== syncRead.current) return;
+      setSync(state);
+      setSyncError(false);
+    } catch {
+      if (request === syncRead.current) setSyncError(true);
+    }
+  }, [profileId]);
+
+  const toggleSync = async (enabled: boolean) => {
+    if (!sync || savingSync || isDisabled || (enabled && !sync.available))
+      return;
+    setSavingSync(true);
+    setSyncError(false);
+    try {
+      await invoke("set_profile_totp_sync", { profileId, enabled });
+      ++syncRead.current;
+      setSync((state) => state && { ...state, enabled });
+    } catch {
+      setSyncError(true);
+    } finally {
+      setSavingSync(false);
+    }
+  };
 
   const load = React.useCallback(async () => {
+    const request = ++listRead.current;
     try {
       const [nextEntries, nextCodes] = await Promise.all([
         invoke<TotpEntry[]>("list_profile_totp", { profileId }),
         invoke<TotpEntryCode[]>("get_profile_totp_codes", { profileId }),
       ]);
+      if (request !== listRead.current) return;
       setEntries(nextEntries);
       setCodes(new Map(nextCodes.map((code) => [code.id, code])));
     } catch (err) {
+      if (request !== listRead.current) return;
+      setEntries([]);
+      setCodes(new Map());
       setError(translateBackendError(t, err));
     }
   }, [profileId, t]);
 
   React.useEffect(() => {
+    const stops = [
+      listen<string>("profile-totp-changed", ({ payload }) => {
+        if (payload !== profileId) return;
+        void load();
+        void loadSync();
+      }),
+      listen("cloud-auth-changed", loadSync),
+      listen("sync-password-changed", loadSync),
+    ];
     void load();
-  }, [load]);
+    void loadSync();
+    return () => {
+      for (const stop of stops) void stop.then((unlisten) => unlisten());
+    };
+  }, [profileId, load, loadSync]);
 
   const anyExpired = [...codes.values()].some(
     (code) => now >= code.valid_until,
   );
   React.useEffect(() => {
     if (!anyExpired) return;
-    void invoke<TotpEntryCode[]>("get_profile_totp_codes", { profileId })
-      .then((next) => setCodes(new Map(next.map((code) => [code.id, code]))))
-      .catch(() => {});
-  }, [anyExpired, profileId]);
+    void load();
+  }, [anyExpired, load]);
 
   const add = async () => {
     setIsAdding(true);
@@ -248,6 +310,46 @@ export function ProfileTotpSection({
       <p className="text-xs text-muted-foreground">
         {t("totp.sectionDescription")}
       </p>
+      <div className="flex flex-col gap-1.5 rounded-lg bg-foreground/5 p-3">
+        <div className="flex items-center justify-between gap-3">
+          <Label htmlFor={switchId}>{t("totp.syncLabel")}</Label>
+          <AnimatedSwitch
+            id={switchId}
+            checked={sync?.enabled ?? false}
+            disabled={
+              isDisabled || savingSync || (!sync?.enabled && !sync?.available)
+            }
+            aria-busy={savingSync}
+            aria-describedby={`${switchId}-help`}
+            onCheckedChange={(enabled) => void toggleSync(enabled)}
+          />
+        </div>
+        <div
+          id={`${switchId}-help`}
+          className="space-y-1 text-xs text-muted-foreground"
+        >
+          {sync && (sync.available || sync.enabled) && (
+            <p>{t("totp.syncHelp")}</p>
+          )}
+          {sync && !sync.available && <p>{t("totp.syncUnavailable")}</p>}
+          {!sync && !syncError && <p>{t("common.buttons.loading")}</p>}
+        </div>
+        {syncError && (
+          <div className="flex items-center justify-between gap-2">
+            <p role="alert" className="text-xs text-destructive-text">
+              {t("totp.syncError")}
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="subtle"
+              onClick={() => void loadSync()}
+            >
+              {t("common.buttons.retry")}
+            </Button>
+          </div>
+        )}
+      </div>
       {entries.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("totp.empty")}</p>
       ) : (
@@ -280,7 +382,9 @@ export function ProfileTotpSection({
                     <LuTrash2 className="size-3.5" />
                   </Button>
                 </div>
-                {code && <CodeView code={code} now={now} />}
+                {code && code.valid_until > now && (
+                  <CodeView code={code} now={now} />
+                )}
               </li>
             );
           })}

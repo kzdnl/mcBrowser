@@ -577,6 +577,7 @@ pub async fn import_profile_archive(
     config.sanitize_launch_args().await;
   }
 
+  let enrollment = super::origin::Enrollment::current().await;
   blocking(move || {
     let archive_path = Path::new(&path);
     let manager = crate::profile::ProfileManager::instance();
@@ -596,11 +597,12 @@ pub async fn import_profile_archive(
       }
     }
 
-    manager.save_profile(&profile).map_err(|e| {
-      let _ = fs::remove_dir_all(data_dir.parent().unwrap_or(&data_dir));
-      import_err(format!("could not save it: {e}"))
-    })?;
-    crate::profile::origin::record(&profile.id, crate::profile::origin::Origin::Imported);
+    manager
+      .save_new_profile(&mut profile, super::origin::Origin::Imported, enrollment)
+      .map_err(|e| {
+        let _ = fs::remove_dir_all(data_dir.parent().unwrap_or(&data_dir));
+        import_err(format!("could not save it: {e}"))
+      })?;
     let _ = crate::events::emit("profiles-changed", serde_json::json!({}));
     Ok(profile)
   })

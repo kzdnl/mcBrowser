@@ -1,18 +1,20 @@
 //! The 2FA keys of the accounts a profile signs in to.
 //!
-//! Device-only on purpose: one file per profile, sealed with this
-//! installation's vault key. The keys are never synced, never part of a
-//! profile export, and never reachable over REST or MCP. Only the codes leave
-//! this module, and only to the app's own window.
+//! Keys stay under the installation vault outside profile exports. Only
+//! explicitly enrolled devices can exchange a separate encrypted key set.
+pub(crate) mod cloud;
+pub(crate) use cloud::{refresh_enabled, sync_if_enabled};
+
+use std::sync::Mutex;
+static EDIT: Mutex<()> = Mutex::new(());
 
 use crate::totp::{TotpCode, TotpKey};
 use serde::{Deserialize, Serialize};
 
 const HEADER: &[u8; 5] = b"DBTFA";
-const MAX_ENTRIES: usize = 50;
 const MAX_LABEL_CHARS: usize = 60;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct StoredEntry {
   id: String,
   label: String,
@@ -56,10 +58,18 @@ fn file_for(profile_id: &str) -> Result<std::path::PathBuf, String> {
 }
 
 fn read(profile_id: &str) -> Result<Vec<StoredEntry>, String> {
-  match crate::vault::open(&file_for(profile_id)?, &magic())? {
-    None => Ok(Vec::new()),
-    Some(json) => serde_json::from_str(&json).map_err(|e| format!("2FA keys are unreadable: {e}")),
+  let file = file_for(profile_id)?;
+  if !file.try_exists().map_err(|_| cloud::failed())? {
+    return Ok(Vec::new());
   }
+  let json = crate::vault::open(&file, &magic())?.ok_or_else(cloud::failed)?;
+  let mut entries: Vec<StoredEntry> = serde_json::from_str(&json).map_err(|_| cloud::failed())?;
+  // A crash between recording an offline deletion and rewriting the legacy
+  // file must not re-enable a key on the next launch.
+  if let Some(state) = cloud::load(profile_id)? {
+    entries.retain(|entry| !state.removed.contains(&entry.id));
+  }
+  Ok(entries)
 }
 
 fn write(profile_id: &str, entries: &[StoredEntry]) -> Result<(), String> {
@@ -88,17 +98,10 @@ fn view(entry: &StoredEntry) -> TotpEntry {
   }
 }
 
-fn ensure_profile(profile_id: &str) -> Result<(), String> {
-  let exists = crate::profile::ProfileManager::instance()
-    .list_profiles()
-    .map_err(|e| crate::wrap_backend_error(e, "Failed to list profiles"))?
-    .iter()
-    .any(|profile| profile.id.to_string() == profile_id);
-  if exists {
-    Ok(())
-  } else {
-    Err(crate::backend_error("PROFILE_NOT_FOUND"))
-  }
+fn profile(profile_id: &str) -> Result<crate::profile::BrowserProfile, String> {
+  crate::profile::ProfileManager::instance()
+    .find_profile(profile_id)
+    .map_err(|_| crate::backend_error("PROFILE_NOT_FOUND"))
 }
 
 pub fn list(profile_id: &str) -> Result<Vec<TotpEntry>, String> {
@@ -106,7 +109,7 @@ pub fn list(profile_id: &str) -> Result<Vec<TotpEntry>, String> {
 }
 
 pub fn add(profile_id: &str, label: &str, key: &str) -> Result<TotpEntry, String> {
-  ensure_profile(profile_id)?;
+  profile(profile_id)?;
   let key = TotpKey::parse(key).map_err(|_| crate::backend_error("TOTP_KEY_INVALID"))?;
   let label = label.trim();
   let label = if label.is_empty() {
@@ -124,10 +127,8 @@ pub fn add(profile_id: &str, label: &str, key: &str) -> Result<TotpEntry, String
   if label.chars().count() > MAX_LABEL_CHARS {
     return Err(crate::backend_error("TOTP_LABEL_TOO_LONG"));
   }
+  let _edit = EDIT.lock().unwrap_or_else(|e| e.into_inner());
   let mut entries = read(profile_id)?;
-  if entries.len() >= MAX_ENTRIES {
-    return Err(crate::backend_error("TOTP_LIMIT_REACHED"));
-  }
   let entry = StoredEntry {
     id: uuid::Uuid::new_v4().to_string(),
     label,
@@ -135,18 +136,25 @@ pub fn add(profile_id: &str, label: &str, key: &str) -> Result<TotpEntry, String
   };
   entries.push(entry.clone());
   write(profile_id, &entries)?;
+  cloud::queue(profile_id);
   log::info!("2FA key added profile={profile_id} keys={}", entries.len());
   Ok(view(&entry))
 }
 
 pub fn remove(profile_id: &str, entry_id: &str) -> Result<(), String> {
+  let _edit = EDIT.lock().unwrap_or_else(|e| e.into_inner());
   let mut entries = read(profile_id)?;
   let before = entries.len();
   entries.retain(|entry| entry.id != entry_id);
   if entries.len() == before {
     return Err(crate::backend_error("TOTP_ENTRY_NOT_FOUND"));
   }
+  if let Some(mut state) = cloud::load(profile_id)?.filter(|s| s.enabled) {
+    state.removed.insert(entry_id.to_string());
+    cloud::save(profile_id, &state)?;
+  }
   write(profile_id, &entries)?;
+  cloud::queue(profile_id);
   log::info!(
     "2FA key removed profile={profile_id} keys={}",
     entries.len()
@@ -180,7 +188,13 @@ pub(crate) fn keys(profile_id: &str) -> Result<Vec<(String, TotpKey)>, String> {
 
 /// With the profile itself: its accounts' keys must not outlive it.
 pub fn forget_profile(profile_id: &str) {
+  let _edit = EDIT.lock().unwrap_or_else(|e| e.into_inner());
   if let Ok(file) = file_for(profile_id) {
+    match std::fs::remove_file(file.with_extension("sync")) {
+      Ok(()) => {}
+      Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+      Err(_) => log::warn!("Could not clear 2FA sync consent"),
+    }
     match std::fs::remove_file(&file) {
       Ok(()) => log::info!("2FA keys erased profile={profile_id}"),
       Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -191,6 +205,7 @@ pub fn forget_profile(profile_id: &str) {
 
 #[tauri::command]
 pub fn list_profile_totp(profile_id: String) -> Result<Vec<TotpEntry>, String> {
+  profile(&profile_id)?;
   list(&profile_id)
 }
 
@@ -205,11 +220,13 @@ pub fn add_profile_totp(
 
 #[tauri::command]
 pub fn delete_profile_totp(profile_id: String, entry_id: String) -> Result<(), String> {
+  profile(&profile_id)?;
   remove(&profile_id, &entry_id)
 }
 
 #[tauri::command]
 pub fn get_profile_totp_codes(profile_id: String) -> Result<Vec<TotpEntryCode>, String> {
+  profile(&profile_id)?;
   codes(&profile_id)
 }
 

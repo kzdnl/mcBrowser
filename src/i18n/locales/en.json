@@ -2013,7 +2013,11 @@
     "keyPlaceholder": "Secret key or otpauth:// link",
     "expiresIn": "Changes in {{seconds}} s",
     "copied": "Code copied",
-    "sectionDescription": "Codes for the accounts this profile signs in to. The keys stay on this device, encrypted. They are never synced, exported or given to the API.",
+    "sectionDescription": "Codes work without an account. mcBrowser stores your keys encrypted on this device.",
+    "syncLabel": "Sync 2FA keys",
+    "syncHelp": "Enable sync separately on each device to merge your keys. Only encrypted keys go to the cloud. Deletions apply to all connected devices. Turning sync off keeps the cloud copy.",
+    "syncUnavailable": "To enable sync, use a personal profile with cloud sync and unlock the vault.",
+    "syncError": "Could not update 2FA sync settings.",
     "empty": "No 2FA keys yet.",
     "labelPlaceholder": "Account (optional)",
     "add": "Add 2FA key",
@@ -3134,6 +3138,12 @@
       "guestHint": "Your profiles are saved on this computer. Sign in to sync them with your other devices.",
       "cloud": "Encrypted cloud sync",
       "ready": "Sync is enabled. Profile changes are saved to the cloud after the browser closes.",
+      "syncAll": "Sync all profiles",
+      "syncHint": "Temporary profiles and profiles with sync turned off stay on this device.",
+      "queueError": "Couldn’t queue the profiles for sync. Try again.",
+      "queued_zero": "No profiles to sync.",
+      "queued_one": "Queued {{count}} profile for sync.",
+      "queued_other": "Queued {{count}} profiles for sync.",
       "createKey": "Create a sync password (at least 8 characters)",
       "unlock": "Enter your existing sync password",
       "connect": "Connect cloud sync"
@@ -4916,7 +4926,7 @@
       "totp": {
         "label": "2FA codes",
         "title": "Keep 2FA codes with the profile",
-        "body": "Add an account's 2FA key in the profile's info, and mcBrowser shows the current code, ready to copy. The keys stay encrypted on this device.",
+        "body": "Add a key in the profile’s security settings to copy the current code. You can enable encrypted key sync separately on each device.",
         "action": "Try a 2FA key"
       },
       "synchronizer": {

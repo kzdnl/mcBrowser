@@ -412,6 +412,7 @@ mod tests {
     assert!(managed.contains("\"network.proxy.socks_port\", 12345"));
     assert!(managed.contains("\"network.proxy.socks5_remote_dns\", true"));
     assert!(managed.contains("\"network.proxy.failover_direct\", false"));
+    assert!(managed.contains("\"network.http.http3.enable\", false"));
     std::fs::write(&prefs, "user_pref(\"network.proxy.type\", 1);\nuser_pref(\"network.proxy.socks_port\", 12345);\nuser_pref(\"unrelated\", true);\n").unwrap();
     firefox(dir, Some(54321)).unwrap();
     assert!(std::fs::read_to_string(&user)

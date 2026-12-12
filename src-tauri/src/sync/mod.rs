@@ -150,7 +150,9 @@ pub async fn start_pipeline(app_handle: tauri::AppHandle) {
   // retires it and `start` below becomes a no-op.
   set_global_scheduler(scheduler.clone());
 
-  scheduler.sync_all_enabled_profiles(&app_handle).await;
+  if let Err(e) = scheduler.sync_all_enabled_profiles().await {
+    log::error!("Initial sync not queued: profile list failed err=\"{e}\"");
+  }
   for (kind, id) in config_entities::all_local_ids() {
     scheduler.queue_config_sync(kind, id).await;
   }
@@ -175,6 +177,22 @@ pub async fn start_pipeline(app_handle: tauri::AppHandle) {
   if scheduler.clone().start(app_handle, work_rx).await {
     log::info!("Sync scheduler started");
   }
+}
+
+/// A manual pass keeps exclusions intact and queues local work even when offline.
+#[tauri::command]
+pub async fn sync_all_profiles(app_handle: tauri::AppHandle) -> Result<usize, String> {
+  settings_history::check_account().await?;
+  let scheduler = get_global_scheduler()
+    .filter(|s| s.is_running())
+    .ok_or_else(|| crate::backend_error("SYNC_NOT_CONFIGURED"))?;
+  let count = scheduler.sync_all_enabled_profiles().await?;
+  let engine = SyncEngine::create_from_settings(&app_handle).await?;
+  engine
+    .check_for_missing_synced_profiles(&app_handle)
+    .await
+    .map_err(|e| e.to_code_json())?;
+  Ok(count)
 }
 
 /// Queue a profile sync if the profile has sync enabled. No-op otherwise.

@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +15,9 @@ export function AccountVaultForm() {
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [queued, setQueued] = useState<number | null>(null);
   const saving = useRef(false);
+  const syncHintId = useId();
   const refresh = useCallback(async () => {
     setError("");
     try {
@@ -49,6 +51,23 @@ export function AccountVaultForm() {
       setPending(false);
     }
   }
+
+  async function syncAllProfiles() {
+    if (saving.current || state !== "ready") return;
+    saving.current = true;
+    setPending(true);
+    setError("");
+    setQueued(null);
+    try {
+      setQueued(await invoke<number>("sync_all_profiles"));
+    } catch {
+      setError(t("account.local.queueError"));
+    } finally {
+      saving.current = false;
+      setPending(false);
+    }
+  }
+
   return (
     <section
       className="grid gap-3 rounded-xl border border-border p-4"
@@ -56,9 +75,28 @@ export function AccountVaultForm() {
     >
       <h2 className="font-medium">{t("account.local.cloud")}</h2>
       {state === "ready" && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("account.local.ready")}
-        </p>
+        <>
+          <p role="status" className="text-sm text-muted-foreground">
+            {pending
+              ? t("common.buttons.loading")
+              : queued === null
+                ? t("account.local.ready")
+                : t("account.local.queued", { count: queued })}
+          </p>
+          <Button
+            type="button"
+            className="h-auto justify-self-start whitespace-normal"
+            aria-describedby={syncHintId}
+            aria-busy={pending}
+            disabled={pending}
+            onClick={() => void syncAllProfiles()}
+          >
+            {t("account.local.syncAll")}
+          </Button>
+          <p id={syncHintId} className="text-xs text-muted-foreground">
+            {t("account.local.syncHint")}
+          </p>
+        </>
       )}
       {(state === "new" || state === "locked") && (
         <form

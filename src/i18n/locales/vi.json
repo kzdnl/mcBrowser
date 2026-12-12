@@ -2013,7 +2013,11 @@
     "keyPlaceholder": "Khóa bí mật hoặc liên kết otpauth://",
     "expiresIn": "Đổi sau {{seconds}} giây",
     "copied": "Đã sao chép mã",
-    "sectionDescription": "Mã của các tài khoản mà profile này đăng nhập. Khóa được mã hóa và chỉ lưu trên thiết bị này. Khóa không bao giờ được đồng bộ, xuất ra hay cung cấp cho API.",
+    "sectionDescription": "Bạn có thể dùng mã mà không cần tài khoản. mcBrowser lưu khóa đã mã hóa trên thiết bị này.",
+    "syncLabel": "Đồng bộ khóa 2FA",
+    "syncHelp": "Bật đồng bộ riêng trên từng thiết bị để hợp nhất các khóa. Chỉ khóa đã mã hóa mới được gửi lên đám mây. Khi bạn xóa khóa, khóa đó sẽ bị xóa trên mọi thiết bị đã kết nối. Bản sao trên đám mây vẫn được giữ khi bạn tắt đồng bộ.",
+    "syncUnavailable": "Để bật, hãy dùng profile cá nhân có đồng bộ đám mây và mở khóa kho lưu trữ.",
+    "syncError": "Không thể cập nhật cài đặt đồng bộ 2FA.",
     "empty": "Chưa có khóa 2FA nào.",
     "labelPlaceholder": "Tài khoản (không bắt buộc)",
     "add": "Thêm khóa 2FA",
@@ -3134,6 +3138,12 @@
       "guestHint": "Hồ sơ được lưu trên máy tính này. Đăng nhập để đồng bộ với các thiết bị khác.",
       "cloud": "Đồng bộ được mã hóa",
       "ready": "Đã bật đồng bộ. Các thay đổi được gửi sau khi đóng trình duyệt.",
+      "syncAll": "Đồng bộ tất cả hồ sơ",
+      "syncHint": "Hồ sơ tạm thời và hồ sơ đã tắt đồng bộ sẽ chỉ được lưu trên thiết bị này.",
+      "queueError": "Không thể thêm hồ sơ vào hàng đợi đồng bộ. Hãy thử lại.",
+      "queued_zero": "Không có hồ sơ nào để đồng bộ.",
+      "queued_one": "Đã thêm {{count}} hồ sơ vào hàng đợi đồng bộ.",
+      "queued_other": "Đã thêm {{count}} hồ sơ vào hàng đợi đồng bộ.",
       "createKey": "Tạo mật khẩu đồng bộ (ít nhất 8 ký tự)",
       "unlock": "Nhập mật khẩu đồng bộ hiện có",
       "connect": "Kết nối đám mây"
@@ -4916,7 +4926,7 @@
       "totp": {
         "label": "Mã 2FA",
         "title": "Giữ mã 2FA cùng profile",
-        "body": "Thêm khóa 2FA của tài khoản trong thông tin profile, mcBrowser hiện mã hiện tại, sẵn sàng để sao chép. Khóa được mã hóa và ở lại trên thiết bị này.",
+        "body": "Thêm khóa trong phần bảo mật của profile để sao chép mã hiện tại. Bạn có thể bật đồng bộ khóa đã mã hóa riêng trên từng thiết bị.",
         "action": "Thử một khóa 2FA"
       },
       "synchronizer": {

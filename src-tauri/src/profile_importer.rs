@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use crate::downloaded_browsers_registry::DownloadedBrowsersRegistry;
 use crate::events;
+use crate::profile::origin::{Enrollment, Origin};
 use crate::profile::types::{get_host_os, BrowserProfile, SyncMode};
 use crate::profile::ProfileManager;
 use crate::profile_import::report::ProfileImportReport;
@@ -1153,7 +1154,7 @@ impl ProfileImporter {
       None
     };
 
-    let profile = BrowserProfile {
+    let mut profile = BrowserProfile {
       id: profile_id,
       name: new_profile_name.to_string(),
       browser: mapped.to_string(),
@@ -1195,8 +1196,11 @@ impl ProfileImporter {
       updated_at: Some(crate::proxy_manager::now_secs()),
     };
 
-    self.profile_manager.save_profile(&profile)?;
-    crate::profile::origin::record(&profile.id, crate::profile::origin::Origin::Imported);
+    self.profile_manager.save_new_profile(
+      &mut profile,
+      Origin::Imported,
+      Enrollment::current().await,
+    )?;
 
     if report.is_empty_import() {
       // Not an error — an empty source profile imports legitimately — but it is

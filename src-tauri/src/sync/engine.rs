@@ -1147,6 +1147,7 @@ impl SyncEngine {
       if let Some(vpn_id) = &profile.vpn_id {
         self.sync_vpn(vpn_id, Some(app_handle)).await?;
       }
+      crate::profile_totp::sync_if_enabled(&profile).await?;
       let _ = events::emit(
         "profile-sync-status",
         serde_json::json!({"profile_id":profile_id,"status":"synced"}),
@@ -3640,6 +3641,25 @@ impl SyncEngine {
     // another device since, and wins, as a newer edit does everywhere else.
     for pending in super::pending_deletes::list() {
       let profile_id = pending.profile_id;
+      let Ok(id) = uuid::Uuid::parse_str(&profile_id) else {
+        continue;
+      };
+      // A retry can outlive a restore or a fast off/on toggle.
+      let _mode = profile_sync_lock(&format!("mode/{id}")).lock_owned().await;
+      if !super::pending_deletes::list()
+        .iter()
+        .any(|e| e.profile_id == profile_id && e.deleted_at == pending.deleted_at)
+      {
+        continue;
+      }
+      match ProfileManager::instance().lookup_profile(&id) {
+        Ok(Some(p)) if p.is_sync_enabled() => {
+          super::pending_deletes::forget(&profile_id);
+          continue;
+        }
+        Err(_) => continue,
+        _ => {}
+      }
       if versioned.contains(&profile_id) {
         if self.delete_profile(&profile_id).await.is_ok() {
           super::pending_deletes::forget(&profile_id);
@@ -4300,13 +4320,16 @@ async fn apply_profile_sync_mode(
   new_mode: SyncMode,
   require_tombstone_cleared: bool,
 ) -> Result<(), String> {
+  let profile_uuid =
+    uuid::Uuid::parse_str(&profile_id).map_err(|_| crate::backend_error("INVALID_PROFILE_ID"))?;
+  let profile_id = profile_uuid.to_string();
+  let _mode = profile_sync_lock(&format!("mode/{profile_id}"))
+    .lock_owned()
+    .await;
   let profile_manager = ProfileManager::instance();
   let profiles = profile_manager
     .list_profiles()
     .map_err(|e| crate::backend_error_with_detail("INTERNAL_ERROR", e))?;
-
-  let profile_uuid =
-    uuid::Uuid::parse_str(&profile_id).map_err(|_| crate::backend_error("INVALID_PROFILE_ID"))?;
   let mut profile = profiles
     .into_iter()
     .find(|p| p.id == profile_uuid)
@@ -4321,7 +4344,7 @@ async fn apply_profile_sync_mode(
     return Err(serde_json::json!({ "code": "PROFILE_RUNNING" }).to_string());
   }
 
-  if profile.ephemeral {
+  if profile.ephemeral || profile.temporary {
     return Err(crate::backend_error("SYNC_EPHEMERAL_PROFILE"));
   }
 
@@ -4392,7 +4415,11 @@ async fn apply_profile_sync_mode(
       Err(e) => Err(e),
     };
     if let Err(e) = cleared {
-      if require_tombstone_cleared {
+      if require_tombstone_cleared
+        || super::pending_deletes::list()
+          .iter()
+          .any(|e| e.profile_id == profile_id)
+      {
         return Err(crate::backend_error_with_detail(
           "SYNC_TOMBSTONE_NOT_CLEARED",
           e,
@@ -4405,11 +4432,30 @@ async fn apply_profile_sync_mode(
     }
   }
 
+  if !enabling {
+    let dir = profile_manager.get_profiles_dir().join(&profile_id);
+    let pending = crate::profile::origin::pending_account_sync(&dir);
+    match std::fs::remove_file(pending) {
+      Ok(()) => {}
+      Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+      Err(e) => return Err(crate::backend_error_with_detail("INTERNAL_ERROR", e)),
+    }
+  }
   switch_sync_mode(&mut profile, new_mode);
 
   profile_manager
     .save_profile(&profile)
     .map_err(|e| crate::backend_error_with_detail("INTERNAL_ERROR", e))?;
+
+  if enabling {
+    super::pending_deletes::forget(&profile_id);
+  } else if old_mode != SyncMode::Disabled {
+    let now = std::time::SystemTime::now()
+      .duration_since(std::time::UNIX_EPOCH)
+      .unwrap_or_default()
+      .as_secs();
+    super::pending_deletes::record(&profile_id, now);
+  }
 
   // A remote run obtains the profile through sync, so a local-only profile has
   // nothing there — and switching to Encrypted leaves a copy that cannot be
@@ -4502,6 +4548,8 @@ async fn apply_profile_sync_mode(
               "Cloud profile delete failed profile={} err=\"{e}\"",
               Plain(&profile_id)
             );
+          } else {
+            super::pending_deletes::forget(&profile_id);
           }
         }
         Err(e) => {

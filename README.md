@@ -4,8 +4,8 @@ mcBrowser открывает независимые профили браузе�
 
 ## Установка
 
-- **Windows 10/11 x64.** Скачайте и запустите [установщик EXE](https://browser.mcdev.su/releases/v0.38.2/mcBrowser_0.38.2_x64-setup.exe).
-- **Mac с Apple Silicon.** Скачайте [образ DMG](https://browser.mcdev.su/releases/v0.38.2/mcBrowser_0.38.2_aarch64.dmg), откройте его и перетащите mcBrowser в «Программы».
+- **Windows 10/11 x64.** Скачайте и запустите [установщик EXE](https://browser.mcdev.su/releases/v0.38.3/mcBrowser_0.38.3_x64-setup.exe).
+- **Mac с Apple Silicon.** Скачайте [образ DMG](https://browser.mcdev.su/releases/v0.38.3/mcBrowser_0.38.3_aarch64.dmg), откройте его и перетащите mcBrowser в «Программы».
 
 В оба пакета входят Firefox и свободный Chromium. Для встроенного Chromium на Mac нужна macOS 13 или новее. В выпуск для Windows также включён WebView2 для интерфейса. После скачивания установщика можно установить mcBrowser, создать профиль и открыть локальную страницу без интернета.
 
@@ -17,4 +17,4 @@ mcBrowser открывает независимые профили браузе�
 
 Профилю можно назначить [отдельное подключение](docs/profile-network.md) или выбрать сервер из [сетевой подписки](docs/subscriptions.md). В облачном профиле доступны точки восстановления. Для синхронизации версий обновите mcBrowser на всех компьютерах.
 
-Контрольные суммы и подпись опубликованы на [странице выпуска](https://github.com/kzdnl/mcBrowser/releases/tag/v0.38.2). Инструкции по [сборке из исходников](CONTRIBUTING.md) и [синхронизации и восстановлению профилей](docs/mcbrowser.md) доступны в документации проекта.
+Контрольные суммы и подпись опубликованы на [странице выпуска](https://github.com/kzdnl/mcBrowser/releases/tag/v0.38.3). Инструкции по [сборке из исходников](CONTRIBUTING.md) и [синхронизации и восстановлению профилей](docs/mcbrowser.md) доступны в документации проекта.

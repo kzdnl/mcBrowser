@@ -2024,7 +2024,11 @@
     "keyPlaceholder": "Clave secreta o enlace otpauth://",
     "expiresIn": "Cambia en {{seconds}} s",
     "copied": "Código copiado",
-    "sectionDescription": "Códigos de las cuentas en las que inicia sesión este perfil. Las claves se quedan cifradas en este dispositivo. Nunca se sincronizan, exportan ni se dan a la API.",
+    "sectionDescription": "Los códigos funcionan sin cuenta. mcBrowser guarda las claves cifradas en este dispositivo.",
+    "syncLabel": "Sincronizar claves 2FA",
+    "syncHelp": "Activa la sincronización en cada dispositivo por separado para combinar las claves. Solo se envían a la nube las claves cifradas. Si eliminas una clave, se eliminará en todos los dispositivos conectados. Al desactivar la sincronización se conserva la copia en la nube.",
+    "syncUnavailable": "Para activarla necesitas un perfil personal con sincronización en la nube y la bóveda desbloqueada.",
+    "syncError": "No se pudo actualizar la configuración de sincronización de 2FA.",
     "empty": "Aún no hay claves 2FA.",
     "labelPlaceholder": "Cuenta (opcional)",
     "add": "Añadir clave 2FA",
@@ -3154,6 +3158,13 @@
       "guestHint": "Los perfiles se guardan en este equipo. Inicia sesión para sincronizarlos con otros dispositivos.",
       "cloud": "Sincronización cifrada",
       "ready": "Sincronización activa. Los cambios se envían tras cerrar el navegador.",
+      "syncAll": "Sincronizar todos los perfiles",
+      "syncHint": "Los perfiles temporales y los que tienen la sincronización desactivada se quedan en este dispositivo.",
+      "queueError": "No se pudieron añadir los perfiles a la cola. Inténtalo de nuevo.",
+      "queued_zero": "No hay perfiles para sincronizar.",
+      "queued_one": "Se añadió {{count}} perfil a la cola de sincronización.",
+      "queued_many": "Se añadieron {{count}} perfiles a la cola de sincronización.",
+      "queued_other": "Se añadieron {{count}} perfiles a la cola de sincronización.",
       "createKey": "Crea una contraseña de sincronización (mínimo 8 caracteres)",
       "unlock": "Introduce tu contraseña de sincronización",
       "connect": "Conectar la nube"
@@ -4969,7 +4980,7 @@
       "totp": {
         "label": "Códigos 2FA",
         "title": "Guarda los códigos 2FA con el perfil",
-        "body": "Añade la clave 2FA de una cuenta en la información del perfil y mcBrowser muestra el código actual, listo para copiar. Las claves quedan cifradas en este dispositivo.",
+        "body": "Añade una clave en los ajustes de seguridad del perfil para copiar el código actual. Puedes activar la sincronización de claves cifradas en cada dispositivo por separado.",
         "action": "Probar una clave 2FA"
       },
       "synchronizer": {

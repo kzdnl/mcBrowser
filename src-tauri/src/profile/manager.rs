@@ -3,6 +3,7 @@ use crate::cloud_auth::CLOUD_AUTH;
 use crate::downloaded_browsers_registry::DownloadedBrowsersRegistry;
 use crate::events;
 use crate::file_stamp::FileStamp;
+use crate::profile::origin::{Enrollment, Origin};
 use crate::profile::types::{get_host_os, is_host_os, BrowserProfile, SyncMode};
 use crate::proxy_manager::PROXY_MANAGER;
 use crate::wayfern_manager::WayfernConfig;
@@ -560,10 +561,7 @@ impl ProfileManager {
       wayfern_config.clone()
     };
 
-    let encrypted_sync = !ephemeral
-      && crate::sync::account_vault::unlocked()
-      && crate::sync::account_vault::own_account().await;
-    let profile = BrowserProfile {
+    let mut profile = BrowserProfile {
       id: profile_id,
       name: name.to_string(),
       browser: browser.to_string(),
@@ -581,12 +579,8 @@ impl ProfileManager {
       // A random-looking pastel derived from the (random) profile id, so every
       // new profile gets a distinct, stable window color it can later override.
       window_color: Some(crate::wayfern_manager::derive_profile_color(&profile_id)),
-      sync_mode: if encrypted_sync {
-        SyncMode::Encrypted
-      } else {
-        SyncMode::Disabled
-      },
-      encryption_salt: encrypted_sync.then(crate::sync::encryption::generate_salt),
+      sync_mode: SyncMode::Disabled,
+      encryption_salt: None,
       password_salt: None,
       last_sync: None,
       host_os: Some(get_host_os()),
@@ -611,15 +605,7 @@ impl ProfileManager {
       updated_at: Some(crate::proxy_manager::now_secs()),
     };
 
-    // Save profile info
-    self.save_profile(&profile)?;
-    crate::profile::origin::record(&profile.id, crate::profile::origin::Origin::Created);
-
-    if encrypted_sync {
-      if let Some(scheduler) = crate::sync::get_global_scheduler() {
-        scheduler.queue_profile_sync(profile.id.to_string()).await;
-      }
-    }
+    self.save_new_profile(&mut profile, Origin::Created, Enrollment::current().await)?;
 
     // Verify the profile was saved correctly
     if !profile_file.exists() {
@@ -642,6 +628,22 @@ impl ProfileManager {
     }
 
     Ok(profile)
+  }
+
+  pub(crate) fn save_new_profile(
+    &self,
+    profile: &mut BrowserProfile,
+    origin: Origin,
+    enrollment: Enrollment,
+  ) -> Result<(), Box<dyn std::error::Error>> {
+    let enrollment = enrollment.prepare(profile);
+    self.save_profile(profile)?;
+    enrollment.record(
+      &self.get_profiles_dir().join(profile.id.to_string()),
+      origin,
+    );
+    crate::sync::queue_profile_sync_if_eligible(profile);
+    Ok(())
   }
 
   pub fn save_profile_unchanged(
@@ -1764,10 +1766,11 @@ impl ProfileManager {
     unreachable!()
   }
 
-  pub fn clone_profile(
+  fn clone_profile(
     &self,
     profile_id: &str,
     custom_name: Option<String>,
+    enrollment: Enrollment,
   ) -> Result<BrowserProfile, Box<dyn std::error::Error>> {
     let source = self.find_profile(profile_id)?;
 
@@ -1787,6 +1790,7 @@ impl ProfileManager {
     let profiles_dir = self.get_profiles_dir();
     let source_dir = profiles_dir.join(source.id.to_string());
     let dest_dir = profiles_dir.join(new_id.to_string());
+    let enrollment = enrollment.for_clone(&source, &source_dir);
 
     if source_dir.exists() {
       if let Err(error) =
@@ -1854,8 +1858,7 @@ impl ProfileManager {
       keep_source_claim(cfg, source_native_os);
     }
 
-    self.save_profile(&new_profile)?;
-    crate::profile::origin::record(&new_profile.id, crate::profile::origin::Origin::Cloned);
+    self.save_new_profile(&mut new_profile, Origin::Cloned, enrollment)?;
 
     if let Err(e) = events::emit_empty("profiles-changed") {
       log::warn!("Event emit failed event=profiles-changed err=\"{e}\"");
@@ -3285,9 +3288,10 @@ pub async fn clone_profile(
   profile_id: String,
   name: Option<String>,
 ) -> Result<BrowserProfile, String> {
+  let enrollment = Enrollment::current().await;
   edit_off_main_thread(move || {
     ProfileManager::instance()
-      .clone_profile(&profile_id, name)
+      .clone_profile(&profile_id, name, enrollment)
       .map_err(|e| format!("Failed to clone profile: {e}"))
   })
   .await

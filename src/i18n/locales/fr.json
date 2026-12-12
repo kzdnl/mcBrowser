@@ -2024,7 +2024,11 @@
     "keyPlaceholder": "Clé secrète ou lien otpauth://",
     "expiresIn": "Change dans {{seconds}} s",
     "copied": "Code copié",
-    "sectionDescription": "Codes des comptes auxquels ce profil se connecte. Les clés restent chiffrées sur cet appareil. Elles ne sont jamais synchronisées, exportées ni données à l'API.",
+    "sectionDescription": "Les codes fonctionnent sans compte. mcBrowser conserve vos clés chiffrées sur cet appareil.",
+    "syncLabel": "Synchroniser les clés 2FA",
+    "syncHelp": "Activez la synchronisation sur chaque appareil pour regrouper vos clés. Seules les clés chiffrées sont envoyées dans le cloud. Les suppressions s’appliquent à tous les appareils connectés. La désactivation conserve la copie dans le cloud.",
+    "syncUnavailable": "L’activation nécessite un profil personnel synchronisé dans le cloud et un coffre-fort déverrouillé.",
+    "syncError": "Impossible de mettre à jour les paramètres de synchronisation 2FA.",
     "empty": "Aucune clé 2FA pour l'instant.",
     "labelPlaceholder": "Compte (facultatif)",
     "add": "Ajouter une clé 2FA",
@@ -3154,6 +3158,13 @@
       "guestHint": "Vos profils sont enregistrés ici. Connectez-vous pour les synchroniser avec vos autres appareils.",
       "cloud": "Synchronisation chiffrée",
       "ready": "La synchronisation est activée. Les modifications sont envoyées à la fermeture du navigateur.",
+      "syncAll": "Synchroniser tous les profils",
+      "syncHint": "Les profils temporaires et ceux dont la synchronisation est désactivée restent sur cet appareil.",
+      "queueError": "Impossible d’ajouter les profils à la file d’attente. Réessayez.",
+      "queued_zero": "Aucun profil à synchroniser.",
+      "queued_one": "{{count}} profil ajouté à la file d’attente de synchronisation.",
+      "queued_many": "{{count}} profils ajoutés à la file d’attente de synchronisation.",
+      "queued_other": "{{count}} profils ajoutés à la file d’attente de synchronisation.",
       "createKey": "Créez un mot de passe de synchronisation (8 caractères minimum)",
       "unlock": "Saisissez votre mot de passe de synchronisation",
       "connect": "Connecter le cloud"
@@ -4969,7 +4980,7 @@
       "totp": {
         "label": "Codes 2FA",
         "title": "Gardez les codes 2FA avec le profil",
-        "body": "Ajoutez la clé 2FA d'un compte dans les infos du profil, et mcBrowser affiche le code actuel, prêt à copier. Les clés restent chiffrées sur cet appareil.",
+        "body": "Ajoutez une clé dans les paramètres de sécurité du profil pour copier le code actuel. Vous pouvez activer la synchronisation des clés chiffrées séparément sur chaque appareil.",
         "action": "Essayer une clé 2FA"
       },
       "synchronizer": {

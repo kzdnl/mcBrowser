@@ -103,7 +103,7 @@ pub(super) async fn check_account() -> Result<(), String> {
 fn key(id: Uuid) -> Result<[u8; 32], String> {
   archive_key(id, "settings")
 }
-pub(super) fn archive_key(id: Uuid, purpose: &str) -> Result<[u8; 32], String> {
+pub(crate) fn archive_key(id: Uuid, purpose: &str) -> Result<[u8; 32], String> {
   use base64::{engine::general_purpose::STANDARD, Engine};
   use ring::hmac;
   let local = super::encryption::load_e2e_password()?.ok_or_else(failed)?;

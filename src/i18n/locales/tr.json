@@ -2013,7 +2013,11 @@
     "keyPlaceholder": "Gizli anahtar veya otpauth:// bağlantısı",
     "expiresIn": "{{seconds}} sn sonra değişir",
     "copied": "Kod kopyalandı",
-    "sectionDescription": "Bu profilin oturum açtığı hesapların kodları. Anahtarlar bu cihazda şifreli kalır. Asla eşitlenmez, dışa aktarılmaz veya API'ye verilmez.",
+    "sectionDescription": "Kodları hesap olmadan kullanabilirsiniz. mcBrowser, anahtarlarınızı bu cihazda şifreli saklar.",
+    "syncLabel": "2FA anahtarlarını eşitle",
+    "syncHelp": "Anahtarlarınızı birleştirmek için eşitlemeyi her cihazda ayrı ayrı açın. Buluta yalnızca şifrelenmiş anahtarlar gönderilir. Silme işlemleri tüm bağlı cihazlara yansır. Eşitlemeyi kapattığınızda bulut kopyası korunur.",
+    "syncUnavailable": "Etkinleştirmek için bulut eşitlemesi açık bir kişisel profil kullanın ve kasanın kilidini açın.",
+    "syncError": "2FA eşitleme ayarları güncellenemedi.",
     "empty": "Henüz 2FA anahtarı yok.",
     "labelPlaceholder": "Hesap (isteğe bağlı)",
     "add": "2FA anahtarı ekle",
@@ -3134,6 +3138,12 @@
       "guestHint": "Profiller bu bilgisayarda saklanır. Diğer cihazlarla eşitlemek için oturum açın.",
       "cloud": "Şifreli eşitleme",
       "ready": "Eşitleme etkin. Değişiklikler tarayıcı kapandıktan sonra gönderilir.",
+      "syncAll": "Tüm profilleri eşitle",
+      "syncHint": "Geçici profiller ve eşitlemesi kapalı profiller bu cihazda kalır.",
+      "queueError": "Profiller eşitleme kuyruğuna eklenemedi. Tekrar deneyin.",
+      "queued_zero": "Eşitlenecek profil yok.",
+      "queued_one": "{{count}} profil eşitleme kuyruğuna eklendi.",
+      "queued_other": "{{count}} profil eşitleme kuyruğuna eklendi.",
       "createKey": "Eşitleme parolası oluşturun (en az 8 karakter)",
       "unlock": "Mevcut eşitleme parolanızı girin",
       "connect": "Buluta bağlan"
@@ -4916,7 +4926,7 @@
       "totp": {
         "label": "2FA kodları",
         "title": "2FA kodlarını profille birlikte tutun",
-        "body": "Profil bilgisine bir hesabın 2FA anahtarını ekleyin, mcBrowser güncel kodu kopyalamaya hazır gösterir. Anahtarlar bu cihazda şifreli kalır.",
+        "body": "Geçerli kodu kopyalamak için profilin güvenlik ayarlarına bir anahtar ekleyin. Şifrelenmiş anahtarların eşitlenmesini her cihazda ayrı ayrı açabilirsiniz.",
         "action": "Bir 2FA anahtarı deneyin"
       },
       "synchronizer": {

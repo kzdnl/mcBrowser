@@ -390,34 +390,16 @@ impl SyncScheduler {
     }
   }
 
-  pub async fn sync_all_enabled_profiles(&self, _app_handle: &tauri::AppHandle) {
-    let profiles = {
-      let profile_manager = ProfileManager::instance();
-      match profile_manager.list_profiles() {
-        Ok(p) => p,
-        Err(e) => {
-          log::error!("Initial sync not queued: profile list failed err=\"{e}\"");
-          return;
-        }
-      }
-    };
-
-    let sync_enabled_profiles: Vec<_> = profiles
+  pub async fn sync_all_enabled_profiles(&self) -> Result<usize, String> {
+    let profiles = ProfileManager::instance()
+      .list_profiles()
+      .map_err(|e| crate::backend_error_with_detail("INTERNAL_ERROR", e))?;
+    let mut count = 0;
+    for profile in profiles
       .into_iter()
-      .filter(|p| p.is_sync_enabled())
-      .collect();
-
-    if sync_enabled_profiles.is_empty() {
-      log::debug!("Initial sync skipped: no sync-enabled profiles");
-      return;
-    }
-
-    log::info!(
-      "Initial sync queued profiles={}",
-      sync_enabled_profiles.len()
-    );
-
-    for profile in sync_enabled_profiles {
+      .filter(|p| p.is_sync_enabled() && !p.ephemeral && !p.temporary)
+    {
+      count += 1;
       let profile_id = profile.id.to_string();
       let is_running = profile.process_id.is_some();
       let is_team_locked = crate::team_lock::TEAM_LOCK
@@ -449,6 +431,7 @@ impl SyncScheduler {
       // Queue for sync — running profiles will be deferred by the scheduler
       self.queue_profile_sync_immediate(profile_id).await;
     }
+    Ok(count)
   }
 
   /// The decision `start` makes before it spawns anything.
@@ -513,6 +496,8 @@ impl SyncScheduler {
       let mut revisions = tokio::time::interval(Duration::from_secs(60));
       revisions.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
       revisions.tick().await;
+      // Keep at most one background pass. Dropping this set cancels it on logout.
+      let mut maintenance = tokio::task::JoinSet::new();
       let mut work_channel_open = true;
 
       while scheduler.running.load(Ordering::SeqCst) {
@@ -552,6 +537,26 @@ impl SyncScheduler {
                 Ok(rows) => {
                   if let Err(e) = super::snapshots::discover(&rows).await {
                     log_sync_failure("catalog","profiles",&e);
+                  }
+                  maintenance.try_join_next();
+                  if maintenance.is_empty() {
+                    let active = scheduler.clone();
+                    let handle = app_handle_clone.clone();
+                    maintenance.spawn(async move {
+                      if active.is_running() && !super::pending_deletes::list().is_empty() {
+                        if let Ok(engine) = SyncEngine::create_from_settings(&handle).await {
+                          if let Err(e) = engine.check_for_missing_synced_profiles(&handle).await {
+                            log_sync_failure("delete", "profiles", &e);
+                          }
+                        }
+                      }
+                      for row in rows.into_iter().filter(|row| !row.deleted) {
+                        if !active.is_running() {
+                          break;
+                        }
+                        crate::profile_totp::refresh_enabled(row.profile).await;
+                      }
+                    });
                   }
                 }
                 Err(e) => log_sync_failure("catalog","profiles",&e)

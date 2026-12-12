@@ -2013,7 +2013,11 @@
     "keyPlaceholder": "密钥或 otpauth:// 链接",
     "expiresIn": "{{seconds}} 秒后更新",
     "copied": "验证码已复制",
-    "sectionDescription": "此配置文件所登录账号的验证码。密钥加密保存在本设备上，绝不会同步、导出或提供给 API。",
+    "sectionDescription": "无需账号即可使用验证码。mcBrowser 会将密钥加密后保存在此设备上。",
+    "syncLabel": "同步 2FA 密钥",
+    "syncHelp": "在每台设备上分别启用同步后，密钥将合并。只有加密后的密钥会上传到云端。删除操作会同步到所有已连接的设备。关闭同步后，云端副本仍会保留。",
+    "syncUnavailable": "要启用此功能，请使用已开启云同步的个人配置文件，并解锁保险库。",
+    "syncError": "无法更新 2FA 同步设置。",
     "empty": "还没有 2FA 密钥。",
     "labelPlaceholder": "账号（可选）",
     "add": "添加 2FA 密钥",
@@ -3134,6 +3138,12 @@
       "guestHint": "配置文件保存在此电脑上。登录后可与其他设备同步。",
       "cloud": "加密云同步",
       "ready": "同步已开启。关闭浏览器后会上传更改。",
+      "syncAll": "同步所有配置文件",
+      "syncHint": "临时配置文件和已关闭同步的配置文件仅保留在此设备上。",
+      "queueError": "无法将配置文件加入同步队列。请重试。",
+      "queued_zero": "没有可同步的配置文件。",
+      "queued_one": "已将 {{count}} 个配置文件加入同步队列。",
+      "queued_other": "已将 {{count}} 个配置文件加入同步队列。",
       "createKey": "创建同步密码（至少 8 个字符）",
       "unlock": "输入已有的同步密码",
       "connect": "连接云端"
@@ -4916,7 +4926,7 @@
       "totp": {
         "label": "2FA 验证码",
         "title": "让 2FA 验证码跟着配置文件",
-        "body": "在配置文件信息中添加账号的 2FA 密钥，mcBrowser 会显示当前验证码，可直接复制。密钥加密保存在本设备上。",
+        "body": "在配置文件的安全设置中添加密钥，即可复制当前验证码。你可以在每台设备上分别启用加密密钥同步。",
         "action": "试用 2FA 密钥"
       },
       "synchronizer": {

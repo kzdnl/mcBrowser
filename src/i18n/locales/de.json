@@ -2013,7 +2013,11 @@
     "keyPlaceholder": "Geheimer Schlüssel oder otpauth://-Link",
     "expiresIn": "Wechselt in {{seconds}} s",
     "copied": "Code kopiert",
-    "sectionDescription": "Codes für die Konten, bei denen sich dieses Profil anmeldet. Die Schlüssel bleiben verschlüsselt auf diesem Gerät. Sie werden nie synchronisiert, exportiert oder an die API gegeben.",
+    "sectionDescription": "Codes funktionieren auch ohne Konto. mcBrowser speichert Ihre Schlüssel verschlüsselt auf diesem Gerät.",
+    "syncLabel": "2FA-Schlüssel synchronisieren",
+    "syncHelp": "Aktivieren Sie die Synchronisierung auf jedem Gerät einzeln, um Ihre Schlüssel zusammenzuführen. Nur verschlüsselte Schlüssel gelangen in die Cloud. Löschungen gelten für alle verbundenen Geräte. Beim Deaktivieren bleibt die Cloud-Kopie erhalten.",
+    "syncUnavailable": "Zum Aktivieren benötigen Sie ein persönliches Profil mit Cloud-Synchronisierung und einen entsperrten Tresor.",
+    "syncError": "Die Einstellungen zur 2FA-Synchronisierung konnten nicht aktualisiert werden.",
     "empty": "Noch keine 2FA-Schlüssel.",
     "labelPlaceholder": "Konto (optional)",
     "add": "2FA-Schlüssel hinzufügen",
@@ -3134,6 +3138,12 @@
       "guestHint": "Ihre Profile bleiben auf diesem Computer. Melden Sie sich an, um sie mit anderen Geräten zu synchronisieren.",
       "cloud": "Verschlüsselte Synchronisierung",
       "ready": "Die Synchronisierung ist aktiv. Änderungen werden nach dem Schließen des Browsers gesendet.",
+      "syncAll": "Alle Profile synchronisieren",
+      "syncHint": "Temporäre Profile und Profile mit deaktivierter Synchronisierung bleiben auf diesem Gerät.",
+      "queueError": "Die Profile konnten nicht zur Warteschlange hinzugefügt werden. Versuchen Sie es erneut.",
+      "queued_zero": "Keine Profile zum Synchronisieren vorhanden.",
+      "queued_one": "{{count}} Profil wurde zur Synchronisierung vorgemerkt.",
+      "queued_other": "{{count}} Profile wurden zur Synchronisierung vorgemerkt.",
       "createKey": "Synchronisierungspasswort erstellen (mindestens 8 Zeichen)",
       "unlock": "Vorhandenes Synchronisierungspasswort eingeben",
       "connect": "Cloud verbinden"
@@ -4916,7 +4926,7 @@
       "totp": {
         "label": "2FA-Codes",
         "title": "2FA-Codes beim Profil aufbewahren",
-        "body": "Fügen Sie in den Profilinfos den 2FA-Schlüssel eines Kontos hinzu, und mcBrowser zeigt den aktuellen Code zum Kopieren. Die Schlüssel bleiben verschlüsselt auf diesem Gerät.",
+        "body": "Fügen Sie in den Sicherheitseinstellungen des Profils einen Schlüssel hinzu, um den aktuellen Code zu kopieren. Die Synchronisierung verschlüsselter Schlüssel lässt sich auf jedem Gerät einzeln aktivieren.",
         "action": "2FA-Schlüssel testen"
       },
       "synchronizer": {

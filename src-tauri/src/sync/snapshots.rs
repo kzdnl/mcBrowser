@@ -244,9 +244,9 @@ async fn fetch(id: Uuid, revision: Uuid) -> SyncResult<Option<Index>> {
 }
 
 // Hold the server fence across the whole transfer, including long uploads.
-async fn with_lease<T, F: AsyncFnOnce(i64, Option<Uuid>) -> SyncResult<T>>(
+async fn with_lease<T, F: std::future::Future<Output = SyncResult<T>> + Send>(
   id: Uuid,
-  work: F,
+  work: impl FnOnce(i64, Option<Uuid>) -> F + Send,
 ) -> SyncResult<T> {
   let url = format!("{}/lease", root(stream(id)?));
   let grant: Granted = api(Method::POST, url.clone(), Some(json!({})))
@@ -256,7 +256,7 @@ async fn with_lease<T, F: AsyncFnOnce(i64, Option<Uuid>) -> SyncResult<T>>(
   let result = maintain_lease(
     work(grant.fence, grant.head),
     std::time::Duration::from_secs(40),
-    async || {
+    || async {
       matches!(
         api::<Granted>(Method::POST,url.clone(),Some(renew.clone())).await,
         Ok(g) if g.fence==grant.fence
@@ -270,10 +270,10 @@ async fn with_lease<T, F: AsyncFnOnce(i64, Option<Uuid>) -> SyncResult<T>>(
 
 // The transfer can own the access-token refresh lock when a heartbeat falls
 // due. Keep polling both, and let an in-flight credential rotation finish.
-async fn maintain_lease<T>(
+async fn maintain_lease<T, F: std::future::Future<Output = bool> + Send>(
   transfer: impl std::future::Future<Output = SyncResult<T>>,
   period: std::time::Duration,
-  heartbeat: impl AsyncFn() -> bool,
+  heartbeat: impl Fn() -> F + Send,
 ) -> SyncResult<T> {
   tokio::pin!(transfer);
   loop {
@@ -706,7 +706,7 @@ pub(super) async fn sync(
     .map_err(disk)??;
   let local_hash = fingerprint(profile, &local)?;
   let mut state = read_state(id)?;
-  with_lease(id, async |fence, mut head| {
+  with_lease(id, |fence, mut head| async move {
     let mut migrating = false;
     if head.is_none() {
       if state.base.is_some() {
@@ -897,7 +897,7 @@ pub(super) async fn refresh_catalog_entry(profile: &BrowserProfile) -> SyncResul
 pub(super) async fn remove(id: Uuid) -> SyncResult<()> {
   let _lock = profile_sync_lock(&id.to_string()).lock_owned().await;
   check_account().await.map_err(SyncError::AuthError)?;
-  with_lease(id, async |fence, head| {
+  with_lease(id, |fence, head| async move {
     let state = read_state(id)?;
     if let Some(revision) = head {
       if fetch(id, revision).await?.is_none() {
@@ -983,7 +983,7 @@ pub async fn cloud_restore_browser_revision(
   closed(&profile).map_err(|_| crate::backend_error("PROFILE_RUNNING"))?;
   let flag = register_sync_cancel(&profile_id.to_string());
   let _cancel = SyncCancelGuard(profile_id.to_string());
-  with_lease(profile_id, async |fence, mut head| {
+  with_lease(profile_id, |fence, mut head| async move {
     let selected = fetch(profile_id, revision_id).await?.ok_or_else(invalid)?;
     let dir = crate::app_dirs::profiles_dir().join(profile_id.to_string());
     let local = manifest(profile_id, &dir)?;
@@ -1027,7 +1027,7 @@ mod tests {
       drop(guard);
       Ok(42)
     };
-    let work = maintain_lease(transfer, Duration::from_millis(1), async || {
+    let work = maintain_lease(transfer, Duration::from_millis(1), || async {
       started.notify_one();
       let _guard = refresh.lock().await;
       true
@@ -1039,7 +1039,7 @@ mod tests {
     let expired = maintain_lease(
       std::future::pending::<SyncResult<()>>(),
       Duration::ZERO,
-      async || false,
+      || async { false },
     )
     .await;
     assert!(matches!(expired, Err(SyncError::ConflictError(_))));

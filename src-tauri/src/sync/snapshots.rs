@@ -253,14 +253,15 @@ async fn with_lease<T, F: std::future::Future<Output = SyncResult<T>> + Send>(
     .await
     .map_err(SyncError::NetworkError)?;
   let renew = json!({"fence":grant.fence});
+  let endpoint = url.clone();
+  let body = renew.clone();
+  let fence = grant.fence;
   let result = maintain_lease(
-    work(grant.fence, grant.head),
+    work(fence, grant.head),
     std::time::Duration::from_secs(40),
-    || async {
-      matches!(
-        api::<Granted>(Method::POST,url.clone(),Some(renew.clone())).await,
-        Ok(g) if g.fence==grant.fence
-      )
+    move || {
+      let request = api::<Granted>(Method::POST, endpoint.clone(), Some(body.clone()));
+      async move { matches!(request.await, Ok(g) if g.fence == fence) }
     },
   )
   .await;
@@ -268,30 +269,34 @@ async fn with_lease<T, F: std::future::Future<Output = SyncResult<T>> + Send>(
   result
 }
 
-// The transfer can own the access-token refresh lock when a heartbeat falls
-// due. Keep polling both, and let an in-flight credential rotation finish.
+// Hashing a large profile or flushing SQLite can occupy the transfer's worker
+// longer than the lease. Renew independently, even during synchronous disk I/O.
 async fn maintain_lease<T, F: std::future::Future<Output = bool> + Send>(
   transfer: impl std::future::Future<Output = SyncResult<T>>,
   period: std::time::Duration,
-  heartbeat: impl Fn() -> F + Send,
+  heartbeat: impl Fn() -> F + Send + 'static,
 ) -> SyncResult<T> {
-  tokio::pin!(transfer);
-  loop {
-    tokio::select! {
-      result=&mut transfer=>return result,
-      _=tokio::time::sleep(period)=>{}
-    }
-    let renewal = heartbeat();
-    tokio::pin!(renewal);
-    tokio::select! {
-      result=&mut transfer=>{
-        let _=renewal.await;
-        return result;
-      },
-      live=&mut renewal=>if !live {
-        return Err(SyncError::ConflictError("Profile lease expired".into()));
+  let (stop, mut stopped) = tokio::sync::oneshot::channel();
+  let mut renewal = tokio::spawn(async move {
+    loop {
+      tokio::select! {
+        biased;
+        _ = &mut stopped => return,
+        _ = tokio::time::sleep(period) => {}
+      }
+      if !heartbeat().await {
+        return;
       }
     }
+  });
+  tokio::select! {
+    result = transfer => {
+      // Let an in-flight credential refresh finish before releasing the lease.
+      let _ = stop.send(());
+      let _ = renewal.await;
+      result
+    },
+    _ = &mut renewal => Err(SyncError::ConflictError("Profile lease expired".into())),
   }
 }
 
@@ -1019,18 +1024,22 @@ mod tests {
   #[tokio::test]
   async fn a_heartbeat_waiting_for_a_token_does_not_suspend_its_owner() {
     use std::time::Duration;
-    let refresh = tokio::sync::Mutex::new(());
-    let guard = refresh.lock().await;
-    let started = tokio::sync::Notify::new();
+    let refresh = std::sync::Arc::new(tokio::sync::Mutex::new(()));
+    let guard = refresh.clone().lock_owned().await;
+    let started = std::sync::Arc::new(tokio::sync::Notify::new());
+    let signalled = started.clone();
     let transfer = async {
-      started.notified().await;
+      signalled.notified().await;
       drop(guard);
       Ok(42)
     };
-    let work = maintain_lease(transfer, Duration::from_millis(1), || async {
+    let work = maintain_lease(transfer, Duration::from_millis(1), move || {
       started.notify_one();
-      let _guard = refresh.lock().await;
-      true
+      let refresh = refresh.clone();
+      async move {
+        let _guard = refresh.lock().await;
+        true
+      }
     });
     let result = tokio::time::timeout(Duration::from_secs(3), work)
       .await
@@ -1043,6 +1052,30 @@ mod tests {
     )
     .await;
     assert!(matches!(expired, Err(SyncError::ConflictError(_))));
+  }
+
+  #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+  async fn a_blocked_file_scan_does_not_suspend_lease_renewal() {
+    use std::time::Duration;
+    let (observed, beats) = std::sync::mpsc::channel();
+    let scan = async {
+      // Deliberately do not yield between heartbeats, like a synchronous file walk.
+      for _ in 0..2 {
+        beats.recv_timeout(Duration::from_secs(5)).unwrap();
+      }
+      Ok(())
+    };
+    maintain_lease(scan, Duration::from_millis(5), move || {
+      observed.send(()).unwrap();
+      std::future::ready(true)
+    })
+    .await
+    .unwrap();
+    beats.try_iter().for_each(drop);
+    assert!(matches!(
+      beats.recv_timeout(Duration::from_secs(1)),
+      Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
+    ));
   }
 
   #[test]

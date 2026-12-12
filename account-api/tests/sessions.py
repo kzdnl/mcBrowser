@@ -1,5 +1,6 @@
 """Integration check against an isolated local API, database and SMTP sink."""
 import base64
+import hashlib
 import os
 import email
 import email.policy
@@ -14,7 +15,7 @@ import urllib.request
 import uuid
 import time
 
-from archive_checks import check_archives, check_sync
+from archive_checks import check_archives, check_sync, request
 
 api_port, smtp_port = map(int, sys.argv[1:3])
 sync_port = int(sys.argv[3]) if len(sys.argv) > 3 else None
@@ -80,7 +81,18 @@ def encoded(size):
 
 
 def check_profile_vault(a, b):
-    path = f"vault/profiles/{uuid.uuid4()}"
+    profile = uuid.uuid4()
+    path = f"vault/profiles/{profile}"
+    archives = f"http://127.0.0.1:{api_port}/api/archives/"
+    root = f"{archives}profiles/{profile}/"
+    payload = os.urandom(64)
+    digest = hashlib.sha256(payload).hexdigest()
+
+    def commit(token, grant, deleted=False):
+        rec = dict(id=str(uuid.uuid4()), base=grant["head"], fence=grant["fence"],
+                   deleted=deleted, chunks=[] if deleted else [digest])
+        assert request(root + "revisions", "POST", rec, token)["head"] == rec["id"]
+
     conflict = {"code": "VAULT_CONFLICT"}
     initial = dict(revision=0, sealed=encoded(28))
     assert api(path, token=a) is None
@@ -91,6 +103,14 @@ def check_profile_vault(a, b):
                        "00000000-0000-4000-0000-000000000000"):
         api(f"vault/profiles/{invalid_id}", token=a, status=400)
         api(f"vault/profiles/{invalid_id}", initial, method="PUT", token=a, status=400)
+    # An absent profile and a lease without a committed revision are both hidden.
+    assert api(path, initial, method="PUT", token=a, status=409) == conflict
+    grant = request(root + "lease", "POST", {}, a)
+    assert grant["head"] is None and api(path, token=a) is None
+    assert api(path, initial, method="PUT", token=a, status=409) == conflict
+    request(archives + "chunks/" + digest, "PUT", payload, a, 204)
+    commit(a, grant)
+    assert api(path, token=a) is None
     # Bob has no parent vault yet. Alice's vault cannot authorize this write.
     assert api(path, initial, method="PUT", token=b, status=409) == conflict
     assert api(path, initial, method="PUT", token=a) == {"revision": 1}
@@ -102,6 +122,10 @@ def check_profile_vault(a, b):
         method="PUT", token=b)
     assert api(path, dict(initial, revision=1), method="PUT", token=b, status=409) == conflict
     other = dict(revision=0, sealed=encoded(40))
+    assert api(path, other, method="PUT", token=b, status=409) == conflict
+    request(archives + "chunks/" + digest, "PUT", payload, b, 204)
+    commit(b, request(root + "lease", "POST", {}, b))
+    assert api(path, token=b) is None
     assert api(path, other, method="PUT", token=b) == {"revision": 1}
     limit = 512 * 1024
     for bad in ("not-base64", "", encoded(27), encoded(limit + 1)):
@@ -114,6 +138,13 @@ def check_profile_vault(a, b):
     assert api(path, dict(initial, revision=1), method="PUT", token=a, status=409) == conflict
     assert api(path, token=a) == dict(updated, revision=2)
     assert api(path, token=b) == dict(other, revision=1)
+    commit(a, request(root + "lease", "POST", {}, a), deleted=True)
+    assert api(path, token=a) is None
+    assert api(path, initial, method="PUT", token=a, status=409) == conflict
+    assert api(path, dict(initial, revision=2), method="PUT", token=a, status=409) == conflict
+    assert api(path, token=b) == dict(other, revision=1)
+    commit(a, request(root + "lease", "POST", {}, a))
+    assert api(path, token=a) == dict(updated, revision=2)
     return path
 
 
@@ -141,15 +172,17 @@ with socketserver.ThreadingTCPServer(("127.0.0.1", smtp_port), MailSink) as sink
         api("vault", update, method="PUT", token=b, status=409)
         assert api("vault", update, method="PUT", token=a) == {"revision": 2}
         api("vault", update, method="PUT", token=a, status=409)
-        profile_path = check_profile_vault(a, b)
         if sync_port:
             check_sync(sync_port, api("sync-token", {}, token=a)["syncToken"],
                 api("sync-token", {}, token=b)["syncToken"], a)
             # A second real email login to the same account observes the resend cooldown.
             time.sleep(61)
             second = login(alice_address)
-            assert api(profile_path, token=second["accessToken"]) == api(profile_path, token=a)
             check_archives(api_port, a, b, second["accessToken"])
+        # The archive checks above start with empty catalogs.
+        profile_path = check_profile_vault(a, b)
+        if sync_port:
+            assert api(profile_path, token=second["accessToken"]) == api(profile_path, token=a)
         device = next(d for d in api("devices", token=a) if d["current"])
         assert device["current"]
         api(f'devices/{device["id"]}', method="DELETE", token=b, status=404)

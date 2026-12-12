@@ -33,7 +33,10 @@ pub(super) async fn read(
 ) -> Api<Json<Value>> {
     let c = session(&app, &headers).await?;
     let row: Option<(i64, Vec<u8>)> = sqlx::query_as(
-        "SELECT revision, sealed FROM profile_vaults WHERE user_id = $1 AND profile_id = $2",
+        "SELECT v.revision, v.sealed FROM profile_vaults v
+         JOIN archive_profiles p ON (p.owner, p.profile) = (v.user_id, v.profile_id)
+         JOIN archive_revisions r ON (r.owner, r.profile, r.id) = (p.owner, p.profile, p.head)
+         WHERE p.owner = $1 AND p.profile = $2 AND NOT r.deleted",
     )
     .bind(c.sub)
     .bind(profile_id(&profile)?)
@@ -70,29 +73,32 @@ pub(super) async fn write(
     if input.revision < 0 || !(28..=SEALED_LIMIT).contains(&sealed.len()) {
         return Err(invalid());
     }
-    let next: Option<i64> = if input.revision == 0 {
-        sqlx::query_scalar(
-            "INSERT INTO profile_vaults(user_id, profile_id, revision, sealed)
-             SELECT user_id, $2, 1, $3 FROM account_vaults WHERE user_id = $1
-             ON CONFLICT DO NOTHING RETURNING revision",
-        )
-        .bind(c.sub)
-        .bind(id)
-        .bind(sealed)
-        .fetch_optional(&app.db)
-        .await?
-    } else {
-        sqlx::query_scalar(
-            "UPDATE profile_vaults SET revision = revision + 1, sealed = $3
-             WHERE user_id = $1 AND profile_id = $2 AND revision = $4 RETURNING revision",
-        )
-        .bind(c.sub)
-        .bind(id)
-        .bind(sealed)
-        .bind(input.revision)
-        .fetch_optional(&app.db)
-        .await?
-    };
+    // Archive commits take FOR UPDATE on p. Keep the current head live through
+    // the revision check and write. A tombstone hides the vault until restore.
+    let next: Option<i64> = sqlx::query_scalar(
+        "WITH live AS (
+             SELECT p.owner, p.profile FROM archive_profiles p
+             JOIN archive_revisions r ON (r.owner, r.profile, r.id) = (p.owner, p.profile, p.head)
+             JOIN account_vaults a ON a.user_id = p.owner
+             WHERE p.owner = $1 AND p.profile = $2 AND NOT r.deleted
+             FOR SHARE OF p
+         ), created AS (
+             INSERT INTO profile_vaults(user_id, profile_id, revision, sealed)
+             SELECT owner, profile, 1, $3 FROM live WHERE $4::bigint = 0
+             ON CONFLICT DO NOTHING RETURNING revision
+         ), updated AS (
+             UPDATE profile_vaults v SET revision = v.revision + 1, sealed = $3
+             FROM live WHERE (v.user_id, v.profile_id) = (live.owner, live.profile)
+               AND $4 > 0 AND v.revision = $4 RETURNING v.revision
+         )
+         SELECT revision FROM created UNION ALL SELECT revision FROM updated",
+    )
+    .bind(c.sub)
+    .bind(id)
+    .bind(sealed)
+    .bind(input.revision)
+    .fetch_optional(&app.db)
+    .await?;
     let revision = next.ok_or(Error(StatusCode::CONFLICT, "VAULT_CONFLICT"))?;
     Ok(Json(json!({"revision":revision})))
 }

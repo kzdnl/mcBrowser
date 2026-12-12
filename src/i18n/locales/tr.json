@@ -3379,7 +3379,7 @@
   },
   "clearOnClose": {
     "label": "Kapatırken verileri temizle",
-    "description": "Tarayıcı kapanırken çerezleri, geçmişi ve önbelleği siler. Uzantılar ve yer imleri korunur."
+    "description": "Tarayıcı kapandığında çerezler, site verileri, sekmeler, geçmiş ve önbellek silinir. Yeniden oturum açmanız gerekebilir. Uzantılar ve yer imleri korunur."
   },
   "consistencyWarning": {
     "timezoneDetail": "Çıkış düğümü {{exit}} konumunda, ancak parmak izi {{fingerprint}} bildiriyor.",

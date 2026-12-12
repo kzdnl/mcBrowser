@@ -3400,7 +3400,7 @@
   },
   "clearOnClose": {
     "label": "Limpar dados ao fechar",
-    "description": "Apaga cookies, histórico e cache quando o navegador é fechado. Extensões e favoritos são mantidos."
+    "description": "Ao fechar o navegador, os cookies, dados de sites, abas, histórico e cache são apagados. Talvez seja preciso entrar novamente. Extensões e favoritos são mantidos."
   },
   "consistencyWarning": {
     "timezoneDetail": "O nó de saída está em {{exit}}, mas a impressão digital indica {{fingerprint}}.",

@@ -3379,7 +3379,7 @@
   },
   "clearOnClose": {
     "label": "Daten beim Schließen löschen",
-    "description": "Löscht Cookies, Verlauf und Cache, wenn der Browser geschlossen wird. Erweiterungen und Lesezeichen bleiben erhalten."
+    "description": "Beim Schließen werden Cookies, Websitedaten, Tabs, Verlauf und Cache gelöscht. Eine erneute Anmeldung kann nötig sein. Erweiterungen und Lesezeichen bleiben erhalten."
   },
   "consistencyWarning": {
     "timezoneDetail": "Der Exit-Node liegt in {{exit}}, aber der Fingerprint meldet {{fingerprint}}.",

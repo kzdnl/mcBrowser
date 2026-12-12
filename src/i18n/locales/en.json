@@ -3379,7 +3379,7 @@
   },
   "clearOnClose": {
     "label": "Clear data on close",
-    "description": "Wipe cookies, history and cache when the browser closes. Extensions and bookmarks are kept."
+    "description": "Closing the browser clears cookies, site data, tabs, history and cache. You may need to sign in again. Extensions and bookmarks are kept."
   },
   "consistencyWarning": {
     "timezoneDetail": "Exit node is in {{exit}} but the fingerprint reports {{fingerprint}}.",

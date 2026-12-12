@@ -3400,7 +3400,7 @@
   },
   "clearOnClose": {
     "label": "Effacer les données à la fermeture",
-    "description": "Supprime les cookies, l'historique et le cache à la fermeture du navigateur. Les extensions et les favoris sont conservés."
+    "description": "La fermeture du navigateur efface les cookies, les données des sites, les onglets, l’historique et le cache. Vous devrez peut-être vous reconnecter. Les extensions et les favoris sont conservés."
   },
   "consistencyWarning": {
     "timezoneDetail": "Le nœud de sortie est dans {{exit}}, mais l'empreinte indique {{fingerprint}}.",

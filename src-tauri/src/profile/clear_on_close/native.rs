@@ -179,6 +179,7 @@ fn places(db: &Connection) -> rusqlite::Result<()> {
   }
   db.execute_batch(
     "DELETE FROM moz_places WHERE foreign_count = 0
+       AND (visit_count <> 0 OR last_visit_date IS NOT NULL OR typed <> 0)
        AND id NOT IN (SELECT fk FROM moz_bookmarks WHERE fk IS NOT NULL)
        AND id NOT IN (SELECT place_id FROM moz_historyvisits WHERE place_id IS NOT NULL)
        AND id NOT IN (SELECT place_id FROM moz_annos WHERE place_id IS NOT NULL)
@@ -186,11 +187,13 @@ fn places(db: &Connection) -> rusqlite::Result<()> {
      UPDATE moz_places SET visit_count=0, last_visit_date=NULL, typed=0, frecency=-1
        WHERE visit_count <> 0 OR last_visit_date IS NOT NULL OR typed <> 0;",
   )?;
-  if db.table_exists(None, "moz_places_extra")? {
-    db.execute(
-      "DELETE FROM moz_places_extra WHERE place_id NOT IN (SELECT id FROM moz_places)",
-      [],
-    )?;
+  for table in ["moz_places_extra", "moz_newtab_shortcuts_interaction"] {
+    if db.table_exists(None, table)? {
+      db.execute(
+        &format!("DELETE FROM {table} WHERE place_id NOT IN (SELECT id FROM moz_places)"),
+        [],
+      )?;
+    }
   }
   if db.column_exists(None, "moz_origins", "block_until_ms")? {
     db.execute(
@@ -431,7 +434,11 @@ fn old_chromium_storage(dir: &Path) -> io::Result<()> {
     database_file(&entry?.path())?;
   }
   // CURRENT is joined to the database path by the LevelDB reader.
-  let current = fs::read_to_string(dir.join("CURRENT"))?;
+  let current = dir.join("CURRENT");
+  if fs::symlink_metadata(&current)?.len() > 32 {
+    return Err(io::ErrorKind::InvalidData.into());
+  }
+  let current = fs::read_to_string(current)?;
   if !current
     .strip_prefix("MANIFEST-")
     .and_then(|v| v.strip_suffix('\n'))
@@ -597,7 +604,8 @@ mod tests {
        CREATE TABLE moz_annos(place_id);
        CREATE TABLE moz_historyvisits(id, place_id, visit_type);
        INSERT INTO moz_historyvisits VALUES(10,1,1),(11,2,1),(12,3,7);
-       CREATE TABLE moz_historyvisits_extra(visit_id); INSERT INTO moz_historyvisits_extra VALUES(11),(12);"
+       CREATE TABLE moz_historyvisits_extra(visit_id); INSERT INTO moz_historyvisits_extra VALUES(11),(12);
+       CREATE TABLE moz_newtab_shortcuts_interaction(place_id); INSERT INTO moz_newtab_shortcuts_interaction VALUES(1),(2);"
     ).unwrap();
     clear(&dir, "firefox").unwrap();
     verify(&dir, &removed, &kept);
@@ -606,6 +614,7 @@ mod tests {
       0
     );
     assert_eq!(count(&history, "moz_historyvisits_extra"), 1);
+    assert_eq!(count(&history, "moz_newtab_shortcuts_interaction"), 1);
     assert_eq!(count(&history, "moz_places WHERE id=2"), 0);
     assert_eq!(
       count(
@@ -714,13 +723,20 @@ mod tests {
       );
       fs::remove_file(link).unwrap();
     }
-    fs::create_dir_all(dir.join("uuid/profile/Default")).unwrap();
-    fs::hard_link(
-      target.join("History"),
-      dir.join("uuid/profile/Default/History"),
-    )
-    .unwrap();
-    assert!(clear(&dir.join("uuid/profile"), "chromium").is_err());
     verify(&target, &[], &["profile/Cookies", "Cookies", "History"]);
+  }
+
+  #[test]
+  fn sqlite_update_cannot_follow_a_hard_link_to_another_profile() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().canonicalize().unwrap();
+    let target = dir.join("unrelated");
+    Connection::open(&target)
+      .unwrap()
+      .execute_batch("CREATE TABLE urls(id); INSERT INTO urls VALUES(1)")
+      .unwrap();
+    fs::hard_link(&target, dir.join("History")).unwrap();
+    assert!(clear(&dir, "chromium").is_err());
+    assert_eq!(count(&target, "urls"), 1);
   }
 }

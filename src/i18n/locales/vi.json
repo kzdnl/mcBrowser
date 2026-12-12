@@ -3379,7 +3379,7 @@
   },
   "clearOnClose": {
     "label": "Xóa dữ liệu khi đóng",
-    "description": "Xóa cookie, lịch sử và bộ nhớ đệm khi trình duyệt đóng. Tiện ích mở rộng và dấu trang được giữ lại."
+    "description": "Khi đóng trình duyệt, cookie, dữ liệu trang web, thẻ, lịch sử và bộ nhớ đệm sẽ bị xóa. Bạn có thể cần đăng nhập lại. Tiện ích mở rộng và dấu trang được giữ lại."
   },
   "consistencyWarning": {
     "timezoneDetail": "Nút thoát nằm ở {{exit}} nhưng vân tay báo là {{fingerprint}}.",

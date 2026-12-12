@@ -3379,7 +3379,7 @@
   },
   "clearOnClose": {
     "label": "終了時にデータを消去",
-    "description": "ブラウザを閉じるときに Cookie、履歴、キャッシュを消去します。拡張機能とブックマークは保持されます。"
+    "description": "ブラウザを閉じると Cookie、サイトデータ、タブ、履歴、キャッシュが消去されます。再ログインが必要になる場合があります。拡張機能とブックマークは保持されます。"
   },
   "consistencyWarning": {
     "timezoneDetail": "出口ノードは {{exit}} にありますが、フィンガープリントは {{fingerprint}} を示しています。",

@@ -784,7 +784,10 @@ test("real Wayfern fingerprinting, terms, API automation, CDP, cookies, and proc
     assert.equal(echo.method, "POST");
     assert.equal(echo.body, "wayfern-cdp-body");
     assert.ok(echo.userAgent.length > 20);
-    assert.match(await cdp.evaluate("document.cookie"), /mcbrowser_e2e=browser-ok/);
+    assert.match(
+      await cdp.evaluate("document.cookie"),
+      /mcbrowser_e2e=browser-ok/,
+    );
 
     // A click that only changes the page ends a moment after the click, not
     // at the load timeout; a link click still waits for its load and says so.
@@ -892,7 +895,10 @@ test("real Wayfern fingerprinting, terms, API automation, CDP, cookies, and proc
 
     const back = await tool("go_back");
     assert.match(back.text, /^Went back/);
-    assert.match(back.text, /Page: McBrowser E2E Browser Fixture <.*\/wayfern>/);
+    assert.match(
+      back.text,
+      /Page: McBrowser E2E Browser Fixture <.*\/wayfern>/,
+    );
     assert.equal(
       await cdp.evaluate("document.querySelector('#path').textContent"),
       "/wayfern",
@@ -1224,7 +1230,10 @@ test("real Wayfern fingerprinting, terms, API automation, CDP, cookies, and proc
     assert.equal(jpeg.readUInt16BE(0), 0xffd8, "a JPEG by default");
 
     const visited = await tool("navigate", { url: `${fixtureUrl}/again` });
-    assert.match(visited.text, /Page: McBrowser E2E Browser Fixture <.*\/again>/);
+    assert.match(
+      visited.text,
+      /Page: McBrowser E2E Browser Fixture <.*\/again>/,
+    );
 
     // A running browser is taken over as it is: a second run hands back the
     // same DevTools port with the URL in a new tab, and never restarts it.
@@ -3895,7 +3904,9 @@ test("a password-protected profile keeps what each session saved", async () => {
       );
       const names = await readdir(sealedDir);
       assert.ok(
-        names.every((n) => /^[\w-]{32}$/.test(n) || n === ".mcbrowser-pw-verify"),
+        names.every(
+          (n) => /^[\w-]{32}$/.test(n) || n === ".mcbrowser-pw-verify",
+        ),
         `only sealed files belong in the profile directory: ${names}`,
       );
     }

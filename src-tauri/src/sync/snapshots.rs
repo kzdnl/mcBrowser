@@ -252,21 +252,47 @@ async fn with_lease<T, F: AsyncFnOnce(i64, Option<Uuid>) -> SyncResult<T>>(
   let grant: Granted = api(Method::POST, url.clone(), Some(json!({})))
     .await
     .map_err(SyncError::NetworkError)?;
-  let operation = work(grant.fence, grant.head);
-  tokio::pin!(operation);
   let renew = json!({"fence":grant.fence});
-  let result = loop {
-    tokio::select! {
-      result = &mut operation => break result,
-      _ = tokio::time::sleep(std::time::Duration::from_secs(40)) => {
-        if !matches!(api::<Granted>(Method::POST,url.clone(),Some(renew.clone())).await,Ok(g) if g.fence==grant.fence) {
-          break Err(SyncError::ConflictError("Profile lease expired".into()));
-        }
-      }
-    }
-  };
+  let result = maintain_lease(
+    work(grant.fence, grant.head),
+    std::time::Duration::from_secs(40),
+    async || {
+      matches!(
+        api::<Granted>(Method::POST,url.clone(),Some(renew.clone())).await,
+        Ok(g) if g.fence==grant.fence
+      )
+    },
+  )
+  .await;
   let _: Result<(), String> = api(Method::DELETE, url, Some(renew)).await;
   result
+}
+
+// The transfer can own the access-token refresh lock when a heartbeat falls
+// due. Keep polling both, and let an in-flight credential rotation finish.
+async fn maintain_lease<T>(
+  transfer: impl std::future::Future<Output = SyncResult<T>>,
+  period: std::time::Duration,
+  heartbeat: impl AsyncFn() -> bool,
+) -> SyncResult<T> {
+  tokio::pin!(transfer);
+  loop {
+    tokio::select! {
+      result=&mut transfer=>return result,
+      _=tokio::time::sleep(period)=>{}
+    }
+    let renewal = heartbeat();
+    tokio::pin!(renewal);
+    tokio::select! {
+      result=&mut transfer=>{
+        let _=renewal.await;
+        return result;
+      },
+      live=&mut renewal=>if !live {
+        return Err(SyncError::ConflictError("Profile lease expired".into()));
+      }
+    }
+  }
 }
 
 async fn commit(
@@ -989,6 +1015,35 @@ pub async fn cloud_restore_browser_revision(
 mod tests {
   use super::*;
   use crate::profile::types::SyncMode;
+
+  #[tokio::test]
+  async fn a_heartbeat_waiting_for_a_token_does_not_suspend_its_owner() {
+    use std::time::Duration;
+    let refresh = tokio::sync::Mutex::new(());
+    let guard = refresh.lock().await;
+    let started = tokio::sync::Notify::new();
+    let transfer = async {
+      started.notified().await;
+      drop(guard);
+      Ok(42)
+    };
+    let work = maintain_lease(transfer, Duration::from_millis(1), async || {
+      started.notify_one();
+      let _guard = refresh.lock().await;
+      true
+    });
+    let result = tokio::time::timeout(Duration::from_secs(3), work)
+      .await
+      .unwrap();
+    assert_eq!(result.unwrap(), 42);
+    let expired = maintain_lease(
+      std::future::pending::<SyncResult<()>>(),
+      Duration::ZERO,
+      async || false,
+    )
+    .await;
+    assert!(matches!(expired, Err(SyncError::ConflictError(_))));
+  }
 
   #[test]
   fn settings_and_directory_revisions_cannot_be_confused() {

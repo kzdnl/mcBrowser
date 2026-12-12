@@ -696,7 +696,10 @@ export function IntegrationsDialog({
     },
   };
 
-  const apiExamples: CodeExample[] = LOCAL_API_EXAMPLES.filter((example) => !example.requiresAutomation || getEntitlements(user).browserAutomation).map((example) => ({
+  const apiExamples: CodeExample[] = LOCAL_API_EXAMPLES.filter(
+    (example) =>
+      !example.requiresAutomation || getEntitlements(user).browserAutomation,
+  ).map((example) => ({
     id: example.id,
     title: t(`integrations.examples.items.${example.id}.title`),
     description: t(`integrations.examples.items.${example.id}.description`),

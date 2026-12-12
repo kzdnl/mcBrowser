@@ -978,10 +978,13 @@ async function prepareRetainedArtifacts(
     sessions
       .filter((entry) => entry.isDirectory())
       .map((entry) =>
-        rm(path.join(sessionsRoot, entry.name, "mcbrowser", "data", "binaries"), {
-          recursive: true,
-          force: true,
-        }),
+        rm(
+          path.join(sessionsRoot, entry.name, "mcbrowser", "data", "binaries"),
+          {
+            recursive: true,
+            force: true,
+          },
+        ),
       ),
   );
   await createSafeDiagnostics(runRoot, { suite, failed, sensitiveValues });

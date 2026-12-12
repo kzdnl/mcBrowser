@@ -309,7 +309,11 @@ test("sessionLabel names the website, other clients, and nameless ones", () => {
     "McBrowser website",
   );
   assert.equal(
-    sessionLabel({ client_name: " Cursor " }, "MCP client", "McBrowser website"),
+    sessionLabel(
+      { client_name: " Cursor " },
+      "MCP client",
+      "McBrowser website",
+    ),
     "Cursor",
   );
   assert.equal(sessionLabel({ client_name: null }, "MCP client"), "MCP client");

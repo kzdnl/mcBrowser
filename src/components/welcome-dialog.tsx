@@ -21,7 +21,12 @@ export function WelcomeDialog({
   const start = useRef<HTMLButtonElement>(null);
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onComplete(); }}>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onComplete();
+      }}
+    >
       <DialogContent
         data-slot="welcome-dialog"
         className="sm:max-w-md"

@@ -1644,7 +1644,10 @@ test("oversized site data is found, moved aside without touching logins, and its
     assert.equal(existsSync(site), false);
     const idb = await readdir(path.join(dataDir, "Default", "IndexedDB"));
     assert.equal(idb.length, 1);
-    assert.match(idb[0], /^https_studio\.example_0\.mcbrowser-backup-\d{8}-\d{6}$/);
+    assert.match(
+      idb[0],
+      /^https_studio\.example_0\.mcbrowser-backup-\d{8}-\d{6}$/,
+    );
     assert.equal(
       await readFile(
         path.join(dataDir, "Default", "Network", "Cookies"),

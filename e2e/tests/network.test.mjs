@@ -903,7 +903,8 @@ test("a profile DNS server resolves through the proxy, which sees addresses only
           await readdir(path.join(app.root, "tmp"))
         )
           .filter(
-            (file) => file.startsWith("mcbrowser-proxy-") && file.endsWith(".log"),
+            (file) =>
+              file.startsWith("mcbrowser-proxy-") && file.endsWith(".log"),
           )
           .map((file) => readFile(path.join(app.root, "tmp", file), "utf8")),
       )

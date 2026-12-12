@@ -133,7 +133,9 @@ test("local examples only call routes the app publishes", () => {
 
 test("only browser automation examples require the corresponding service", () => {
   assert.deepEqual(
-    LOCAL_API_EXAMPLES.filter((example) => example.requiresAutomation).map((e) => e.id),
+    LOCAL_API_EXAMPLES.filter((example) => example.requiresAutomation).map(
+      (e) => e.id,
+    ),
     ["runProfile", "openUrl", "killProfile"],
   );
 });

@@ -26,7 +26,10 @@ async function diagnosticSources(runRoot) {
     const root = path.join(runRoot, "sessions", session.name);
     sources.push(...(await logFiles(path.join(root, "mcbrowser", "logs"))));
     sources.push(
-      ...(await logFiles(path.join(root, "tmp"), /^mcbrowser-proxy-.*\.log$/iu)),
+      ...(await logFiles(
+        path.join(root, "tmp"),
+        /^mcbrowser-proxy-.*\.log$/iu,
+      )),
     );
   }
   return sources;

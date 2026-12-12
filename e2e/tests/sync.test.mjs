@@ -453,7 +453,10 @@ test("two real app devices reconcile profile files and every config entity with 
     );
     assert.equal(
       (
-        await readFile(path.join(profileDirB, ".mcbrowser-sync", "origin"), "utf8")
+        await readFile(
+          path.join(profileDirB, ".mcbrowser-sync", "origin"),
+          "utf8",
+        )
       ).trim(),
       "synced_down",
     );

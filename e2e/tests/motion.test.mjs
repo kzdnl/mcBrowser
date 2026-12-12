@@ -143,14 +143,16 @@ test("the welcome shows its recording whole on a tall window and drops it on a s
     async (app) => {
       await app.waitForText(en.welcome.title);
       await resize(app, 1080, 900);
-      for (const [width, height] of [[880, 500], [640, 400]]) {
+      for (const [width, height] of [
+        [880, 500],
+        [640, 400],
+      ]) {
         await resize(app, width, height);
         await assertContained(app, '[role="dialog"]');
       }
       await app.capture("onboarding-guest");
       await app.clickText(en.welcome.next, { roles: ["button"] });
       await app.waitForText(en.createProfile.title);
-
     },
     { onboardingCompleted: false },
   );

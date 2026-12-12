@@ -1916,6 +1916,10 @@
       "update": "Cập nhật"
     },
     "catalog": {
+      "detach": "Gỡ liên kết nhóm",
+      "incompatible": "Nhóm này không tương thích với trình duyệt của hồ sơ. Hãy mở danh mục để cài tiện ích từ cửa hàng của trình duyệt.",
+      "loadFailed": "Không thể tải danh sách hồ sơ và trình duyệt.",
+      "unavailable": "Hồ sơ đã chọn không khả dụng. Hãy chọn hồ sơ khác.",
       "title": "Danh mục",
       "search": "Tìm tiện ích",
       "profile": "Hồ sơ trình duyệt",
@@ -2653,6 +2657,7 @@
     "browserDownloadFailed": "Tải xuống thất bại. Hãy kiểm tra kết nối rồi thử lại.",
     "archiveExtractionFailed": "Không thể giải nén tệp: {{detail}}",
     "unsupportedArchiveFormat": "Định dạng tệp nén không được hỗ trợ. Chỉ hỗ trợ tệp ZIP.",
+    "clearOnClosePending": "Chưa hoàn tất việc xóa dữ liệu duyệt web. Hãy đóng mọi cửa sổ của hồ sơ này và khởi chạy lại.",
     "clearOnCloseUnavailable": "Tính năng xóa khi đóng không khả dụng với hồ sơ tạm thời hoặc hồ sơ được bảo vệ bằng mật khẩu.",
     "proxyAndVpnMutuallyExclusive": "Một hồ sơ chỉ có thể dùng proxy hoặc VPN, không dùng cả hai.",
     "invalidDnsRulesJson": "Tệp đã chọn không phải là JSON quy tắc DNS hợp lệ.",

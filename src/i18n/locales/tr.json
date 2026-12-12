@@ -1916,6 +1916,10 @@
       "update": "Güncelle"
     },
     "catalog": {
+      "detach": "Grup bağlantısını kaldır",
+      "incompatible": "Bu grup profilin tarayıcısıyla uyumlu değil. Tarayıcı mağazasından uzantı yüklemek için kataloğu açın.",
+      "loadFailed": "Profil ve tarayıcı listesi yüklenemedi.",
+      "unavailable": "Seçilen profil kullanılamıyor. Başka bir profil seçin.",
       "title": "Katalog",
       "search": "Uzantı ara",
       "profile": "Tarayıcı profili",
@@ -2653,6 +2657,7 @@
     "browserDownloadFailed": "İndirme başarısız oldu. Bağlantıyı kontrol edip yeniden deneyin.",
     "archiveExtractionFailed": "Arşiv çıkarılamadı: {{detail}}",
     "unsupportedArchiveFormat": "Desteklenmeyen arşiv biçimi. Yalnızca ZIP arşivleri desteklenir.",
+    "clearOnClosePending": "Tarama verilerinin temizlenmesi henüz tamamlanmadı. Bu profilin tüm pencerelerini kapatıp tekrar başlatın.",
     "clearOnCloseUnavailable": "Kapatırken temizleme, geçici veya parola korumalı profillerde kullanılamaz.",
     "proxyAndVpnMutuallyExclusive": "Bir profil ya proxy ya da VPN kullanabilir, ikisini birden kullanamaz.",
     "invalidDnsRulesJson": "Seçilen dosya geçerli bir DNS kuralı JSON'u değil.",

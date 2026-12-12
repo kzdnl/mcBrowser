@@ -1,6 +1,7 @@
 use super::config_entities::{self, ConfigKind};
 use super::engine::SyncEngine;
 use super::subscription::SyncWorkItem;
+use super::{ProfileSyncOutcome, SyncError, SyncResult};
 use crate::events;
 use crate::log_redaction::Plain;
 use crate::log_streak::Streak;
@@ -110,9 +111,52 @@ enum StartDecision {
 
 #[derive(Debug, Clone)]
 struct ProfileStopTime {
-  #[allow(dead_code)]
   stopped_at: Instant,
   queued: bool,
+}
+
+fn profile_setup_error(reason: &str, own_account: bool, unlocked: bool) -> SyncError {
+  if reason == crate::backend_error("NO_E2E_PASSWORD_SET") || (own_account && !unlocked) {
+    return SyncError::InvalidData("E2E password not set".into());
+  }
+  if !own_account || !reason.starts_with("Failed to get cloud sync token: ") {
+    return SyncError::NotConfigured;
+  }
+
+  // The token request and the preceding access-token refresh both report
+  // HTTP refusals as "(status reason)". Do not classify the response body.
+  if let Some(status) = reason
+    .split_once('(')
+    .and_then(|(_, rest)| rest.get(..3)?.parse::<u16>().ok())
+  {
+    return match status {
+      408 | 429 | 500..=599 => SyncError::NetworkError(format!("Token status {status}")),
+      _ => SyncError::AuthError(format!("({status})")),
+    };
+  }
+  if super::types::engine_setup_is_offline(reason) {
+    SyncError::NetworkError("Cloud token request failed".into())
+  } else {
+    SyncError::AuthError("Cloud token unavailable".into())
+  }
+}
+
+fn record_profile_attempt(
+  pending: &mut HashMap<String, ProfileStopTime>,
+  profile_id: &str,
+  result: &SyncResult<ProfileSyncOutcome>,
+  retry_allowed: bool,
+) -> bool {
+  if retry_allowed && matches!(result, Err(SyncError::NetworkError(_))) {
+    // No remote head change wakes a failed upload. Preserve any newer work.
+    pending
+      .entry(profile_id.to_string())
+      .or_insert(ProfileStopTime {
+        stopped_at: Instant::now() + Duration::from_secs(60),
+        queued: true,
+      });
+  }
+  result.as_ref().is_ok_and(ProfileSyncOutcome::is_completed) && !pending.contains_key(profile_id)
 }
 
 pub struct SyncScheduler {
@@ -193,22 +237,14 @@ impl SyncScheduler {
   /// {@link Self::is_sync_in_progress}: an unrelated profile uploading 80 MB
   /// must not block launching this one.
   pub async fn is_profile_sync_in_progress(&self, profile_id: &str) -> bool {
-    if self.in_flight_profiles.lock().await.contains(profile_id) {
-      return true;
-    }
-    self.pending_profiles.lock().await.contains_key(profile_id)
+    let pending = self.pending_profiles.lock().await;
+    pending.contains_key(profile_id) || self.in_flight_profiles.lock().await.contains(profile_id)
   }
 
   /// Check if any sync operation is currently in progress
   pub async fn is_sync_in_progress(&self) -> bool {
-    let in_flight = self.in_flight_profiles.lock().await;
-    if !in_flight.is_empty() {
-      return true;
-    }
-    drop(in_flight);
-
     let pending_profiles = self.pending_profiles.lock().await;
-    if !pending_profiles.is_empty() {
+    if !pending_profiles.is_empty() || !self.in_flight_profiles.lock().await.is_empty() {
       return true;
     }
     drop(pending_profiles);
@@ -611,7 +647,7 @@ impl SyncScheduler {
       let running = self.running_profiles.lock().await;
       if pending
         .iter()
-        .any(|(id, stop)| stop.queued && !running.contains(id))
+        .any(|(id, stop)| stop.queued && stop.stopped_at <= Instant::now() && !running.contains(id))
       {
         return true;
       }
@@ -663,12 +699,13 @@ impl SyncScheduler {
   }
 
   async fn process_pending_profiles(&self, app_handle: &tauri::AppHandle) {
-    let profiles_to_sync: Vec<String> = {
+    let to_sync = {
       let mut pending = self.pending_profiles.lock().await;
       let running = self.running_profiles.lock().await;
-      let in_flight = self.in_flight_profiles.lock().await;
+      let mut in_flight = self.in_flight_profiles.lock().await;
 
-      // Sync immediately if not running and not in-flight (no delay check)
+      // The lease heartbeat must see every profile as pending or in flight
+      // throughout the handoff.
       let ready: Vec<String> = pending
         .iter()
         .filter(|(id, stop_time)| {
@@ -682,22 +719,10 @@ impl SyncScheduler {
 
       for id in &ready {
         pending.remove(id);
+        in_flight.insert(id.clone());
       }
-
       ready
     };
-
-    // Mark all profiles as in-flight and filter out duplicates
-    let mut to_sync = Vec::new();
-    for profile_id in profiles_to_sync {
-      let mut in_flight = self.in_flight_profiles.lock().await;
-      if in_flight.contains(&profile_id) {
-        log::debug!("Profile sync already in flight profile={profile_id}");
-        continue;
-      }
-      in_flight.insert(profile_id.clone());
-      to_sync.push(profile_id);
-    }
 
     // A few at a time: each one hashes its whole profile directory, and the
     // startup pass queues every sync-enabled profile at once.
@@ -707,31 +732,48 @@ impl SyncScheduler {
       let app = app_handle.clone();
       let in_flight = self.in_flight_profiles.clone();
       let pending = self.pending_profiles.clone();
+      let cancelled = self.cancelled.clone();
       let slots = slots.clone();
       sync_set.spawn(async move {
         let _slot = slots.acquire_owned().await;
+        if cancelled.load(Ordering::SeqCst) {
+          in_flight.lock().await.remove(&profile_id);
+          return;
+        }
         let started = Instant::now();
         log::debug!("Profile sync started profile={profile_id}");
         emit_row_status(&profile_id, "syncing");
 
-        let profile_to_sync = {
-          let profile_manager = ProfileManager::instance();
-          profile_manager.list_profiles().ok().and_then(|profiles| {
-            profiles
-              .into_iter()
-              .find(|p| p.id.to_string() == profile_id && p.is_sync_enabled())
-          })
+        let profile_to_sync = || {
+          let id = uuid::Uuid::parse_str(&profile_id)
+            .map_err(|e| SyncError::InvalidData(e.to_string()))?;
+          Ok::<_, SyncError>(
+            ProfileManager::instance()
+              .lookup_profile(&id)
+              .map_err(|e| SyncError::IoError(e.to_string()))?
+              .filter(|p| p.is_sync_enabled() && !p.ephemeral && !p.temporary),
+          )
         };
-
-        let Some(profile) = profile_to_sync else {
-          in_flight.lock().await.remove(&profile_id);
-          // Deleted, or sync turned off, while it waited: end the pulse.
-          emit_row_status(&profile_id, "disabled");
-          super::lease::sync_finished(&profile_id, true).await;
-          return;
+        let profile = match profile_to_sync() {
+          Ok(Some(profile)) => profile,
+          Ok(None) => {
+            // Deleted or explicitly disabled while waiting: no upload is due.
+            emit_row_status(&profile_id, "disabled");
+            super::lease::sync_finished(&profile_id, true).await;
+            in_flight.lock().await.remove(&profile_id);
+            return;
+          }
+          Err(e) => {
+            log_sync_failure("profile", &profile_id, &e);
+            emit_row_status(&profile_id, "error");
+            super::lease::sync_finished(&profile_id, false).await;
+            in_flight.lock().await.remove(&profile_id);
+            return;
+          }
         };
 
         let result = match SyncEngine::create_from_settings(&app).await {
+          _ if cancelled.load(Ordering::SeqCst) => Err(SyncError::Cancelled),
           Ok(engine) => {
             SYNC_ENGINE.succeeded();
             engine
@@ -739,17 +781,31 @@ impl SyncScheduler {
               .await
           }
           Err(e) => {
-            engine_setup_failed(e);
-            Err(super::types::SyncError::NotConfigured)
+            let error = profile_setup_error(
+              &e,
+              super::account_vault::own_account().await,
+              super::account_vault::unlocked(),
+            );
+            if matches!(error, SyncError::NotConfigured) {
+              engine_setup_failed(e);
+            } else {
+              SYNC_ENGINE.failed(e);
+            }
+            Err(error)
           }
         };
 
-        {
-          let mut inf = in_flight.lock().await;
-          inf.remove(&profile_id);
-        }
-        let uploaded = matches!(result, Ok(_) | Err(super::types::SyncError::NotConfigured));
+        let retry_allowed = matches!(result, Err(SyncError::NetworkError(_)))
+          && !cancelled.load(Ordering::SeqCst)
+          && matches!(profile_to_sync(), Ok(Some(_)));
+        let uploaded = record_profile_attempt(
+          &mut *pending.lock().await,
+          &profile_id,
+          &result,
+          retry_allowed,
+        );
         super::lease::sync_finished(&profile_id, uploaded).await;
+        in_flight.lock().await.remove(&profile_id);
 
         match result {
           Ok(super::ProfileSyncOutcome::Completed) => {
@@ -767,17 +823,6 @@ impl SyncScheduler {
             emit_row_status(&profile_id, outcome.row_status());
           }
           Err(e) => {
-            if matches!(e, super::types::SyncError::NetworkError(_)) {
-              // An offline upload has no remote head change to wake it up.
-              pending
-                .lock()
-                .await
-                .entry(profile_id.clone())
-                .or_insert(ProfileStopTime {
-                  stopped_at: Instant::now() + Duration::from_secs(60),
-                  queued: true,
-                });
-            }
             // Both are logged where they happen.
             if matches!(
               e,
@@ -1415,6 +1460,49 @@ mod tests {
     // A scheduler is one-shot. Restarting the pipeline builds a new one, so a
     // retired instance coming back to life could only ever be a duplicate.
     assert_eq!(scheduler.claim_start_slot(), StartDecision::Retired);
+  }
+
+  #[tokio::test]
+  async fn offline_token_fetch_keeps_the_profile_pending_without_claiming_an_upload() {
+    let scheduler = SyncScheduler::new();
+    let offline = "Failed to get cloud sync token: Failed to get sync token: error sending request";
+    let unavailable =
+      "Failed to get cloud sync token: Token refresh failed (503 Service Unavailable)";
+    let denied =
+      "Failed to get cloud sync token: Sync token request failed (403 Forbidden): network";
+    let mut pending = scheduler.pending_profiles.lock().await;
+    for result in [
+      Err(profile_setup_error(offline, false, false)),
+      Err(profile_setup_error(offline, true, false)),
+      Err(profile_setup_error(denied, true, true)),
+      Err(SyncError::Cancelled),
+      Ok(ProfileSyncOutcome::Skipped("profile is running locally")),
+    ] {
+      assert!(!record_profile_attempt(&mut pending, "p", &result, true));
+      assert!(pending.is_empty());
+    }
+    for reason in [offline, unavailable] {
+      let result = Err(profile_setup_error(reason, true, true));
+      assert!(!record_profile_attempt(&mut pending, "p", &result, false));
+      assert!(pending.is_empty());
+      assert!(!record_profile_attempt(&mut pending, "p", &result, true));
+      assert!(pending.remove("p").unwrap().stopped_at > Instant::now());
+    }
+    let failed = Err(profile_setup_error(offline, true, true));
+    let completed = Ok(ProfileSyncOutcome::Completed);
+    assert!(!record_profile_attempt(&mut pending, "p", &failed, true));
+    drop(pending);
+    assert!(scheduler.is_profile_sync_in_progress("p").await);
+    assert!(!scheduler.has_ready_work().await);
+    scheduler.mark_profile_stopped("p").await;
+    assert!(scheduler.has_ready_work().await);
+    let mut pending = scheduler.pending_profiles.lock().await;
+    let newer = pending["p"].stopped_at;
+    assert!(!record_profile_attempt(&mut pending, "p", &failed, true));
+    assert_eq!(pending["p"].stopped_at, newer);
+    assert!(!record_profile_attempt(&mut pending, "p", &completed, true));
+    pending.remove("p");
+    assert!(record_profile_attempt(&mut pending, "p", &completed, true));
   }
 
   #[tokio::test]

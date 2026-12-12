@@ -1927,6 +1927,10 @@
       "update": "Mettre à jour"
     },
     "catalog": {
+      "detach": "Retirer le groupe",
+      "incompatible": "Ce groupe est incompatible avec le navigateur du profil. Ouvrez le catalogue pour installer des extensions depuis la boutique du navigateur.",
+      "loadFailed": "Impossible de charger la liste des profils et des navigateurs.",
+      "unavailable": "Le profil sélectionné est indisponible. Choisissez un autre profil.",
       "title": "Catalogue",
       "search": "Rechercher une extension",
       "profile": "Profil du navigateur",
@@ -2672,6 +2676,7 @@
     "browserDownloadFailed": "Le téléchargement a échoué. Vérifiez la connexion, puis réessayez.",
     "archiveExtractionFailed": "Échec de l'extraction de l'archive : {{detail}}",
     "unsupportedArchiveFormat": "Format d'archive non pris en charge. Seules les archives ZIP sont prises en charge.",
+    "clearOnClosePending": "Le nettoyage est en attente. Fermez toutes les fenêtres de ce profil et relancez-le.",
     "clearOnCloseUnavailable": "L'effacement à la fermeture n'est pas disponible pour les profils éphémères ou protégés par mot de passe.",
     "proxyAndVpnMutuallyExclusive": "Un profil peut utiliser un proxy ou un VPN, mais pas les deux.",
     "invalidDnsRulesJson": "Le fichier sélectionné n'est pas un JSON de règles DNS valide.",

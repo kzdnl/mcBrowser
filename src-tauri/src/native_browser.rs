@@ -2,7 +2,7 @@
 pub mod chromium;
 pub mod network;
 use crate::browser::BrowserEngineProvider;
-use crate::profile::{BrowserProfile, ProfileManager};
+use crate::profile::{clear_on_close, BrowserProfile, ProfileManager};
 use chromium::ChromiumBrowser;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -462,9 +462,8 @@ pub async fn launch(
     return Err(crate::backend_error("LAUNCH_CANCELLED").into());
   }
   let profile = &stored;
-  if profile.launch_hook.is_some() || profile.clear_on_close || profile.extension_group_id.is_some()
-  {
-    return Err("This browser uses its native extension and history settings. Remove incompatible profile overrides before opening it.".into());
+  if profile.launch_hook.is_some() || profile.extension_group_id.is_some() {
+    return Err("Remove the launch hook or extension group in the profile settings before opening this browser.".into());
   }
   let explicit = url.is_some();
   let pages = crate::profile::manager::checked_start_urls(
@@ -481,6 +480,9 @@ pub async fn launch(
   let current = running(profile);
   if current.is_some() && !explicit {
     return manager.find_profile(&id).map_err(|e| e.to_string().into());
+  }
+  if current.is_none() {
+    clear_on_close::finish_locked(profile).await?;
   }
   let (port, mut route) = network::prepare(app, profile, current, gate).await?;
   let latest = manager
@@ -572,7 +574,10 @@ pub async fn launch(
       }
     })
     .await??;
-    let mut child = command.spawn()?;
+    clear_on_close::arm(profile)?;
+    let mut child = command
+      .spawn()
+      .inspect_err(|_| clear_on_close::spawn_failed(profile))?;
     let pid = started_pid(&mut child, profile).await?;
     #[cfg(windows)]
     if let Some(init) = first_run {
@@ -635,8 +640,14 @@ pub async fn launch(
   if let Some(setup) = keychain_setup {
     tauri::async_runtime::spawn(setup.wait());
   }
+  // A short-lived window can disappear before the status poll sees its PID.
+  let cleanup = saved.clear_on_close.then(|| saved.clone());
   tauri::async_runtime::spawn(async move {
-    let _ = child.wait().await;
+    if child.wait().await.is_ok() {
+      if let Some(profile) = cleanup {
+        clear_on_close::clear_profile_browsing_data(&profile).await;
+      }
+    }
   });
   crate::profile::activity::launched(&id);
   crate::browser_runner::BROWSER_STARTED.notify_one();
@@ -689,9 +700,10 @@ pub async fn stop(profile: &BrowserProfile) -> Result<(), Error> {
   } else if saved.ephemeral {
     crate::ephemeral_dirs::remove_ephemeral_dir(&saved.id.to_string());
   }
+  let cleanup = clear_on_close::finish_native(&saved).await;
   crate::profile::activity::stopped(&saved.id.to_string());
   emit_state(&saved);
-  Ok(())
+  cleanup.map_err(Into::into)
 }
 
 #[cfg(test)]

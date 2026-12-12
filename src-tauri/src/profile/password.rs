@@ -248,7 +248,7 @@ fn load_profile(profile_id: &uuid::Uuid) -> Result<crate::profile::BrowserProfil
 
 /// Key derivation, encryption and the copy lock run on the blocking pool, so a
 /// command never stalls the async runtime that serves the window.
-async fn password_command<T: Send + 'static>(
+pub(super) async fn password_command<T: Send + 'static>(
   id: uuid::Uuid,
   work: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
@@ -274,7 +274,7 @@ async fn password_command<T: Send + 'static>(
   .map_err(err_internal)?
 }
 
-fn password_salt(profile: &crate::profile::BrowserProfile) -> Result<&str, String> {
+pub(super) fn password_salt(profile: &crate::profile::BrowserProfile) -> Result<&str, String> {
   profile
     .password_salt
     .as_deref()
@@ -346,6 +346,7 @@ fn set_password_blocking(id: uuid::Uuid, password: &str) -> Result<(), String> {
     return Err(err_code("PROFILE_RUNNING"));
   }
 
+  crate::profile::clear_on_close::ensure_finished(&profile)?;
   if let Some(reason) = crate::browser_runner::local_os_refusal(&profile) {
     return Err(reason);
   }

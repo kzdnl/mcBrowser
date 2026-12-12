@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { translateBackendError } from "@/lib/backend-errors";
-import { getBrowserDisplayName } from "@/lib/browser-utils";
+import { getBrowserDisplayName, isCrossOsProfile } from "@/lib/browser-utils";
 import { DNS_BLOCKLIST_LEVELS } from "@/lib/dns-blocklist-levels";
 import { linesFromText } from "@/lib/lines";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
@@ -118,6 +118,15 @@ interface BulkEditProps {
   statuses: ProfileStatus[];
 }
 
+function canClearOnClose(p: BrowserProfile) {
+  return (
+    !p.ephemeral &&
+    !p.temporary &&
+    !p.password_protected &&
+    !isCrossOsProfile(p)
+  );
+}
+
 export function BulkEditDialog(props: BulkEditProps) {
   if (!props.isOpen) return null;
   const ids = new Set(props.profileIds);
@@ -141,6 +150,11 @@ export function BulkEditDialog(props: BulkEditProps) {
       key={props.profileIds.join(",")}
       {...props}
       allowAdvanced={allowAdvanced}
+      allowClear={
+        selected.length === ids.size &&
+        selected.length > 0 &&
+        selected.every(canClearOnClose)
+      }
     />
   );
 }
@@ -156,6 +170,9 @@ function SingleProfileEditor({
 }) {
   const { t } = useTranslation();
   const [original] = React.useState(profile);
+  const [clearOnClose, setClearOnClose] = React.useState(
+    !!profile.clear_on_close,
+  );
   const [status, setStatus] = React.useState(original.status_id ?? NONE);
   const [tags, setTags] = React.useState((original.tags ?? []).join(", "));
   const [note, setNote] = React.useState(original.note ?? "");
@@ -166,6 +183,8 @@ function SingleProfileEditor({
   const patch: Record<string, unknown> = {};
   if ((original.status_id ?? NONE) !== status)
     patch.status_id = status === NONE ? null : status;
+  if (canClearOnClose(profile) && !!original.clear_on_close !== clearOnClose)
+    patch.clear_on_close = clearOnClose;
   const previous = original.tags ?? [];
   const next = tagsFrom(tags);
   const added = next.filter((tag) => !previous.includes(tag));
@@ -269,6 +288,27 @@ function SingleProfileEditor({
                 onChange={(e) => setNote(e.target.value)}
               />
             </div>
+            {canClearOnClose(profile) && (
+              <div className="flex items-center justify-between gap-4 rounded-lg bg-foreground/5 p-3">
+                <div>
+                  <Label htmlFor="edit-clear">{t("clearOnClose.label")}</Label>
+                  <p
+                    id="edit-clear-hint"
+                    className="mt-1 text-xs text-muted-foreground"
+                  >
+                    {t("clearOnClose.description")}
+                  </p>
+                </div>
+                <AnimatedSwitch
+                  id="edit-clear"
+                  aria-label={t("clearOnClose.label")}
+                  aria-describedby="edit-clear-hint"
+                  disabled={saving}
+                  checked={clearOnClose}
+                  onCheckedChange={setClearOnClose}
+                />
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button
@@ -299,7 +339,8 @@ function BulkFields({
   profileIds,
   statuses,
   allowAdvanced,
-}: BulkEditProps & { allowAdvanced: boolean }) {
+  allowClear,
+}: BulkEditProps & { allowAdvanced: boolean; allowClear: boolean }) {
   const { t } = useTranslation();
   const [enabled, setEnabled] = React.useState<Set<Field>>(new Set());
   const [statusId, setStatusId] = React.useState<string>(NONE);
@@ -360,7 +401,7 @@ function BulkFields({
     if (has("bypassRules"))
       patch.proxy_bypass_rules = linesFromText(bypassRules);
     if (has("startPages")) patch.start_urls = linesFromText(startPages);
-    if (has("clearOnClose")) patch.clear_on_close = clearOnClose;
+    if (allowClear && has("clearOnClose")) patch.clear_on_close = clearOnClose;
     if (has("webrtc")) patch.webrtc_mode = webrtc;
     if (has("blockImages")) patch.block_images = blockImages;
     if (has("blockWebgl")) patch.block_webgl = blockWebgl;
@@ -477,6 +518,19 @@ function BulkFields({
               className="font-mono text-xs"
             />
           </Row>
+          {allowClear && (
+            <Row
+              field="clearOnClose"
+              label={t("clearOnClose.label")}
+              enabled={has("clearOnClose")}
+              onToggle={toggle}
+            >
+              <p className="mb-2 text-xs text-muted-foreground">
+                {t("clearOnClose.description")}
+              </p>
+              <OnOff value={clearOnClose} onChange={setClearOnClose} />
+            </Row>
+          )}
           {allowAdvanced && (
             <details className="pt-2">
               <summary className="cursor-pointer rounded-md py-2 text-sm font-medium">
@@ -533,14 +587,6 @@ function BulkFields({
                   spellCheck={false}
                   className="font-mono text-xs"
                 />
-              </Row>
-              <Row
-                field="clearOnClose"
-                label={t("clearOnClose.label")}
-                enabled={has("clearOnClose")}
-                onToggle={toggle}
-              >
-                <OnOff value={clearOnClose} onChange={setClearOnClose} />
               </Row>
               <Row
                 field="webrtc"

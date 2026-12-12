@@ -114,13 +114,20 @@ def windows_offline(package, destination, scratch):
 
 
 
-def verify_history(path, firefox, origin, ident, stage):
+def verify_history(path, firefox, origin, ident, stage, cleared=False):
     # Inspect only the closed fixture's history and release SQLite before reopening it.
+    if cleared and stage != "clean" and not path.exists():
+        return
     table = "moz_places" if firefox else "urls"
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
         visits = {url for (url,) in db.execute(
             f"SELECT url FROM {table} WHERE visit_count > 0 AND url LIKE ?", (origin + "/%",)
         )}
+    if cleared:
+        expected = {f"{origin}/{ident}/clean"} if stage == "clean" else set()
+        if visits != expected:
+            raise RuntimeError(f"History was not cleared in the selected {path.name} after {stage}")
+        return
     expected = {f"{origin}/{ident}/write"}
     if stage in ("read", "choice"):
         expected.add(f"{origin}/{ident}/read")
@@ -167,6 +174,9 @@ def verify_profile_windows(executable, root, engine, installed=None):
                     outcome = "persistent-cookie-header"
                 elif windows_chromium and f"mcqa-session={marker}" not in cookies:
                     outcome = "session-cookie-header"
+            if outcome == "clean" and marker == ids[1]:
+                if any(c.startswith(("mcqa=", "mcqa-session=")) for c in self.headers.get("Cookie", "").split("; ")):
+                    outcome = "cookie-survived-cleanup"
             reports.put((marker, outcome, self.headers.get("User-Agent", "")))
 
         def do_GET(self):
@@ -206,9 +216,10 @@ def verify_profile_windows(executable, root, engine, installed=None):
             const cookie = readCookie();
             const local = readLocal();
             const writing = '{step}' === 'write';
+            const empty = writing || {json.dumps(step == "clean" and marker == ids[1])};
             const failures = [];
-            if (writing ? cookie : cookie !== 'mcqa=' + marker) failures.push('cookie');
-            if (writing ? local : local !== marker) failures.push('localStorage');
+            if (empty ? cookie : cookie !== 'mcqa=' + marker) failures.push('cookie');
+            if (empty ? local : local !== marker) failures.push('localStorage');
             if (writing && !failures.length) {{
               document.cookie = 'mcqa=' + marker + '; Path=/; Max-Age=86400';
               localStorage.setItem('mcqa', marker);
@@ -224,7 +235,7 @@ def verify_profile_windows(executable, root, engine, installed=None):
               const store = tx.objectStore('fixture');
               const read = store.get('marker');
               read.onsuccess = () => {{
-                if (writing ? read.result !== undefined : read.result !== marker) failures.push('indexedDB');
+                if (empty ? read.result !== undefined : read.result !== marker) failures.push('indexedDB');
                 if (writing && !failures.length) store.put(marker, 'marker');
               }};
               tx.oncomplete = () => {{
@@ -282,6 +293,10 @@ def verify_profile_windows(executable, root, engine, installed=None):
                 # Only externally installed Chrome needs the one-time user opt-in.
                 stages = (("prepare", "write", "restore", "read") if installed else
                           ("write", "restore", "read", "choice"))
+            # Enable cleanup only for the second profile on its final normal run.
+            # The next visit must be empty while its neighbour keeps its data.
+            cleanup_stage = stages[-1]
+            stages += ("clean",)
             for stage in stages:
                 server.active_stage = stage
                 for ident in ids:
@@ -290,6 +305,7 @@ def verify_profile_windows(executable, root, engine, installed=None):
                     (directory / "metadata.json").write_text(json.dumps({
                         "id": ident, "name": "Browser test " + ident[:8],
                         "browser": engine, "version": "stable",
+                        "clear_on_close": stage == cleanup_stage and ident == ids[1],
                         "start_urls": [] if stage == "restore" else [f"{origin}/{ident}/{stage}"],
                     }))
                 (settings / "reopen_profiles.json").write_text(json.dumps({"profile_ids": ids}))
@@ -353,18 +369,23 @@ def verify_profile_windows(executable, root, engine, installed=None):
                             if time.monotonic() >= deadline:
                                 raise RuntimeError(f"{engine} did not persist both Windows cookie keys")
                             time.sleep(0.5)
+                    marker = settings / "pending-browser-cleanup" / ids[1]
+                    if "clean" in stages and stage == stages[-2] and not marker.exists():
+                        raise RuntimeError(f"{engine} cleanup was not armed")
                     close_windows()
                     deadline = time.monotonic() + 45
-                    while any(json.loads((profiles / i / "metadata.json").read_bytes()).get("process_id") for i in ids):
+                    while marker.exists() or any(json.loads((profiles / i / "metadata.json").read_bytes()).get("process_id") for i in ids):
                         if time.monotonic() >= deadline:
                             raise TimeoutError(f"Desktop did not observe both {engine} windows closing")
                         time.sleep(0.25)
                     for ident in ids:
                         profile = profiles / ident / "profile"
                         if stage != "prepare":
-                            verify_history(profile / history, firefox, origin, ident, stage)
+                            cleared = "clean" in stages and stage in stages[-2:] and ident == ids[1]
+                            verify_history(profile / history, firefox, origin, ident, stage, cleared)
                             if windows_chromium:
-                                check_startup_option(profile, 5 if stage == "choice" and ident == ids[0] else 1)
+                                changed = "choice" in stages and stage in ("choice", "clean") and ident == ids[0]
+                                check_startup_option(profile, 5 if changed else 1)
                 finally:
                     close_windows()
                     app.terminate()
@@ -382,6 +403,8 @@ def verify_profile_windows(executable, root, engine, installed=None):
                     select_test_startup_option(browser_dir / binary, profiles / ids[0] / "profile", 5)
         finally:
             server.shutdown()
+    if "clean" in stages:
+        print(f"Verified opt-in cleanup only on the second {engine} profile.", flush=True)
     restored = ", restored tabs and HttpOnly sessions" if windows_chromium else ""
     print(f"Verified two {engine} profiles persisted isolated history, cookies, localStorage and IndexedDB{restored} across restarts.", flush=True)
 

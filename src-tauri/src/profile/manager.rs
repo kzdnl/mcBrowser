@@ -1064,6 +1064,7 @@ impl ProfileManager {
   /// State that lives outside the profile directory and only makes sense
   /// while the profile can still come back. Dropped when it cannot.
   fn forget_profile_side_state(&self, profile_id: &str) {
+    super::clear_on_close::forget(profile_id);
     // Launch-gate acknowledgements are keyed by profile id and are not synced,
     // so nothing else would ever clean them up.
     crate::launch_gate_prefs::forget_profile(profile_id);
@@ -1374,12 +1375,15 @@ impl ProfileManager {
   ) -> Result<BrowserProfile, Box<dyn std::error::Error>> {
     let mut profile = self.find_profile(profile_id)?;
 
+    if crate::native_browser::supports(&profile.browser)
+      && (crate::profile::trash::is_running_locally(&profile)
+        || crate::native_browser::running(&profile).is_some())
+    {
+      return Err(crate::backend_error("PROFILE_RUNNING").into());
+    }
     // Ephemeral profiles are already wiped on close; password-protected ones
     // re-encrypt and never persist plaintext — the flag is meaningless there.
-    if clear_on_close
-      && (crate::native_browser::supports(&profile.browser)
-        || profile.ephemeral
-        || profile.password_protected)
+    if clear_on_close && (profile.ephemeral || profile.password_protected || profile.is_cross_os())
     {
       return Err(
         serde_json::json!({ "code": "CLEAR_ON_CLOSE_UNAVAILABLE" })
@@ -1593,8 +1597,16 @@ impl ProfileManager {
     let mut profiles = Vec::with_capacity(profile_ids.len());
     for profile_id in profile_ids {
       let profile = self.find_profile(profile_id)?;
-      if crate::profile::trash::is_running_locally(&profile) {
+      crate::extension_manager::check_group_target(&profile.browser, patch.group_ids().1)?;
+      if crate::profile::trash::is_running_locally(&profile)
+        || (patch.clear_on_close.is_some()
+          && crate::native_browser::supports(&profile.browser)
+          && crate::native_browser::running(&profile).is_some())
+      {
         return Err(crate::backend_error("PROFILE_RUNNING").into());
+      }
+      if patch.clear_on_close == Some(true) && profile.is_cross_os() {
+        return Err(crate::backend_error("CLEAR_ON_CLOSE_UNAVAILABLE").into());
       }
       profiles.push(profile);
     }
@@ -1666,6 +1678,7 @@ impl ProfileManager {
     mut profile: BrowserProfile,
     patch: &super::patch::ProfilePatch,
   ) -> Result<BrowserProfile, Box<dyn std::error::Error>> {
+    crate::extension_manager::check_group_target(&profile.browser, patch.group_ids().1)?;
     if !patch.apply_to(&mut profile) {
       return Ok(profile);
     }
@@ -1774,10 +1787,19 @@ impl ProfileManager {
   ) -> Result<BrowserProfile, Box<dyn std::error::Error>> {
     let source = self.find_profile(profile_id)?;
 
-    if source.process_id.is_some() {
-      return Err(
-        "Cannot clone profile while browser is running. Please stop the browser first.".into(),
-      );
+    if source.process_id.is_some()
+      || (crate::native_browser::supports(&source.browser)
+        && crate::native_browser::running(&source).is_some())
+    {
+      return Err(crate::backend_error("PROFILE_RUNNING").into());
+    }
+    crate::profile::clear_on_close::ensure_finished(&source)?;
+    if let Some(reason) = crate::browser_runner::local_os_refusal(&source) {
+      return Err(reason.into());
+    }
+    let profiles_dir = self.get_profiles_dir();
+    if crate::sync::awaits_first_download(&source, &profiles_dir) {
+      return Err(crate::backend_error("PROFILE_DATA_NOT_DOWNLOADED").into());
     }
 
     let new_id = uuid::Uuid::new_v4();
@@ -1787,21 +1809,51 @@ impl ProfileManager {
       _ => self.generate_clone_name(&source.name)?,
     };
 
-    let profiles_dir = self.get_profiles_dir();
     let source_dir = profiles_dir.join(source.id.to_string());
-    let dest_dir = profiles_dir.join(new_id.to_string());
+    let source_data = source_dir.join("profile");
     let enrollment = enrollment.for_clone(&source, &source_dir);
-
-    if source_dir.exists() {
-      if let Err(error) =
-        crate::profile_importer::ProfileImporter::copy_directory_recursive(&source_dir, &dest_dir)
-      {
-        // A half-copied folder would otherwise stay behind with no profile.
-        let _ = fs::remove_dir_all(&dest_dir);
-        return Err(error);
+    let sealed = source.password_protected;
+    if sealed && crate::ephemeral_dirs::get_ephemeral_dir(profile_id).is_some() {
+      return Err(
+        "Lock the original profile to finish saving changes before duplicating it.".into(),
+      );
+    }
+    for name in [
+      "profile.encrypting",
+      "profile.decrypting",
+      "profile.plaintext-backup",
+      "profile.encrypted-backup",
+    ] {
+      if source_dir.join(name).try_exists()? {
+        return Err("Finish recovering the original profile before duplicating it.".into());
       }
-    } else {
-      fs::create_dir_all(&dest_dir)?;
+    }
+    let stage = super::download::stage(&profiles_dir)?;
+    let target = stage.path().join("profile");
+    fs::create_dir(&target)?;
+    let mut password_salt = None;
+    if !source.ephemeral {
+      for path in [&source_dir, &source_data] {
+        let meta = fs::symlink_metadata(path)?;
+        if !meta.is_dir() || crate::sync::manifest::linked(&meta) {
+          return Err("Expected a private profile directory".into());
+        }
+      }
+      if sealed {
+        // Require an authorized unlock. A new UUID must not reset failed-password limits.
+        let key = super::encryption::get_cached_key(&source.id)
+          .ok_or_else(|| crate::backend_error("PROFILE_LOCKED"))?;
+        password_salt = Some(super::password::password_salt(&source)?.to_owned());
+        // Validate every file and use fresh nonces, without staging any plaintext.
+        super::encryption::write_rekeyed_profile(&key, &key, &source_data, &target)?;
+      } else {
+        if super::encryption::sealed_stamp(&source_data).is_some() {
+          return Err("Protected profile files do not match the saved settings.".into());
+        }
+        crate::profile_importer::ProfileImporter::copy_directory_recursive(&source_data, &target)?;
+      }
+    } else if sealed {
+      return Err(crate::backend_error("PROFILE_EPHEMERAL").into());
     }
 
     let mut new_profile = BrowserProfile {
@@ -1822,7 +1874,7 @@ impl ProfileManager {
       window_color: source.window_color,
       sync_mode: SyncMode::Disabled,
       encryption_salt: None,
-      password_salt: None,
+      password_salt,
       last_sync: None,
       host_os: Some(get_host_os()),
       ephemeral: false,
@@ -1835,7 +1887,7 @@ impl ProfileManager {
       dns_server: source.dns_server,
       status_id: source.status_id,
       start_urls: source.start_urls,
-      password_protected: false,
+      password_protected: sealed,
       clear_on_close: false,
       created_at: Some(
         std::time::SystemTime::now()
@@ -1858,7 +1910,11 @@ impl ProfileManager {
       keep_source_claim(cfg, source_native_os);
     }
 
-    self.save_new_profile(&mut new_profile, Origin::Cloned, enrollment)?;
+    // Publish metadata and the complete copy together. Never expose the source ID.
+    let enrollment = enrollment.prepare(&mut new_profile);
+    enrollment.record(stage.path(), Origin::Cloned);
+    super::download::install(&profiles_dir, stage, None, &new_profile)?;
+    crate::sync::queue_profile_sync_if_eligible(&new_profile);
 
     if let Err(e) = events::emit_empty("profiles-changed") {
       log::warn!("Event emit failed event=profiles-changed err=\"{e}\"");
@@ -2111,7 +2167,10 @@ impl ProfileManager {
     extension_group_id: Option<String>,
   ) -> Result<BrowserProfile, Box<dyn std::error::Error>> {
     let mut profile = self.find_profile(profile_id)?;
-
+    crate::extension_manager::check_group_assignment(
+      &profile.browser,
+      extension_group_id.as_deref(),
+    )?;
     profile.extension_group_id = extension_group_id.clone();
     profile.updated_at = Some(crate::proxy_manager::now_secs());
     self.save_profile(&profile)?;
@@ -2569,6 +2628,125 @@ mod tests {
 
     let profile_manager = ProfileManager::instance();
     (profile_manager, temp_dir)
+  }
+
+  #[tokio::test]
+  async fn a_protected_clone_requires_unlock_and_preserves_legacy_and_current_passwords() {
+    use crate::profile::{encryption, password};
+    let root = TempDir::new().unwrap();
+    let _data = crate::app_dirs::set_test_data_dir(root.path().join("data"));
+    let _cache = crate::app_dirs::set_test_cache_dir(root.path().join("cache"));
+    let manager = ProfileManager::instance();
+    let profiles = manager.get_profiles_dir();
+    let plain = root.path().join("fixture");
+    fs::create_dir(&plain).unwrap();
+    fs::write(plain.join("History"), b"synthetic history").unwrap();
+    let pass = "clone-fixture-password";
+    let salt = encryption::fresh_salt();
+    let key = crate::sync::encryption::derive_profile_key(pass, &salt).unwrap();
+    let file = encryption::hmac_filename(&key, "History");
+
+    for legacy in [true, false] {
+      let source = BrowserProfile {
+        id: uuid::Uuid::new_v4(),
+        name: format!("Source {legacy}"),
+        password_protected: true,
+        password_salt: (!legacy).then(|| salt.clone()),
+        encryption_salt: Some(if legacy {
+          salt.clone()
+        } else {
+          encryption::fresh_salt()
+        }),
+        ..Default::default()
+      };
+      manager.save_profile(&source).unwrap();
+      let id = source.id.to_string();
+      let store = source.get_profile_data_path(&profiles);
+      encryption::encrypt_profile_dir(&key, &plain, &store, &[]).unwrap();
+      let original = fs::read(store.join(&file)).unwrap();
+      assert_eq!(
+        clone_profile(id.clone(), None).await.unwrap_err(),
+        crate::backend_error("PROFILE_LOCKED")
+      );
+      password::unlock_profile(id.clone(), pass.into())
+        .await
+        .unwrap();
+      let copy = clone_profile(id.clone(), None).await.unwrap();
+      assert_ne!(copy.id, source.id);
+      assert!(copy.password_protected && !encryption::has_cached_key(&copy.id));
+      assert_eq!(copy.password_salt.as_deref(), Some(salt.as_str()));
+      assert_eq!(copy.encryption_salt, None);
+      let copied_store = copy.get_profile_data_path(&profiles);
+      assert!(!copied_store.join("History").exists());
+      let sealed = fs::read(copied_store.join(&file)).unwrap();
+      assert_ne!(original, sealed);
+      assert_eq!(fs::read(store.join(&file)).unwrap(), original);
+      password::verify_profile_password(copy.id.to_string(), pass.into())
+        .await
+        .unwrap();
+      assert_eq!(
+        encryption::decrypt_profile_file(&key, &sealed).unwrap(),
+        ("History".to_owned(), b"synthetic history".to_vec())
+      );
+
+      let before = listed_names(manager);
+      fs::write(store.join(&file), b"corrupt").unwrap();
+      assert!(clone_profile(id, None).await.is_err());
+      assert_eq!(listed_names(manager), before);
+      encryption::drop_cached_key(&source.id);
+    }
+  }
+
+  #[tokio::test]
+  async fn cloning_refuses_a_running_source_or_unfinished_protection_without_publishing_a_copy() {
+    let root = TempDir::new().unwrap();
+    let _data = crate::app_dirs::set_test_data_dir(root.path().join("data"));
+    let _cache = crate::app_dirs::set_test_cache_dir(root.path().join("cache"));
+    let manager = ProfileManager::instance();
+    let mut source = BrowserProfile {
+      id: uuid::Uuid::new_v4(),
+      name: "Original".into(),
+      process_id: Some(std::process::id()),
+      ..Default::default()
+    };
+    let id = source.id.to_string();
+    manager.save_profile(&source).unwrap();
+    let dir = manager.get_profiles_dir().join(&id);
+    fs::create_dir(dir.join("profile")).unwrap();
+    fs::write(dir.join("profile/History"), b"fixture").unwrap();
+    assert_eq!(
+      clone_profile(id.clone(), None).await.unwrap_err(),
+      crate::backend_error("PROFILE_RUNNING")
+    );
+    source.process_id = None;
+    source.browser = "firefox".into();
+    source.clear_on_close = true;
+    manager.save_profile(&source).unwrap();
+    crate::profile::clear_on_close::arm(&source).unwrap();
+    assert_eq!(
+      clone_profile(id.clone(), None).await.unwrap_err(),
+      crate::backend_error("CLEAR_ON_CLOSE_PENDING")
+    );
+    assert_eq!(
+      crate::profile::password::set_profile_password(id.clone(), "synthetic-password".into())
+        .await
+        .unwrap_err(),
+      crate::backend_error("CLEAR_ON_CLOSE_PENDING")
+    );
+    crate::profile::clear_on_close::spawn_failed(&source);
+    fs::create_dir(dir.join("profile.encrypting")).unwrap();
+    assert!(clone_profile(id.clone(), None).await.is_err());
+    fs::remove_dir(dir.join("profile.encrypting")).unwrap();
+    let work = manager
+      .get_profiles_dir()
+      .join(".mcbrowser-protection")
+      .join(&id);
+    fs::create_dir_all(work.join("previous")).unwrap();
+    fs::write(work.join("change.json"), b"unfinished").unwrap();
+    assert!(clone_profile(id, None).await.is_err());
+    assert!(work.join("previous").is_dir());
+    assert_eq!(fs::read(dir.join("profile/History")).unwrap(), b"fixture");
+    assert_eq!(listed_names(manager), ["Original"]);
   }
 
   #[test]
@@ -3227,7 +3405,9 @@ pub async fn create_browser_profile_new(
   dns_server: Option<String>,
   launch_hook: Option<String>,
   start_urls: Option<Vec<String>>,
+  extension_group_id: Option<String>,
 ) -> Result<BrowserProfile, String> {
+  crate::extension_manager::check_group_assignment(&browser_str, extension_group_id.as_deref())?;
   // Checked before anything is created, so a bad page leaves nothing behind.
   let start_urls = start_urls.map(checked_start_urls).transpose()?;
   let fingerprint_os = wayfern_config.as_ref().and_then(|c| c.os.as_deref());
@@ -3261,6 +3441,12 @@ pub async fn create_browser_profile_new(
     launch_hook,
   )
   .await?;
+  let profile = match extension_group_id {
+    Some(id) => ProfileManager::instance()
+      .update_profile_extension_group(&profile.id.to_string(), Some(id))
+      .map_err(|e| crate::wrap_backend_error(e, "Failed to assign extension group"))?,
+    None => profile,
+  };
   match start_urls.filter(|urls| !urls.is_empty()) {
     Some(urls) => ProfileManager::instance()
       .update_profile_start_urls(&profile.id.to_string(), urls)
@@ -3282,17 +3468,20 @@ pub async fn update_wayfern_config(
     .map_err(|e| crate::wrap_backend_error(e, "Failed to update Wayfern config"))
 }
 
-/// Async: the clone copies the whole profile folder.
+/// Serialize with browser launch, password changes, sealing and cloud restore.
 #[tauri::command]
 pub async fn clone_profile(
   profile_id: String,
   name: Option<String>,
 ) -> Result<BrowserProfile, String> {
+  let id =
+    uuid::Uuid::parse_str(&profile_id).map_err(|_| crate::backend_error("INVALID_PROFILE_ID"))?;
   let enrollment = Enrollment::current().await;
-  edit_off_main_thread(move || {
+  super::password::password_command(id, move || {
+    let _serial = COMMAND_EDITS.lock().unwrap_or_else(|e| e.into_inner());
     ProfileManager::instance()
-      .clone_profile(&profile_id, name, enrollment)
-      .map_err(|e| format!("Failed to clone profile: {e}"))
+      .clone_profile(&id.to_string(), name, enrollment)
+      .map_err(|e| e.to_string())
   })
   .await
 }

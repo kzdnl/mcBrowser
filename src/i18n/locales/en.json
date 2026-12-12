@@ -1916,6 +1916,10 @@
       "update": "Update"
     },
     "catalog": {
+      "detach": "Remove group",
+      "incompatible": "This group is incompatible with the profile’s browser. Open the catalog to install extensions through the browser’s store.",
+      "loadFailed": "Couldn’t load the list of profiles and browsers.",
+      "unavailable": "The selected profile is unavailable. Choose another profile.",
       "title": "Catalog",
       "search": "Find an extension",
       "profile": "Browser profile",
@@ -2653,6 +2657,7 @@
     "browserDownloadFailed": "The download failed. Check the connection, then try again.",
     "archiveExtractionFailed": "Could not extract the archive: {{detail}}",
     "unsupportedArchiveFormat": "Unsupported archive format. Only ZIP archives are supported.",
+    "clearOnClosePending": "Browsing data cleanup is still pending. Close all windows for this profile and launch it again.",
     "clearOnCloseUnavailable": "Clear-on-close isn't available for ephemeral or password-protected profiles.",
     "proxyAndVpnMutuallyExclusive": "A profile can use either a proxy or a VPN, not both.",
     "invalidDnsRulesJson": "The selected file isn't valid DNS rules JSON.",

@@ -1927,6 +1927,10 @@
       "update": "Atualizar"
     },
     "catalog": {
+      "detach": "Remover grupo",
+      "incompatible": "Este grupo é incompatível com o navegador do perfil. Abra o catálogo para instalar extensões pela loja do navegador.",
+      "loadFailed": "Não foi possível carregar a lista de perfis e navegadores.",
+      "unavailable": "O perfil selecionado não está disponível. Escolha outro perfil.",
       "title": "Catálogo",
       "search": "Buscar extensão",
       "profile": "Perfil do navegador",
@@ -2672,6 +2676,7 @@
     "browserDownloadFailed": "O download falhou. Verifique a conexão e tente novamente.",
     "archiveExtractionFailed": "Falha ao extrair o arquivo: {{detail}}",
     "unsupportedArchiveFormat": "Formato de arquivo não suportado. Apenas arquivos ZIP são suportados.",
+    "clearOnClosePending": "A limpeza de dados ainda está pendente. Feche as janelas deste perfil e inicie-o novamente.",
     "clearOnCloseUnavailable": "A limpeza ao fechar não está disponível para perfis efêmeros ou protegidos por senha.",
     "proxyAndVpnMutuallyExclusive": "Um perfil pode usar um proxy ou uma VPN, mas não ambos.",
     "invalidDnsRulesJson": "O arquivo selecionado não é um JSON de regras DNS válido.",

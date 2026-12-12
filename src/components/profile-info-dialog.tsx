@@ -113,7 +113,11 @@ import { useInputModality } from "@/hooks/use-input-modality";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
 import { confirmLeave, useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { translateBackendError } from "@/lib/backend-errors";
-import { getProfileIcon, getProfileNativeOs } from "@/lib/browser-utils";
+import {
+  getProfileIcon,
+  getProfileNativeOs,
+  isCrossOsProfile,
+} from "@/lib/browser-utils";
 import { linesFromText } from "@/lib/lines";
 import { MOTION_DURATION, MOTION_EASE_OUT, MOTION_SPRING } from "@/lib/motion";
 import { getCurrentOS } from "@/lib/platform";
@@ -897,12 +901,14 @@ function ProfileInfoContents({
     {
       id: "extension",
       icon: <LuPuzzle className="size-4" />,
-      label: t("profileInfo.actions.assignExtensionGroup"),
+      label: isWayfern
+        ? t("profileInfo.actions.assignExtensionGroup")
+        : t("extensions.catalog.title"),
       onClick: () => {
         handleAction(() => onAssignExtensionGroup?.([profile.id]));
       },
       disabled: isDisabled,
-      hidden: profile.ephemeral === true,
+      hidden: profile.ephemeral === true || profile.temporary === true,
     },
     {
       id: "delete",
@@ -1503,12 +1509,13 @@ function ProfileInfoLayout({
                   </div>
                 </div>
 
-                {profile.browser === "wayfern" &&
+                {!isCrossOsProfile(profile) &&
                   !profile.ephemeral &&
+                  !profile.temporary &&
                   !profile.password_protected && (
                     <ClearOnCloseToggle
                       profile={profile}
-                      isDisabled={isDisabled}
+                      isDisabled={isDisabled || isRunning}
                     />
                   )}
 
@@ -1603,6 +1610,7 @@ function ProfileInfoLayout({
                     <ExtensionsSectionInline
                       profile={profile}
                       isDisabled={isDisabled}
+                      openCatalog={extensionAction?.onClick}
                       t={t}
                     />
                   ))}
@@ -2400,10 +2408,12 @@ function EphemeralSectionNotice({
 function ExtensionsSectionInline({
   profile,
   isDisabled,
+  openCatalog,
   t,
 }: {
   profile: BrowserProfile;
   isDisabled: boolean;
+  openCatalog?: () => void;
   t: TFunction;
 }) {
   type ExtensionGroupOption = { id: string; name: string };
@@ -2420,6 +2430,7 @@ function ExtensionsSectionInline({
   }, [profile.extension_group_id]);
 
   React.useEffect(() => {
+    if (profile.browser !== "wayfern") return;
     let mounted = true;
     let unlisten: (() => void) | undefined;
     const load = async () => {
@@ -2443,7 +2454,7 @@ function ExtensionsSectionInline({
       mounted = false;
       unlisten?.();
     };
-  }, [t]);
+  }, [profile.browser, t]);
 
   const onChange = async (value: string) => {
     const next = value === "__none__" ? null : value;
@@ -2462,6 +2473,41 @@ function ExtensionsSectionInline({
       setIsSaving(false);
     }
   };
+
+  if (profile.browser !== "wayfern") {
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <SectionHeader
+          icon={<LuPuzzle className="size-4" />}
+          title={t("profileInfo.sections.extensions")}
+          saved={saved}
+        />
+        <p className="text-xs text-muted-foreground">
+          {t(
+            groupId
+              ? "extensions.catalog.incompatible"
+              : "extensions.catalog.hint",
+          )}
+        </p>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={isSaving || (groupId ? isDisabled : !openCatalog)}
+          onClick={groupId ? () => void onChange("__none__") : openCatalog}
+        >
+          {t(
+            groupId ? "extensions.catalog.detach" : "extensions.catalog.title",
+          )}
+        </Button>
+        {error && (
+          <p role="alert" className="text-xs text-destructive-text">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3">

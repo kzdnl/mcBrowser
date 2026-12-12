@@ -1052,6 +1052,11 @@ impl SyncEngine {
     if profile.ephemeral || profile.temporary || !profile.is_sync_enabled() {
       return Ok(ProfileSyncOutcome::Skipped("profile sync disabled"));
     }
+    if profile.process_id.is_none() && crate::native_browser::supports(&profile.browser) {
+      crate::profile::clear_on_close::finish_locked(profile)
+        .await
+        .map_err(SyncError::IoError)?;
+    }
     let versioned = self.client.requires_e2ee() && profile.created_by_id.is_none();
     if versioned
       && profile.is_cross_os()

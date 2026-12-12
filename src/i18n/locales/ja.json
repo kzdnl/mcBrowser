@@ -1916,6 +1916,10 @@
       "update": "アップデート"
     },
     "catalog": {
+      "detach": "グループを解除",
+      "incompatible": "このグループはプロファイルのブラウザーに対応していません。カタログを開き、ブラウザーのストアから拡張機能をインストールしてください。",
+      "loadFailed": "プロファイルとブラウザーの一覧を読み込めませんでした。",
+      "unavailable": "選択したプロファイルは利用できません。別のプロファイルを選択してください。",
       "title": "カタログ",
       "search": "拡張機能を検索",
       "profile": "ブラウザープロファイル",
@@ -2653,6 +2657,7 @@
     "browserDownloadFailed": "ダウンロードに失敗しました。接続を確認してから、もう一度お試しください。",
     "archiveExtractionFailed": "アーカイブの展開に失敗しました：{{detail}}",
     "unsupportedArchiveFormat": "サポートされていないアーカイブ形式です。ZIPアーカイブのみサポートされています。",
+    "clearOnClosePending": "閲覧データの消去が完了していません。このプロファイルのウィンドウをすべて閉じ、再度起動してください。",
     "clearOnCloseUnavailable": "終了時消去は、一時プロファイルやパスワード保護されたプロファイルでは利用できません。",
     "proxyAndVpnMutuallyExclusive": "プロファイルにはプロキシまたは VPN のいずれかを設定できます（両方は設定できません）。",
     "invalidDnsRulesJson": "選択したファイルは有効な DNS ルール JSON ではありません。",

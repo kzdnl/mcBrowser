@@ -1,11 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BrowserProfile } from "@/types";
 
 export function useProfileReferences(enabled: boolean) {
   const [profiles, setProfiles] = useState<BrowserProfile[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const reload = useRef<(() => Promise<void>) | null>(null);
   useEffect(() => {
     if (!enabled) return;
     let active = true;
@@ -25,12 +26,18 @@ export function useProfileReferences(enabled: boolean) {
         }
       }
     };
+    reload.current = load;
     const subscription = listen("profiles-changed", () => void load());
     void load();
     return () => {
       active = false;
+      reload.current = null;
       void subscription.then((unlisten) => unlisten());
     };
   }, [enabled]);
-  return { profiles, failed };
+  function retry() {
+    setFailed(false);
+    void reload.current?.();
+  }
+  return { profiles, failed, retry };
 }

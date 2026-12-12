@@ -1916,6 +1916,10 @@
       "update": "更新"
     },
     "catalog": {
+      "detach": "解除分组关联",
+      "incompatible": "此分组与配置文件使用的浏览器不兼容。请打开目录，通过浏览器的扩展商店安装扩展。",
+      "loadFailed": "无法加载配置文件和浏览器列表。",
+      "unavailable": "所选配置文件不可用。请选择其他配置文件。",
       "title": "目录",
       "search": "查找扩展",
       "profile": "浏览器配置文件",
@@ -2653,6 +2657,7 @@
     "browserDownloadFailed": "下载失败。检查网络连接后重试。",
     "archiveExtractionFailed": "解压压缩包失败：{{detail}}",
     "unsupportedArchiveFormat": "不支持的压缩包格式。仅支持 ZIP 压缩包。",
+    "clearOnClosePending": "浏览数据尚未清理完毕。请关闭此配置文件的所有窗口，然后重新启动。",
     "clearOnCloseUnavailable": "关闭时清除功能不适用于临时配置文件或受密码保护的配置文件。",
     "proxyAndVpnMutuallyExclusive": "配置文件只能使用代理或 VPN，不能同时使用两者。",
     "invalidDnsRulesJson": "所选文件不是有效的 DNS 规则 JSON。",

@@ -729,6 +729,33 @@ function ExtCell({
     }
   };
 
+  if (profile.browser !== "wayfern") {
+    if (!groupId && (profile.ephemeral || profile.temporary)) {
+      return <EmptyCellValue label={meta.t("profiles.table.none")} />;
+    }
+    const action = groupId
+      ? meta.t("extensions.catalog.detach")
+      : meta.t("extensions.catalog.title");
+    return (
+      <button
+        type="button"
+        className={cn(
+          "h-6 w-full truncate rounded-md px-2 text-left text-xs text-primary-text hover:bg-foreground/8 disabled:opacity-50",
+          FOCUS_RING,
+        )}
+        disabled={isSaving || isCrossOsProfile(profile)}
+        aria-label={`${action} · ${profile.name}`}
+        title={action}
+        onClick={() => {
+          if (groupId) void onPick(null);
+          else meta.onAssignExtensionGroup?.([profile.id]);
+        }}
+      >
+        {action}
+      </button>
+    );
+  }
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -5178,12 +5205,14 @@ export function ProfilesDataTable({
                 {t("profiles.actionBar.distributeProxies")}
               </DropdownMenuItem>
             )}
-            {onBulkExtensionGroupAssignment && (
-              <DropdownMenuItem onSelect={onBulkExtensionGroupAssignment}>
-                <LuPuzzle />
-                {t("profiles.actionBar.assignExtensionGroup")}
-              </DropdownMenuItem>
-            )}
+            {onBulkExtensionGroupAssignment &&
+              selectedDragProfiles.length === selectedProfiles.length &&
+              selectedDragProfiles.every((p) => p.browser === "wayfern") && (
+                <DropdownMenuItem onSelect={onBulkExtensionGroupAssignment}>
+                  <LuPuzzle />
+                  {t("profiles.actionBar.assignExtensionGroup")}
+                </DropdownMenuItem>
+              )}
             {onBulkCopyCookies && (
               <DropdownMenuItem onSelect={onBulkCopyCookies}>
                 <LuCookie />

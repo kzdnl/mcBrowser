@@ -443,6 +443,7 @@ export default function Home() {
   >("proxies");
   const [extensionManagementInitialTab, setExtensionManagementInitialTab] =
     useState<"catalog" | "extensions" | "groups">("catalog");
+  const [catalogProfileId, setCatalogProfileId] = useState<string>();
   const [integrationsInitialTab, setIntegrationsInitialTab] = useState<
     "api" | "remote"
   >("api");
@@ -548,7 +549,10 @@ export default function Home() {
   const [cloneProfile, setCloneProfile] = useState<BrowserProfile | null>(null);
   const [passwordDialogProfile, setPasswordDialogProfile] =
     useState<BrowserProfile | null>(null);
-  const pendingLaunchAfterUnlockRef = useRef<BrowserProfile | null>(null);
+  const pendingUnlock = useRef<{
+    profile: BrowserProfile;
+    action: "launch" | "clone" | "duplicate";
+  } | null>(null);
   const [windowResizeWarningOpen, setWindowResizeWarningOpen] = useState(false);
   const windowResizeWarningResolver = useRef<
     ((proceed: boolean) => void) | null
@@ -638,7 +642,7 @@ export default function Home() {
   }, []);
 
   const navigateNow = useCallback(
-    (page: AppPage) => {
+    (page: AppPage, profileId?: string) => {
       if (page === "cookieBot" && !cookieBotAvailable) return;
       if (
         page === "agent" &&
@@ -673,6 +677,7 @@ export default function Home() {
           setProxyManagementDialogOpen(true);
           break;
         case "extensions":
+          setCatalogProfileId(profileId);
           setExtensionManagementInitialTab("catalog");
           setExtensionManagementDialogOpen(true);
           break;
@@ -1486,19 +1491,9 @@ export default function Home() {
             dnsServer: profileData.dnsServer,
             launchHook: profileData.launchHook,
             startUrls: profileData.startUrls,
+            extensionGroupId: profileData.extensionGroupId,
           },
         );
-
-        if (profileData.extensionGroupId) {
-          try {
-            await invoke("assign_extension_group_to_profile", {
-              profileId: profile.id,
-              extensionGroupId: profileData.extensionGroupId,
-            });
-          } catch (err) {
-            console.error("Failed to assign extension group:", err);
-          }
-        }
 
         if (profileData.password && !profileData.ephemeral) {
           try {
@@ -1757,7 +1752,7 @@ export default function Home() {
             profileId: profile.id,
           });
           if (isLocked) {
-            pendingLaunchAfterUnlockRef.current = profile;
+            pendingUnlock.current = { profile, action: "launch" };
             setPasswordDialogProfile(profile);
             return { status: "cancelled" };
           }
@@ -2004,10 +1999,6 @@ export default function Home() {
     };
   }, [t]);
 
-  const handleCloneProfile = useCallback((profile: BrowserProfile) => {
-    setCloneProfile(profile);
-  }, []);
-
   // The Undo of a move to the trash.
   const restoreFromTrash = useCallback(
     async (profileIds: string[]) => {
@@ -2237,10 +2228,20 @@ export default function Home() {
     setSelectedProfiles([]);
   }, [selectedProfiles, handleAssignProfilesToGroup]);
 
-  const handleAssignExtensionGroup = useCallback((profileIds: string[]) => {
-    setSelectedProfilesForExtensionGroup(profileIds);
-    setExtensionGroupAssignmentDialogOpen(true);
-  }, []);
+  const handleAssignExtensionGroup = useCallback(
+    (profileIds: string[]) => {
+      if (profileIds.length === 1) {
+        const id = profileIds[0];
+        if (profiles.find((p) => p.id === id)?.browser !== "wayfern") {
+          guardLeave(() => navigateNow("extensions", id));
+          return;
+        }
+      }
+      setSelectedProfilesForExtensionGroup(profileIds);
+      setExtensionGroupAssignmentDialogOpen(true);
+    },
+    [guardLeave, navigateNow, profiles],
+  );
 
   const handleBulkExtensionGroupAssignment = useCallback(() => {
     if (selectedProfiles.length === 0) return;
@@ -2625,9 +2626,23 @@ export default function Home() {
   }, [profiles, selectedProfiles, t]);
 
   // A copy with the same settings and a new device, named by the backend.
-  const handleDuplicateProfile = useCallback(
-    async (profile: BrowserProfile) => {
+  const copyProfile = useCallback(
+    async (profile: BrowserProfile, action: "clone" | "duplicate") => {
       try {
+        if (
+          profile.password_protected &&
+          (await invoke<boolean>("is_profile_locked", {
+            profileId: profile.id,
+          }))
+        ) {
+          pendingUnlock.current = { profile, action };
+          setPasswordDialogProfile(profile);
+          return;
+        }
+        if (action === "clone") {
+          setCloneProfile(profile);
+          return;
+        }
         const copy = await invoke<BrowserProfile>("clone_profile", {
           profileId: profile.id,
           name: null,
@@ -3251,7 +3266,7 @@ export default function Home() {
                     onInfoDialogProfileChange={setProfileInfoDialog}
                     onLaunchProfile={launchProfile}
                     onKillProfile={handleKillProfile}
-                    onCloneProfile={handleCloneProfile}
+                    onCloneProfile={(p) => void copyProfile(p, "clone")}
                     onDeleteProfile={handleDeleteProfile}
                     onRenameProfile={handleRenameProfile}
                     onConfigureWayfern={handleConfigureWayfern}
@@ -3297,7 +3312,7 @@ export default function Home() {
                     onMoveProfilesHere={handleMoveProfilesHere}
                     onBulkEnableSync={() => void handleBulkEnableSync()}
                     onDuplicateProfile={(profile) =>
-                      void handleDuplicateProfile(profile)
+                      void copyProfile(profile, "duplicate")
                     }
                     onLockProfile={(profile) => void handleLockProfile(profile)}
                     onRunRemote={(profile) => void handleRunRemote(profile)}
@@ -3395,6 +3410,7 @@ export default function Home() {
                     closeSubPage(() => setExtensionManagementDialogOpen(false));
                   }}
                   key={extensionManagementInitialTab}
+                  initialProfileId={catalogProfileId}
                   onCreateProfile={teamReadOnly ? undefined : openCreateProfile}
                   subPage={currentPage === "extensions"}
                   initialTab={extensionManagementInitialTab}
@@ -3675,16 +3691,16 @@ export default function Home() {
         <ProfilePasswordDialog
           isOpen={!!passwordDialogProfile}
           onClose={() => {
-            pendingLaunchAfterUnlockRef.current = null;
+            pendingUnlock.current = null;
             setPasswordDialogProfile(null);
           }}
           profile={passwordDialogProfile}
           onUnlocked={(p) => {
-            if (pendingLaunchAfterUnlockRef.current?.id === p.id) {
-              const target = pendingLaunchAfterUnlockRef.current;
-              pendingLaunchAfterUnlockRef.current = null;
-              void launchProfile(target);
-            }
+            const target = pendingUnlock.current;
+            pendingUnlock.current = null;
+            if (target?.profile.id !== p.id) return;
+            if (target.action === "launch") void launchProfile(target.profile);
+            else void copyProfile(target.profile, target.action);
           }}
         />
 

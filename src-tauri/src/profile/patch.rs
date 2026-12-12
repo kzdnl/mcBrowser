@@ -101,13 +101,8 @@ impl ProfilePatch {
     }
     if let Some(extension_group_id) = self.extension_group_id.take() {
       let extension_group_id = trimmed(extension_group_id);
-      if let Some(id) = &extension_group_id {
-        crate::extension_manager::EXTENSION_MANAGER
-          .lock()
-          .map_err(|_| code("INTERNAL_ERROR"))?
-          .get_group(id)
-          .map_err(|_| code("EXTENSION_GROUP_NOT_FOUND"))?;
-      }
+      // Check group contents once per patch, before the per-profile preflight.
+      crate::extension_manager::check_group_assignment("wayfern", extension_group_id.as_deref())?;
       self.extension_group_id = Some(extension_group_id);
     }
     if let Some(level) = self.dns_blocklist.take() {

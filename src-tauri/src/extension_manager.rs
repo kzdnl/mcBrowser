@@ -2183,6 +2183,32 @@ impl ExtensionManager {
 pub static EXTENSION_MANAGER: std::sync::LazyLock<Mutex<ExtensionManager>> =
   std::sync::LazyLock::new(|| Mutex::new(ExtensionManager::new()));
 
+// Ordinary browsers install extensions through their own stores. Always allow
+// clearing a group left behind by an older client, even if it no longer exists.
+pub(crate) fn check_group_target(browser: &str, group: Option<&str>) -> Result<(), String> {
+  if group.is_some() && browser != "wayfern" {
+    return Err(crate::backend_error("EXTENSION_GROUP_INCOMPATIBLE"));
+  }
+  Ok(())
+}
+
+pub(crate) fn check_group_assignment(browser: &str, group: Option<&str>) -> Result<(), String> {
+  check_group_target(browser, group)?;
+  if let Some(id) = group {
+    let mgr = EXTENSION_MANAGER
+      .lock()
+      .map_err(|_| crate::backend_error("INTERNAL_ERROR"))?;
+    mgr.validate_group_compatibility(id, browser).map_err(|_| {
+      if mgr.get_group(id).is_err() {
+        crate::backend_error("EXTENSION_GROUP_NOT_FOUND")
+      } else {
+        crate::backend_error("EXTENSION_GROUP_INCOMPATIBLE")
+      }
+    })?;
+  }
+  Ok(())
+}
+
 // Tauri commands
 
 #[tauri::command]
@@ -2336,27 +2362,10 @@ pub async fn assign_extension_group_to_profile(
   profile_id: String,
   extension_group_id: Option<String>,
 ) -> Result<crate::profile::BrowserProfile, String> {
-  // Validate compatibility if assigning a group
-  if let Some(ref group_id) = extension_group_id {
-    let profile_manager = crate::profile::ProfileManager::instance();
-    let profiles = profile_manager
-      .list_profiles()
-      .map_err(|e| format!("Failed to list profiles: {e}"))?;
-    let profile = profiles
-      .iter()
-      .find(|p| p.id.to_string() == profile_id)
-      .ok_or_else(|| format!("Profile '{profile_id}' not found"))?;
-
-    let mgr = EXTENSION_MANAGER.lock().unwrap();
-    mgr
-      .validate_group_compatibility(group_id, &profile.browser)
-      .map_err(|e| format!("{e}"))?;
-  }
-
   let profile_manager = crate::profile::ProfileManager::instance();
   profile_manager
     .update_profile_extension_group(&profile_id, extension_group_id)
-    .map_err(|e| format!("Failed to assign extension group: {e}"))
+    .map_err(|e| crate::wrap_backend_error(e, "Failed to assign extension group"))
 }
 
 #[tauri::command]
@@ -2566,6 +2575,68 @@ mod tests {
     // Duplicate name check
     let err = mgr.create_group("My Group".to_string());
     assert!(err.is_err());
+  }
+
+  #[test]
+  fn an_incompatible_extension_group_does_not_change_any_target() {
+    let tmp = tempfile::tempdir().unwrap();
+    let _data = crate::app_dirs::set_test_data_dir(tmp.path().join("data"));
+    let _cache = crate::app_dirs::set_test_cache_dir(tmp.path().join("cache"));
+    let group = ExtensionManager::new().create_group("Test".into()).unwrap();
+    let manager = crate::profile::ProfileManager::instance();
+    let make = |browser: &str, old_group: Option<String>| {
+      let profile = crate::profile::BrowserProfile {
+        id: uuid::Uuid::new_v4(),
+        browser: browser.into(),
+        name: browser.into(),
+        extension_group_id: old_group,
+        ..Default::default()
+      };
+      manager.save_profile(&profile).unwrap();
+      profile.id.to_string()
+    };
+    let compatible = make("wayfern", None);
+    for browser in ["firefox", "chromium", "chrome"] {
+      let native = make(browser, Some("legacy".into()));
+      let err = crate::backend_error("EXTENSION_GROUP_INCOMPATIBLE");
+      assert_eq!(
+        check_group_assignment(browser, Some(&group.id)).unwrap_err(),
+        err
+      );
+      let patch = crate::profile::patch::ProfilePatch {
+        note: Some(Some("must not be saved".into())),
+        extension_group_id: Some(Some(group.id.clone())),
+        ..Default::default()
+      };
+      assert_eq!(
+        manager
+          .apply_patch(&[compatible.clone(), native.clone()], patch)
+          .unwrap_err()
+          .to_string(),
+        err
+      );
+      let unchanged = manager.find_profile(&compatible).unwrap();
+      assert!(unchanged.extension_group_id.is_none() && unchanged.note.is_none());
+      assert!(manager
+        .update_profile_extension_group(&native, Some(group.id.clone()))
+        .is_err());
+      assert_eq!(
+        manager
+          .find_profile(&native)
+          .unwrap()
+          .extension_group_id
+          .as_deref(),
+        Some("legacy")
+      );
+      manager
+        .update_profile_extension_group(&native, None)
+        .unwrap();
+      assert!(manager
+        .find_profile(&native)
+        .unwrap()
+        .extension_group_id
+        .is_none());
+    }
   }
 
   #[test]

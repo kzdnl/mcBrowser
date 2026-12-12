@@ -181,6 +181,7 @@ fn validate(index: &Index, id: Uuid, revision: Uuid, blocks: &[String]) -> SyncR
 }
 
 fn closed(profile: &BrowserProfile) -> SyncResult<()> {
+  crate::profile::clear_on_close::ensure_finished(profile).map_err(SyncError::IoError)?;
   if profile.ephemeral || profile.temporary || !profile.is_encrypted_sync() {
     return Err(invalid());
   }
@@ -444,6 +445,7 @@ async fn restore(
   flag: &AtomicBool,
 ) -> SyncResult<()> {
   let id = index.profile.id;
+  crate::profile::clear_on_close::ensure_finished(&index.profile).map_err(SyncError::IoError)?;
   let profiles = crate::app_dirs::profiles_dir();
   let dir = profiles.join(id.to_string());
   let stage = download::stage(&profiles).map_err(disk)?;

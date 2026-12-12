@@ -1916,6 +1916,10 @@
       "update": "Aktualisieren"
     },
     "catalog": {
+      "detach": "Gruppe entfernen",
+      "incompatible": "Diese Gruppe ist mit dem Browser des Profils nicht kompatibel. Öffnen Sie den Katalog, um Erweiterungen über den Browser-Store zu installieren.",
+      "loadFailed": "Die Liste der Profile und Browser konnte nicht geladen werden.",
+      "unavailable": "Das ausgewählte Profil ist nicht verfügbar. Wählen Sie ein anderes Profil.",
       "title": "Katalog",
       "search": "Erweiterung suchen",
       "profile": "Browserprofil",
@@ -2653,6 +2657,7 @@
     "browserDownloadFailed": "Der Download ist fehlgeschlagen. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
     "archiveExtractionFailed": "Das Archiv konnte nicht entpackt werden: {{detail}}",
     "unsupportedArchiveFormat": "Nicht unterstütztes Archivformat. Nur ZIP-Archive werden unterstützt.",
+    "clearOnClosePending": "Die Bereinigung ist noch nicht abgeschlossen. Alle Fenster dieses Profils schließen und es erneut starten.",
     "clearOnCloseUnavailable": "„Beim Schließen löschen“ ist für flüchtige oder passwortgeschützte Profile nicht verfügbar.",
     "proxyAndVpnMutuallyExclusive": "Ein Profil kann entweder einen Proxy oder ein VPN verwenden, nicht beides.",
     "invalidDnsRulesJson": "Die ausgewählte Datei ist kein gültiges JSON mit DNS-Regeln.",

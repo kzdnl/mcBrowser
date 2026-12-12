@@ -156,6 +156,7 @@ interface ExtensionManagementDialogProps {
   subPage?: boolean;
 
   initialTab?: "catalog" | "extensions" | "groups";
+  initialProfileId?: string;
 }
 
 export function ExtensionManagementDialog({
@@ -164,6 +165,7 @@ export function ExtensionManagementDialog({
   onCreateProfile,
   subPage,
   initialTab = "catalog",
+  initialProfileId,
 }: ExtensionManagementDialogProps) {
   const { t } = useTranslation();
   const [extensions, setExtensions] = useState<Extension[]>([]);
@@ -231,8 +233,11 @@ export function ExtensionManagementDialog({
   );
 
   // Edit extension state
-  const { profiles: referencedProfiles, failed: referencesFailed } =
-    useProfileReferences(isOpen);
+  const {
+    profiles: referencedProfiles,
+    failed: referencesFailed,
+    retry: retryProfiles,
+  } = useProfileReferences(isOpen);
   const [editingExtension, setEditingExtension] = useState<Extension | null>(
     null,
   );
@@ -1555,6 +1560,9 @@ export function ExtensionManagementDialog({
               >
                 <ExtensionCatalog
                   profiles={referencedProfiles}
+                  initialProfileId={initialProfileId}
+                  profilesFailed={referencesFailed}
+                  retryProfiles={retryProfiles}
                   onCreate={onCreateProfile}
                 />
               </AnimatedTabsContent>

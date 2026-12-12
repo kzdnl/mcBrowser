@@ -477,7 +477,16 @@ pub async fn export_profile(
   destination: String,
   include_data: Option<bool>,
 ) -> Result<PortableManifest, String> {
-  blocking(move || export_blocking(&profile_id, &destination, include_data.unwrap_or(true))).await
+  let id =
+    uuid::Uuid::parse_str(&profile_id).map_err(|_| crate::backend_error("INVALID_PROFILE_ID"))?;
+  let lock = crate::sync::profile_sync_lock(&id.to_string())
+    .lock_owned()
+    .await;
+  blocking(move || {
+    let _lock = lock;
+    export_blocking(&profile_id, &destination, include_data.unwrap_or(true))
+  })
+  .await
 }
 
 fn export_blocking(
@@ -502,6 +511,9 @@ fn export_blocking(
     return Err(crate::backend_error("PROFILE_RUNNING"));
   }
 
+  if include_data {
+    super::clear_on_close::ensure_finished(&profile)?;
+  }
   let data_dir = manager
     .get_profiles_dir()
     .join(profile.id.to_string())

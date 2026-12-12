@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   LuArrowUpRight,
@@ -29,9 +29,15 @@ const icons = {
 
 export function ExtensionCatalog({
   profiles,
+  initialProfileId,
+  profilesFailed,
+  retryProfiles,
   onCreate,
 }: {
   profiles: BrowserProfile[] | null;
+  initialProfileId?: string;
+  profilesFailed: boolean;
+  retryProfiles: () => void;
   onCreate?: () => void;
 }) {
   const { t } = useTranslation();
@@ -39,31 +45,39 @@ export function ExtensionCatalog({
     null,
   );
   const [query, setQuery] = useState("");
-  const [selection, setSelection] = useState("");
+  const [selection, setSelection] = useState(initialProfileId ?? "");
   const [opening, setOpening] = useState("");
+  const [browserError, setBrowserError] = useState(false);
   const busy = useRef(false);
+  const loadBrowsers = useCallback(async () => {
+    setBrowserError(false);
+    try {
+      setAvailable(
+        await invoke<DesktopBrowserChoice[]>("available_profile_browsers"),
+      );
+    } catch {
+      setBrowserError(true);
+    }
+  }, []);
   useEffect(() => {
-    let current = true;
-    invoke<DesktopBrowserChoice[]>("available_profile_browsers").then(
-      (choices) => {
-        if (current) setAvailable(choices);
-      },
-      (error) => {
-        if (current) showErrorToast(translateBackendError(t, error));
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [t]);
+    void loadBrowsers();
+  }, [loadBrowsers]);
   const eligible = (profiles ?? []).filter(
     (p) =>
+      !p.ephemeral &&
+      !p.temporary &&
+      !p.extension_group_id &&
+      !p.launch_hook &&
       !isCrossOsProfile(p) &&
       available?.some((choice) => choice.id === p.browser),
   );
-  const selected =
-    eligible.find((profile) => profile.id === selection) ??
-    (eligible.length === 1 ? eligible[0] : undefined);
+  // Remember even an automatic choice. A profile disappearing during sync
+  // must never redirect a store visit to the remaining profile.
+  const soleId = eligible.length === 1 ? eligible[0].id : "";
+  useEffect(() => {
+    if (soleId) setSelection((id) => id || soleId);
+  }, [soleId]);
+  const selected = eligible.find((profile) => profile.id === selection);
   const matches = extensionCatalog.filter((item) =>
     `${item.name} ${t(`extensions.catalog.${item.id}`)}`
       .toLocaleLowerCase()
@@ -120,6 +134,33 @@ export function ExtensionCatalog({
           </label>
         )}
       </div>
+      {(browserError || profilesFailed) && (
+        <div className="flex items-center gap-2 text-sm">
+          <span role="alert" className="text-destructive-text">
+            {t("extensions.catalog.loadFailed")}
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              if (profilesFailed) retryProfiles();
+              if (browserError) void loadBrowsers();
+            }}
+          >
+            {t("common.buttons.retry")}
+          </Button>
+        </div>
+      )}
+      {!browserError && !profilesFailed && (!profiles || !available) && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("common.buttons.loading")}
+        </p>
+      )}
+      {profiles && available && selection && !selected && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("extensions.catalog.unavailable")}
+        </p>
+      )}
       {profiles && available && !eligible.length && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           {t("extensions.catalog.needProfile")}

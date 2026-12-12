@@ -2964,6 +2964,7 @@ pub fn run_with_builder(
           {
             log::error!("Stale browser pid sweep failed err=\"{e}\"");
           }
+          profile::clear_on_close::recover().await;
           let _ = STARTUP_SCAN_DONE.set(());
           discard_stale_ephemeral_dirs().await;
 

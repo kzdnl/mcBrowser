@@ -3,6 +3,7 @@
 //! keep those working). The middle ground between a fully persistent profile
 //! and a RAM-backed ephemeral one.
 
+mod native;
 use std::fs;
 use std::path::Path;
 
@@ -125,16 +126,138 @@ pub fn clear_user_data_dir(user_data_dir: &Path) -> usize {
   cleared
 }
 
+// Outside the profile tree so neither import, clone nor remote restore can
+// manufacture a pending local deletion. The browser ID binds the file layout.
+fn marker_dir() -> std::path::PathBuf {
+  crate::app_dirs::settings_dir().join("pending-browser-cleanup")
+}
+
+fn marker(profile: &BrowserProfile) -> std::path::PathBuf {
+  marker_dir().join(profile.id.to_string())
+}
+
+fn pending_error() -> String {
+  crate::backend_error("CLEAR_ON_CLOSE_PENDING")
+}
+
+pub(crate) fn ensure_finished(profile: &BrowserProfile) -> Result<(), String> {
+  match marker(profile).try_exists() {
+    Ok(false) => Ok(()),
+    _ => Err(pending_error()),
+  }
+}
+
+fn applies(profile: &BrowserProfile) -> bool {
+  profile.clear_on_close
+    && !profile.ephemeral
+    && !profile.temporary
+    && !profile.password_protected
+    && !profile.is_cross_os()
+    && crate::native_browser::supports(&profile.browser)
+}
+
+/// Called under the same lock as profile sync, immediately before spawn.
+pub(crate) fn arm(profile: &BrowserProfile) -> Result<(), String> {
+  if applies(profile) {
+    super::encryption::atomic_write(&marker(profile), profile.browser.as_bytes())
+      .map_err(|_| pending_error())?;
+  }
+  Ok(())
+}
+
+pub(crate) fn forget(id: &str) {
+  if let Ok(id) = uuid::Uuid::parse_str(id) {
+    let _ = fs::remove_file(marker_dir().join(id.to_string()));
+  }
+}
+
+pub(crate) fn spawn_failed(profile: &BrowserProfile) {
+  if applies(profile) {
+    let _ = fs::remove_file(marker(profile));
+  }
+}
+
+fn finish_closed(profile: &BrowserProfile) -> Result<(), String> {
+  let path = marker(profile);
+  let browser = match fs::read(&path) {
+    Ok(bytes) => bytes,
+    Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+    Err(_) => return Err(pending_error()),
+  };
+  if browser != profile.browser.as_bytes() || profile.is_cross_os() {
+    return Err(pending_error());
+  }
+  if applies(profile) {
+    let root = profile.get_profile_data_path(&super::ProfileManager::instance().get_profiles_dir());
+    native::clear(&root, &profile.browser).map_err(|_| pending_error())?;
+  }
+  fs::remove_file(path).map_err(|_| pending_error())
+}
+
+/// The caller holds profile_sync_lock, excluding launches and snapshot uploads.
+/// Re-read the current flags. An old exit notification must never clean a new session.
+pub(crate) async fn finish_locked(profile: &BrowserProfile) -> Result<(), String> {
+  if ensure_finished(profile).is_ok() {
+    return Ok(());
+  }
+  let id = profile.id;
+  tokio::task::spawn_blocking(move || {
+    let current = super::ProfileManager::instance()
+      .find_profile(&id.to_string())
+      .map_err(|_| pending_error())?;
+    if crate::native_browser::running(&current).is_some() {
+      return Err(crate::backend_error("PROFILE_RUNNING"));
+    }
+    finish_closed(&current)
+  })
+  .await
+  .map_err(|_| pending_error())?
+}
+
+pub(crate) async fn finish_native(profile: &BrowserProfile) -> Result<(), String> {
+  if ensure_finished(profile).is_ok() {
+    return Ok(());
+  }
+  let _lock = crate::sync::profile_sync_lock(&profile.id.to_string())
+    .lock_owned()
+    .await;
+  finish_locked(profile).await
+}
+
+pub(crate) async fn recover() {
+  let Ok(entries) = fs::read_dir(marker_dir()) else {
+    return;
+  };
+  for entry in entries.flatten() {
+    let Some(id) = entry
+      .file_name()
+      .to_str()
+      .and_then(|v| uuid::Uuid::parse_str(v).ok())
+    else {
+      continue;
+    };
+    let profile = super::ProfileManager::instance()
+      .lookup_profile(&id)
+      .ok()
+      .flatten();
+    if let Some(profile) = profile.filter(|p| crate::native_browser::supports(&p.browser)) {
+      clear_profile_browsing_data(&profile).await;
+    }
+  }
+}
+
 /// Clear a profile's browsing data if its `clear_on_close` flag is set.
 /// No-ops for ephemeral (already wiped) and password-protected (dir is
 /// re-encrypted; plaintext never persists) profiles. Runs the filesystem work
 /// on a blocking thread.
 pub async fn clear_profile_browsing_data(profile: &BrowserProfile) {
-  if crate::native_browser::supports(&profile.browser)
-    || !profile.clear_on_close
-    || profile.ephemeral
-    || profile.password_protected
-  {
+  if crate::native_browser::supports(&profile.browser) {
+    if finish_native(profile).await.is_err() {
+      log::warn!("Browser cleanup deferred profile={}", profile.id);
+    }
+    return;
+  }
+  if !profile.clear_on_close || profile.ephemeral || profile.password_protected {
     return;
   }
 
@@ -157,6 +280,63 @@ pub async fn clear_profile_browsing_data(profile: &BrowserProfile) {
 mod tests {
   use super::*;
   use tempfile::TempDir;
+
+  #[test]
+  fn native_cleanup_is_per_launch_and_resumes_only_for_the_original_browser() {
+    let tmp = TempDir::new().unwrap();
+    let _guard = crate::app_dirs::set_test_data_dir(tmp.path().to_path_buf());
+    let mut profile = BrowserProfile {
+      id: uuid::Uuid::new_v4(),
+      browser: "chromium".into(),
+      ..Default::default()
+    };
+    let mut neighbour = profile.clone();
+    neighbour.id = uuid::Uuid::new_v4();
+    let path = |p: &BrowserProfile| {
+      p.get_profile_data_path(&crate::app_dirs::profiles_dir())
+        .join("Default")
+    };
+    for p in [&profile, &neighbour] {
+      fs::create_dir_all(path(p).join("Network")).unwrap();
+      touch(&path(p), "Network/Cookies");
+      touch(&path(p), "Bookmarks");
+    }
+    arm(&profile).unwrap();
+    ensure_finished(&profile).unwrap();
+    profile.clear_on_close = true;
+    finish_closed(&profile).unwrap();
+    let cookie = path(&profile).join("Network/Cookies");
+    assert!(cookie.exists());
+    arm(&profile).unwrap();
+    spawn_failed(&profile);
+    ensure_finished(&profile).unwrap();
+    assert!(cookie.exists());
+
+    arm(&profile).unwrap();
+    assert_eq!(ensure_finished(&profile), Err(pending_error()));
+    profile.browser = "firefox".into();
+    assert_eq!(finish_closed(&profile), Err(pending_error()));
+    assert!(cookie.exists());
+    assert!(ensure_finished(&profile).is_err());
+    profile.browser = "chromium".into();
+    finish_closed(&profile).unwrap();
+    ensure_finished(&profile).unwrap();
+    assert!(!cookie.exists());
+    assert!(path(&profile).join("Bookmarks").exists());
+    assert!(path(&neighbour).join("Network/Cookies").exists());
+
+    // A delayed second notification cannot remove the next session.
+    touch(&path(&profile), "Network/Cookies");
+    finish_closed(&profile).unwrap();
+    assert!(cookie.exists());
+    profile.password_protected = true;
+    arm(&profile).unwrap();
+    ensure_finished(&profile).unwrap();
+    profile.password_protected = false;
+    profile.ephemeral = true;
+    arm(&profile).unwrap();
+    ensure_finished(&profile).unwrap();
+  }
 
   fn touch(dir: &Path, name: &str) {
     fs::write(dir.join(name), "x").unwrap();

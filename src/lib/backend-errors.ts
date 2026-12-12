@@ -79,6 +79,7 @@ export type BackendErrorCode =
   | "VPN_NOT_FOUND"
   | "EXTENSION_NOT_FOUND"
   | "EXTENSION_GROUP_NOT_FOUND"
+  | "EXTENSION_GROUP_INCOMPATIBLE"
   | "EXTENSION_UNSUPPORTED_FILE_TYPE"
   | "EXTENSION_DIR_NOT_FOUND"
   | "EXTENSION_NOT_A_DIRECTORY"
@@ -130,6 +131,7 @@ export type BackendErrorCode =
   | "BROWSER_DOWNLOAD_FAILED"
   | "ARCHIVE_EXTRACTION_FAILED"
   | "UNSUPPORTED_ARCHIVE_FORMAT"
+  | "CLEAR_ON_CLOSE_PENDING"
   | "CLEAR_ON_CLOSE_UNAVAILABLE"
   | "PROXY_AND_VPN_MUTUALLY_EXCLUSIVE"
   | "FINGERPRINT_MATCH_FAILED"
@@ -690,6 +692,8 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.extensionNotFound");
     case "EXTENSION_GROUP_NOT_FOUND":
       return t("backendErrors.extensionGroupNotFound");
+    case "EXTENSION_GROUP_INCOMPATIBLE":
+      return t("extensions.catalog.incompatible");
     case "EXTENSION_UNSUPPORTED_FILE_TYPE":
       return t("backendErrors.extensionUnsupportedFileType");
     case "EXTENSION_DIR_NOT_FOUND":
@@ -980,6 +984,8 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.xrayUnsupportedOs");
     case "XRAY_START_FAILED":
       return t("backendErrors.xrayStartFailed");
+    case "CLEAR_ON_CLOSE_PENDING":
+      return t("backendErrors.clearOnClosePending");
     case "CLEAR_ON_CLOSE_UNAVAILABLE":
       return t("backendErrors.clearOnCloseUnavailable");
     case "CLOUD_NOT_SIGNED_IN":

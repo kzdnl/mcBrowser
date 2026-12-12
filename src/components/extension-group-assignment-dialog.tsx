@@ -67,12 +67,10 @@ export function ExtensionGroupAssignmentDialog({
     setIsAssigning(true);
     setError(null);
     try {
-      for (const profileId of selectedProfiles) {
-        await invoke("assign_extension_group_to_profile", {
-          profileId,
-          extensionGroupId: selectedGroupId,
-        });
-      }
+      await invoke("bulk_update_profiles", {
+        profileIds: selectedProfiles,
+        patch: { extension_group_id: selectedGroupId },
+      });
 
       toast.success(t("extensions.assignSuccess"));
       onAssignmentComplete();

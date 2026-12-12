@@ -395,6 +395,9 @@ pub(super) fn checkpoint_sqlite_wal_files(profile_dir: &Path) -> SyncResult<()> 
   if !root.is_dir() || super::manifest::linked(&root) {
     return Err(SyncError::InvalidData("Invalid profile directory".into()));
   }
+  // Closing a checkpointed database can unlink its -shm file while read_dir
+  // still has a buffered entry for it. Finish the scan before opening SQLite.
+  let mut databases = Vec::new();
   for entry in fs::read_dir(profile_dir).map_err(io)? {
     let path = entry.map_err(io)?.path();
     let meta = fs::symlink_metadata(&path).map_err(io)?;
@@ -426,6 +429,9 @@ pub(super) fn checkpoint_sqlite_wal_files(profile_dir: &Path) -> SyncResult<()> 
     if !fs::symlink_metadata(&db_path).is_ok_and(|m| m.is_file() && !super::manifest::linked(&m)) {
       continue;
     }
+    databases.push((db_path, path));
+  }
+  for (db_path, path) in databases {
     let failure = || {
       SyncError::IoError(
         "Cannot checkpoint the browser database. Close the profile and retry.".into(),
@@ -5790,28 +5796,28 @@ mod tests {
     let temp_dir = tempfile::TempDir::new().unwrap();
     let db_path = temp_dir.path().join("test.db");
 
-    // Create a SQLite database in WAL mode and insert data.
-    // Use std::mem::forget to prevent the connection destructor from running,
-    // which simulates a browser crash where WAL is not checkpointed.
-    {
-      let conn = rusqlite::Connection::open(&db_path).unwrap();
-      conn.pragma_update(None, "journal_mode", "WAL").unwrap();
-      conn.pragma_update(None, "wal_autocheckpoint", "0").unwrap();
-      conn
-        .execute(
-          "CREATE TABLE cookies (id INTEGER PRIMARY KEY, value TEXT)",
-          [],
+    // Copy an open database to reproduce a crashed browser with no live
+    // connection holding the sidecars open during recovery.
+    let live = tempfile::tempdir().unwrap();
+    let writer = rusqlite::Connection::open(live.path().join("places.sqlite")).unwrap();
+    writer
+      .execute_batch(
+        "PRAGMA journal_mode=WAL;
+         PRAGMA wal_autocheckpoint=0;
+         CREATE TABLE cookies (id INTEGER PRIMARY KEY, value TEXT);
+         INSERT INTO cookies (value) VALUES ('session_token_123');",
+      )
+      .unwrap();
+    for name in ["places.sqlite", "test.db", "Cookies", "Web Data"] {
+      for suffix in ["", "-wal", "-shm"] {
+        fs::copy(
+          live.path().join(format!("places.sqlite{suffix}")),
+          temp_dir.path().join(format!("{name}{suffix}")),
         )
         .unwrap();
-      conn
-        .execute(
-          "INSERT INTO cookies (value) VALUES ('session_token_123')",
-          [],
-        )
-        .unwrap();
-      // Leak the connection to prevent auto-checkpoint on drop
-      std::mem::forget(conn);
+      }
     }
+    drop(writer);
 
     // Verify WAL file exists and has data
     let wal_path = temp_dir.path().join("test.db-wal");

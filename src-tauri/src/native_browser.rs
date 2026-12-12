@@ -1,5 +1,6 @@
 //! Local interactive browsers with a separate on-disk directory per profile.
 pub mod chromium;
+pub mod network;
 use crate::browser::BrowserEngineProvider;
 use crate::profile::{BrowserProfile, ProfileManager};
 use chromium::ChromiumBrowser;
@@ -449,23 +450,21 @@ pub async fn launch(
   app: &tauri::AppHandle,
   profile: &BrowserProfile,
   url: Option<String>,
+  gate: &crate::launch_gate::FingerprintGate,
 ) -> Result<BrowserProfile, Error> {
-  let settings = crate::settings_manager::SettingsManager::instance()
-    .load_settings()
-    .map_err(|e| e.to_string())?;
-  if settings.require_route_for_launch || settings.ask_route_for_launch {
-    return Err("The connection policy requires a managed route or a route confirmation. This browser uses the system connection.".into());
+  let manager = ProfileManager::instance();
+  let id = profile.id.to_string();
+  let sync = crate::sync::profile_sync_lock(&id).lock_owned().await;
+  let stored = manager
+    .find_profile(&id)
+    .map_err(|_| crate::backend_error("PROFILE_NOT_FOUND"))?;
+  if !network::same_launch(profile, &stored) {
+    return Err(crate::backend_error("LAUNCH_CANCELLED").into());
   }
-  if profile.proxy_id.is_some()
-    || profile.vpn_id.is_some()
-    || profile.dns_server.is_some()
-    || profile.dns_blocklist.is_some()
-    || !profile.proxy_bypass_rules.is_empty()
-    || profile.launch_hook.is_some()
-    || profile.clear_on_close
-    || profile.extension_group_id.is_some()
+  let profile = &stored;
+  if profile.launch_hook.is_some() || profile.clear_on_close || profile.extension_group_id.is_some()
   {
-    return Err("This browser uses its native network, extension and history settings. Remove incompatible profile overrides before opening it.".into());
+    return Err("This browser uses its native extension and history settings. Remove incompatible profile overrides before opening it.".into());
   }
   let explicit = url.is_some();
   let pages = crate::profile::manager::checked_start_urls(
@@ -480,13 +479,17 @@ pub async fn launch(
     None => executable(&resources).await?,
   };
   let current = running(profile);
-  let manager = ProfileManager::instance();
-  let id = profile.id.to_string();
   if current.is_some() && !explicit {
     return manager.find_profile(&id).map_err(|e| e.to_string().into());
   }
+  let (port, mut route) = network::prepare(app, profile, current, gate).await?;
+  let latest = manager
+    .find_profile(&id)
+    .map_err(|_| crate::backend_error("PROFILE_NOT_FOUND"))?;
+  if !network::same_launch(profile, &latest) || crate::browser_runner::launch_cancelled(&id) {
+    return Err(crate::backend_error("LAUNCH_CANCELLED").into());
+  }
   let path = if current.is_none() && profile.password_protected {
-    let _sync = crate::sync::profile_sync_lock(&id).lock_owned().await;
     let protected = profile.clone();
     tokio::task::spawn_blocking(move || crate::profile::password::prepare_for_launch(&protected))
       .await??
@@ -496,8 +499,7 @@ pub async fn launch(
   } else {
     data_path(profile)
   };
-  tokio::fs::create_dir_all(&path).await?;
-  let mut command = tokio::process::Command::new(binary);
+  let mut command = tokio::process::Command::new(&binary);
   if chromium.is_some() {
     let mut profile_dir = std::ffi::OsString::from("--user-data-dir=");
     profile_dir.push(&path);
@@ -506,13 +508,18 @@ pub async fn launch(
       "--no-default-browser-check",
       "--disable-background-mode",
     ]);
-    command.args(&pages);
+    if let Some(port) = port {
+      network::chromium(&mut command, port);
+    }
+    if current.is_some() {
+      command.args(&pages);
+    }
   } else {
     if current.is_none() {
       command.arg("-new-instance");
     }
     command.arg("-profile").arg(&path);
-    for page in pages {
+    for page in &pages {
       command.arg("-url").arg(page);
     }
   }
@@ -536,14 +543,60 @@ pub async fn launch(
     None
   };
   let started = async {
+    tokio::fs::create_dir_all(&path).await?;
+    #[cfg(windows)]
+    let first_run = if let Some(engine) = chromium.filter(|engine| engine.bundled()) {
+      let init = chromium::FirstRun::begin(
+        engine,
+        profile,
+        &path,
+        binary.parent().ok_or("Missing Chromium directory")?,
+        port.is_some(),
+      )
+      .await?;
+      if init.is_some() {
+        command.arg("--force-first-run");
+      }
+      init
+    } else {
+      None
+    };
+    if chromium.is_some() {
+      command.args(&pages);
+    }
+    tokio::task::spawn_blocking(move || {
+      if chromium.is_some() {
+        network::chromium_preferences(&path, port.is_some())
+      } else {
+        network::firefox(&path, port)
+      }
+    })
+    .await??;
     let mut child = command.spawn()?;
     let pid = started_pid(&mut child, profile).await?;
+    #[cfg(windows)]
+    if let Some(init) = first_run {
+      if let Err(error) = init.wait().await {
+        let _ = terminate(profile, pid).await;
+        return Err(error.into());
+      }
+    }
+    if let Some(route) = &mut route {
+      if let Err(error) = route.bind(&id, pid) {
+        let _ = terminate(profile, pid).await;
+        return Err(error.into());
+      }
+    }
     Ok::<_, Error>((child, pid))
   }
   .await;
   let (mut child, pid) = match started {
     Ok(started) => started,
     Err(error) => {
+      drop(sync);
+      if running(profile).is_some() {
+        return Err(error);
+      }
       if profile.password_protected {
         crate::profile::password::complete_after_quit_and_wait(profile).await;
       } else if profile.ephemeral {
@@ -565,10 +618,19 @@ pub async fn launch(
   let saved = match saved {
     Ok(p) => p,
     Err(e) => {
-      let _ = child.kill().await;
+      let _ = terminate(profile, pid).await;
+      drop(sync);
+      if running(profile).is_none() {
+        if profile.password_protected {
+          crate::profile::password::complete_after_quit_and_wait(profile).await;
+        } else if profile.ephemeral {
+          crate::ephemeral_dirs::remove_ephemeral_dir(&id);
+        }
+      }
       return Err(e.into());
     }
   };
+  drop(sync);
   #[cfg(target_os = "macos")]
   if let Some(setup) = keychain_setup {
     tauri::async_runtime::spawn(setup.wait());
@@ -582,34 +644,42 @@ pub async fn launch(
   Ok(saved)
 }
 
+async fn terminate(profile: &BrowserProfile, pid: u32) -> Result<(), Error> {
+  #[cfg(target_os = "macos")]
+  {
+    let app = objc2_app_kit::NSRunningApplication::runningApplicationWithProcessIdentifier(
+      i32::try_from(pid)?,
+    )
+    .ok_or("The browser process is no longer available")?;
+    if !app.terminate() {
+      return Err("Close the browser window to finish saving this profile.".into());
+    }
+  }
+  #[cfg(target_os = "linux")]
+  nix::sys::signal::kill(
+    nix::unistd::Pid::from_raw(i32::try_from(pid)?),
+    nix::sys::signal::Signal::SIGTERM,
+  )?;
+  #[cfg(windows)]
+  checked(tokio::process::Command::new("taskkill").args(["/PID", &pid.to_string()])).await?;
+  let until = tokio::time::Instant::now() + Duration::from_secs(20);
+  while running(profile) == Some(pid) {
+    if tokio::time::Instant::now() >= until {
+      return Err(
+        "The browser is still saving the profile. Close the browser window and retry.".into(),
+      );
+    }
+    tokio::time::sleep(Duration::from_millis(200)).await;
+  }
+  crate::proxy_manager::PROXY_MANAGER
+    .stop_worker_of_exited_browser(pid)
+    .await;
+  Ok(())
+}
+
 pub async fn stop(profile: &BrowserProfile) -> Result<(), Error> {
   if let Some(pid) = running(profile) {
-    #[cfg(target_os = "macos")]
-    {
-      let app = objc2_app_kit::NSRunningApplication::runningApplicationWithProcessIdentifier(
-        i32::try_from(pid)?,
-      )
-      .ok_or("The browser process is no longer available")?;
-      if !app.terminate() {
-        return Err("Close the browser window to finish saving this profile.".into());
-      }
-    }
-    #[cfg(target_os = "linux")]
-    nix::sys::signal::kill(
-      nix::unistd::Pid::from_raw(i32::try_from(pid)?),
-      nix::sys::signal::Signal::SIGTERM,
-    )?;
-    #[cfg(windows)]
-    checked(tokio::process::Command::new("taskkill").args(["/PID", &pid.to_string()])).await?;
-    let until = tokio::time::Instant::now() + Duration::from_secs(20);
-    while running(profile) == Some(pid) {
-      if tokio::time::Instant::now() >= until {
-        return Err(
-          "The browser is still saving the profile. Close the browser window and retry.".into(),
-        );
-      }
-      tokio::time::sleep(Duration::from_millis(200)).await;
-    }
+    terminate(profile, pid).await?;
   }
   let saved = ProfileManager::instance()
     .update_stored(&profile.id, |p| p.process_id.take().is_some())

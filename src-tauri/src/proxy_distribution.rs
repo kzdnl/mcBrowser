@@ -133,6 +133,7 @@ pub async fn apply_pairs(
   let known_proxies: HashSet<String> = crate::proxy_manager::PROXY_MANAGER
     .get_stored_proxies()
     .into_iter()
+    .chain(crate::network_subscriptions::proxies())
     .map(|proxy| proxy.id)
     .collect();
 

@@ -22,7 +22,7 @@ export interface SyncConflict {
   entity: string;
   id: string;
   name?: string | null;
-  kept: "remote" | "local";
+  kept: "remote" | "local" | "both";
   at: number;
 }
 
@@ -83,9 +83,12 @@ export function useSyncHealth(): SyncHealth | null {
       showToast({
         type: "info",
         id: `sync-conflict-${entity}-${id}`,
-        title: name
-          ? translate("syncHealth.conflictToast", { name })
-          : translate("syncHealth.conflictToastUnnamed"),
+        title:
+          event.payload.kept === "both"
+            ? translate("syncHealth.bothKept", { name })
+            : name
+              ? translate("syncHealth.conflictToast", { name })
+              : translate("syncHealth.conflictToastUnnamed"),
       });
     });
 

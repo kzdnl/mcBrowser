@@ -857,14 +857,13 @@ fn spawn_cloud_delete(app_handle: &tauri::AppHandle, kind: EntityKind, id: &str)
       EntityKind::Group => engine.delete_group(&id_owned).await,
       EntityKind::Extension => engine.delete_extension(&id_owned).await,
       EntityKind::ExtensionGroup => engine.delete_extension_group(&id_owned).await,
-      EntityKind::Template => {
-        engine
-          .delete_config(
-            crate::sync::config_entities::ConfigKind::Template,
-            &id_owned,
-          )
-          .await
-      }
+      EntityKind::Template => engine
+        .delete_config(
+          crate::sync::config_entities::ConfigKind::Template,
+          &id_owned,
+        )
+        .await
+        .map(|_| ()),
     };
     if let Err(e) = result {
       log::warn!(

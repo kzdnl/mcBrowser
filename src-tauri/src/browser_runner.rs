@@ -92,7 +92,7 @@ impl Drop for LaunchCancel {
   }
 }
 
-fn launch_cancelled(profile_id: &str) -> bool {
+pub(crate) fn launch_cancelled(profile_id: &str) -> bool {
   LAUNCH_CANCELS
     .lock()
     .unwrap_or_else(|e| e.into_inner())
@@ -214,6 +214,155 @@ pub(crate) fn local_os_refusal(profile: &BrowserProfile) -> Option<String> {
     })
 }
 
+/// Workers owned by one launch until ownership is handed to its browser.
+/// Holding the VPN claim through PID publication also protects a shared
+/// worker from another profile's failed launch.
+pub(crate) struct LaunchRoute {
+  stored: Option<ProxySettings>,
+  upstream: Option<ProxySettings>,
+  dns_server: Option<String>,
+  xray_id: Option<String>,
+  vpn: Option<crate::vpn_worker_runner::VpnWorkerStart>,
+  relay: Option<(tauri::AppHandle, u32)>,
+  bound: bool,
+}
+
+impl LaunchRoute {
+  pub(crate) async fn prepare(profile: &BrowserProfile) -> Result<Self, String> {
+    emit_launch_stage(profile, "network", None);
+    let dns_server = crate::profile_dns::normalize_dns_server(profile.dns_server.clone())?;
+    let stored = BrowserRunner::instance()
+      .resolve_launch_proxy(profile)
+      .await?;
+    if profile.proxy_id.is_some() && (stored.is_none() || profile.vpn_id.is_some()) {
+      return Err(crate::backend_error("PROFILE_ROUTE_UNAVAILABLE"));
+    }
+    let mut route = Self {
+      upstream: stored.clone(),
+      stored,
+      dns_server,
+      xray_id: None,
+      vpn: None,
+      relay: None,
+      bound: false,
+    };
+    if let Some(proxy) = route
+      .stored
+      .as_ref()
+      .filter(|p| crate::xray::is_xray_proxy_type(&p.proxy_type))
+    {
+      let uri = proxy
+        .vless_uri
+        .as_deref()
+        .ok_or_else(|| crate::backend_error("VLESS_CONFIG_INVALID"))?;
+      let worker = crate::xray_worker_runner::start_xray_worker(Some(&profile.id.to_string()), uri)
+        .await
+        .map_err(|error| error.to_string())?;
+      route.xray_id = Some(worker.id.clone());
+      route.upstream = Some(worker.local_proxy_settings());
+    } else if let Some(vpn_id) = &profile.vpn_id {
+      let worker = crate::vpn_worker_runner::start_vpn_worker_tracked(vpn_id)
+        .await
+        .map_err(|_| crate::backend_error("VPN_WORKER_START_FAILED"))?;
+      let port = worker.config.local_port;
+      route.vpn = Some(worker);
+      route.upstream = Some(ProxySettings {
+        proxy_type: "socks5".to_string(),
+        host: "127.0.0.1".to_string(),
+        port: port
+          .filter(|&port| port != 0)
+          .ok_or_else(|| crate::backend_error("PROFILE_ROUTE_UNAVAILABLE"))?,
+        username: None,
+        password: None,
+        vless_uri: None,
+      });
+    }
+    crate::launch_gate::enforce_route_required(profile, route.upstream.is_some())?;
+    Ok(route)
+  }
+
+  pub(crate) async fn start_relay(
+    &mut self,
+    app: &tauri::AppHandle,
+    profile: &BrowserProfile,
+    (blocklist, allowlist): (Option<String>, bool),
+  ) -> Result<u16, String> {
+    let pid = crate::proxy_manager::next_launch_placeholder_pid();
+    let local = PROXY_MANAGER
+      .start_proxy(
+        app.clone(),
+        self.upstream.as_ref(),
+        pid,
+        Some(&profile.id.to_string()),
+        profile.proxy_bypass_rules.clone(),
+        blocklist,
+        allowlist,
+        self.dns_server.as_deref(),
+        BrowserRunner::records_site_history(profile),
+        "socks5",
+      )
+      .await
+      .map_err(|e| crate::wrap_backend_error(e, "Failed to start local proxy"))?;
+    self.relay = Some((app.clone(), pid));
+    Ok(local.port)
+  }
+
+  pub(crate) fn bind(&mut self, profile_id: &str, pid: u32) -> Result<(), String> {
+    let Some((_, routing_pid)) = self.relay.as_mut() else {
+      return Err(crate::backend_error("PROFILE_ROUTE_UNAVAILABLE"));
+    };
+    PROXY_MANAGER
+      .update_proxy_pid(*routing_pid, pid)
+      .map_err(|error| crate::backend_error_with_detail("INTERNAL_ERROR", error))?;
+    *routing_pid = pid;
+    if !PROXY_MANAGER.set_browser_pid_for_profile(profile_id, pid) {
+      return Err(crate::backend_error("INTERNAL_ERROR"));
+    }
+    if self
+      .xray_id
+      .as_deref()
+      .is_some_and(|id| !crate::xray_worker_runner::set_browser_pid(id, pid))
+    {
+      return Err(crate::backend_error("XRAY_START_FAILED"));
+    }
+    self.bound = true;
+    Ok(())
+  }
+}
+
+impl Drop for LaunchRoute {
+  fn drop(&mut self) {
+    if self.bound {
+      return;
+    }
+    if let Some((app, pid)) = self.relay.take() {
+      tauri::async_runtime::spawn(async move {
+        if let Err(e) = PROXY_MANAGER.stop_proxy(app, pid).await {
+          log::warn!("Could not stop proxy after failed launch pid={pid} err={e}");
+        }
+      });
+    }
+    if let Some(id) = self.xray_id.take() {
+      if let Err(error) = crate::xray_worker_runner::stop_xray_worker_now(&id) {
+        log::warn!("Could not stop Xray after failed launch id={id} err={error}");
+      }
+    }
+    if let Some(worker) = self.vpn.take() {
+      drop(worker.claim);
+      if worker.created {
+        tauri::async_runtime::spawn(async move {
+          let _adoption = crate::vpn_worker_runner::lock_vpn_starts().await;
+          if !crate::vpn_worker_runner::vpn_id_in_use_by_running_browser(&worker.config.vpn_id) {
+            if let Err(error) = crate::vpn_worker_runner::stop_vpn_worker(&worker.config.id).await {
+              log::warn!("Could not stop VPN after failed launch err={error}");
+            }
+          }
+        });
+      }
+    }
+  }
+}
+
 pub struct BrowserRunner {
   pub profile_manager: &'static ProfileManager,
   pub downloaded_browsers_registry: &'static DownloadedBrowsersRegistry,
@@ -242,7 +391,7 @@ impl BrowserRunner {
   /// Resolve the DNS blocklist level to a cached file path plus whether that
   /// file should be treated as an allowlist. If a level is set but the cache
   /// is missing, fetches/compiles on demand (blocks until done).
-  async fn resolve_blocklist_file(
+  pub(crate) async fn resolve_blocklist_file(
     profile: &crate::profile::BrowserProfile,
   ) -> Result<(Option<String>, bool), String> {
     let Some(ref level_str) = profile.dns_blocklist else {
@@ -440,130 +589,9 @@ impl BrowserRunner {
       if launch_cancelled(&profile.id.to_string()) {
         return Err(crate::backend_error("LAUNCH_CANCELLED").into());
       }
-      emit_launch_stage(profile, "network", None);
-      // Checked before any worker starts. A setting the worker cannot use would
-      // otherwise fail the launch late, as an untranslated worker error.
-      let dns_server = crate::profile_dns::normalize_dns_server(profile.dns_server.clone())
-        .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
-      // Always start a local proxy for Wayfern (for traffic monitoring and geoip support)
-      let mut upstream_proxy = self
-        .resolve_launch_proxy(profile)
-        .await
-        .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
-      let geo_proxy_signature_settings = upstream_proxy.clone();
-
-      struct XrayLaunchGuard {
-        worker_id: Option<String>,
-      }
-      impl Drop for XrayLaunchGuard {
-        fn drop(&mut self) {
-          let Some(worker_id) = self.worker_id.take() else {
-            return;
-          };
-          if let Err(error) = crate::xray_worker_runner::stop_xray_worker_now(&worker_id) {
-            log::warn!(
-              "Xray worker stop after failed launch failed id={worker_id} err=\"{error}\""
-            );
-          }
-        }
-      }
-      let mut xray_launch_guard = XrayLaunchGuard { worker_id: None };
-
-      if upstream_proxy
-        .as_ref()
-        .is_some_and(|proxy| crate::xray::is_xray_proxy_type(&proxy.proxy_type))
-      {
-        let vless_uri = upstream_proxy
-          .as_ref()
-          .and_then(|proxy| proxy.vless_uri.as_deref())
-          .ok_or_else(|| crate::backend_error("VLESS_CONFIG_INVALID"))?;
-        let worker =
-          crate::xray_worker_runner::start_xray_worker(Some(&profile.id.to_string()), vless_uri)
-            .await
-            .map_err(|error| -> Box<dyn std::error::Error + Send + Sync> {
-              error.to_string().into()
-            })?;
-        xray_launch_guard.worker_id = Some(worker.id.clone());
-        upstream_proxy = Some(worker.local_proxy_settings());
-      }
-
-      /// Stops a VPN worker this launch started, if the launch then fails.
-      ///
-      /// `created` is the whole point: `start_vpn_worker` reuses a live worker
-      /// for the same VPN, so an unconditional stop would sever the tunnel a
-      /// *different* profile is browsing through the moment this one is
-      /// cancelled. The in-use check is a second belt for a worker adopted by a
-      /// browser that started between the two points.
-      struct VpnLaunchGuard {
-        worker_id: Option<String>,
-        vpn_id: String,
-        created: bool,
-        /// This launch's own hold on the worker, kept until the guard goes out
-        /// of scope so a sibling launch cannot stop the worker while this one
-        /// is still between adoption and publishing its browser PID.
-        claim: Option<crate::vpn_worker_runner::VpnLaunchClaim>,
-      }
-      impl Drop for VpnLaunchGuard {
-        fn drop(&mut self) {
-          // Released before anything reads the claims, or this launch would
-          // count itself as a reason to keep the worker it just failed to use.
-          drop(self.claim.take());
-          let Some(worker_id) = self.worker_id.take() else {
-            return;
-          };
-          if !self.created {
-            return;
-          }
-          let vpn_id = self.vpn_id.clone();
-          tauri::async_runtime::spawn(async move {
-            // Serialize against worker startup for the whole check-then-stop.
-            // Without it another launch can adopt this worker between the
-            // in-use check and the kill, and lose its tunnel a moment later.
-            let _adopt_guard = crate::vpn_worker_runner::lock_vpn_starts().await;
-            if crate::vpn_worker_runner::vpn_id_in_use_by_running_browser(&vpn_id) {
-              log::debug!("VPN worker kept, another browser uses it vpn={vpn_id} id={worker_id}");
-              return;
-            }
-            if let Err(error) = crate::vpn_worker_runner::stop_vpn_worker(&worker_id).await {
-              log::warn!(
-                "VPN worker stop after failed launch failed id={worker_id} err=\"{error}\""
-              );
-            }
-          });
-        }
-      }
-      let mut vpn_launch_guard: Option<VpnLaunchGuard> = None;
-      let mut vpn_worker_id: Option<String> = None;
-
-      // If profile has a VPN instead of proxy, start VPN worker and use it as upstream
-      if upstream_proxy.is_none() {
-        if let Some(ref vpn_id) = profile.vpn_id {
-          match crate::vpn_worker_runner::start_vpn_worker_tracked(vpn_id).await {
-            Ok(started) => {
-              vpn_worker_id = Some(started.config.id.clone());
-              vpn_launch_guard = Some(VpnLaunchGuard {
-                worker_id: Some(started.config.id.clone()),
-                vpn_id: vpn_id.clone(),
-                created: started.created,
-                claim: Some(started.claim),
-              });
-              if let Some(port) = started.config.local_port {
-                upstream_proxy = Some(ProxySettings {
-                  proxy_type: "socks5".to_string(),
-                  host: "127.0.0.1".to_string(),
-                  port,
-                  username: None,
-                  password: None,
-                  vless_uri: None,
-                });
-              }
-            }
-            Err(e) => {
-              return Err(crate::backend_error_with_detail("VPN_WORKER_START_FAILED", e).into());
-            }
-          }
-        }
-      }
+      let mut route = LaunchRoute::prepare(profile).await?;
+      let upstream_proxy = &route.upstream;
+      let geo_proxy_signature_settings = route.stored.clone();
 
       // The gate sits exactly here on purpose. By this line the upstream is
       // fully normalized across all three transports — VLESS and VPN are
@@ -577,8 +605,6 @@ impl BrowserRunner {
       // it: the gate returns early for several kinds of profile and answers a
       // question ("may this launch proceed"), while this is a preparation step
       // every spawn needs, including a profile with no route to check.
-      crate::launch_gate::enforce_route_required(profile, upstream_proxy.is_some())
-        .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
       crate::group_bookmarks::sync_for_launch(profile);
 
       // Run concurrently with the blocklist compile so the added wall clock is
@@ -608,64 +634,11 @@ impl BrowserRunner {
       // webhook exactly once.
       Self::fire_launch_hook(profile);
 
-      // Start the proxy and get local proxy settings
-      // If proxy startup fails, DO NOT launch Wayfern - it requires local proxy
       let profile_id_str = profile.id.to_string();
-      // Unique per-launch key: a shared constant here would let concurrent
-      // launches overwrite each other's active_proxies entry, ending with one
-      // browser's worker tracked under another browser's PID.
-      let launch_placeholder_pid = crate::proxy_manager::next_launch_placeholder_pid();
-      let local_proxy = PROXY_MANAGER
-        .start_proxy(
-          app_handle.clone(),
-          upstream_proxy.as_ref(),
-          launch_placeholder_pid,
-          Some(&profile_id_str),
-          profile.proxy_bypass_rules.clone(),
-          blocklist_file,
-          dns_allowlist_mode,
-          dns_server.as_deref(),
-          Self::records_site_history(profile),
-          // A local SOCKS5 front end carries the browser's TCP and its WebRTC
-          // UDP (UDP ASSOCIATE). QUIC is not used through the proxy.
-          "socks5",
-        )
-        .await
-        .map_err(|e| crate::wrap_backend_error(e, "Failed to start local proxy for Wayfern"))?;
-
-      // If any step below fails before the browser is up, the detached worker
-      // must be stopped here: its config never gets a browser_pid, so neither
-      // the GUI sweeps nor the worker's own watchdog would ever reap it — it
-      // would survive until machine reboot.
-      struct ProxyLaunchGuard {
-        app_handle: tauri::AppHandle,
-        routing_pid: u32,
-        armed: bool,
-      }
-      impl Drop for ProxyLaunchGuard {
-        fn drop(&mut self) {
-          if self.armed {
-            let app_handle = self.app_handle.clone();
-            let pid = self.routing_pid;
-            tauri::async_runtime::spawn(async move {
-              if let Err(e) = PROXY_MANAGER.stop_proxy(app_handle, pid).await {
-                log::warn!(
-                  "Proxy worker stop after failed launch failed browser_pid={pid} err=\"{e}\""
-                );
-              }
-            });
-          }
-        }
-      }
-      let mut proxy_launch_guard = ProxyLaunchGuard {
-        app_handle: app_handle.clone(),
-        routing_pid: launch_placeholder_pid,
-        armed: true,
-      };
-
-      // The browser reaches the local SOCKS5 front end, which carries its
-      // TCP and its WebRTC UDP.
-      let proxy_url = format!("socks5://{}:{}", local_proxy.host, local_proxy.port);
+      let port = route
+        .start_relay(&app_handle, profile, (blocklist_file, dns_allowlist_mode))
+        .await?;
+      let proxy_url = format!("socks5://127.0.0.1:{port}");
 
       // Set proxy in wayfern config
       wayfern_config.proxy = Some(proxy_url);
@@ -910,44 +883,11 @@ impl BrowserRunner {
           .into(),
         );
       };
-      if let Err(error) = PROXY_MANAGER.update_proxy_pid(launch_placeholder_pid, process_id) {
+      if let Err(error) = route.bind(&profile_id_str, process_id) {
         if let Err(stop_error) = self.wayfern_manager.stop_wayfern(&wayfern_result.id).await {
-          log::warn!(
-            "Browser stop after launch error failed profile={} step=proxy_pid err=\"{stop_error}\"",
-            profile.id
-          );
+          log::warn!("Browser stop after launch error failed profile={} step=route_owner err=\"{stop_error}\"", profile.id);
         }
-        return Err(crate::backend_error_with_detail("INTERNAL_ERROR", error).into());
-      }
-      proxy_launch_guard.routing_pid = process_id;
-      if !PROXY_MANAGER.set_browser_pid_for_profile(&updated_profile.id.to_string(), process_id) {
-        if let Err(error) = self.wayfern_manager.stop_wayfern(&wayfern_result.id).await {
-          log::warn!(
-            "Browser stop after launch error failed profile={} step=proxy_owner err=\"{error}\"",
-            profile.id
-          );
-        }
-        return Err(crate::backend_error("INTERNAL_ERROR").into());
-      }
-      if let Some(worker_id) = xray_launch_guard.worker_id.as_deref() {
-        if !crate::xray_worker_runner::set_browser_pid(worker_id, process_id) {
-          if let Err(error) = self.wayfern_manager.stop_wayfern(&wayfern_result.id).await {
-            log::warn!(
-              "Browser stop after launch error failed profile={} step=xray_owner err=\"{error}\"",
-              profile.id
-            );
-          }
-          return Err(crate::backend_error("XRAY_START_FAILED").into());
-        }
-      }
-
-      // The browser and every detached routing worker now share one verified
-      // process identity, so later profile-persistence failures must not tear
-      // down a live route.
-      proxy_launch_guard.armed = false;
-      let xray_worker_id = xray_launch_guard.worker_id.take();
-      if let Some(guard) = vpn_launch_guard.as_mut() {
-        guard.worker_id = None;
+        return Err(error.into());
       }
 
       let mut launched = format!(
@@ -961,10 +901,10 @@ impl BrowserRunner {
           .as_deref()
           .unwrap_or("none"),
       );
-      if let Some(id) = vpn_worker_id.as_deref() {
+      if let Some(id) = route.vpn.as_ref().map(|worker| &worker.config.id) {
         launched.push_str(&format!(" vpn_worker={id}"));
       }
-      if let Some(id) = xray_worker_id.as_deref() {
+      if let Some(id) = route.xray_id.as_deref() {
         launched.push_str(&format!(" xray_worker={id}"));
       }
       if let Some(port) = wayfern_result.cdp_port {
@@ -1118,7 +1058,7 @@ impl BrowserRunner {
       .unwrap_or_else(|| profile.clone());
 
     if crate::native_browser::supports(&updated_profile.browser) {
-      return crate::native_browser::launch(&app_handle, &updated_profile, url).await;
+      return crate::native_browser::launch(&app_handle, &updated_profile, url, gate).await;
     }
 
     // Check if browser is already running

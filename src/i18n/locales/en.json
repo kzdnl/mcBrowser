@@ -617,6 +617,26 @@
     "profilesToDelete": "Profiles to be deleted:"
   },
   "proxies": {
+    "subscriptions": {
+      "title": "Subscriptions",
+      "help": "Paste an HTTPS subscription URL, server list or Base64. Open Happ and INCY links are supported. Subscriptions refresh every 6 hours. Once saved, select a server in the profile settings.",
+      "source": "URL or list",
+      "servers": "Servers",
+      "noMatch": "No matches",
+      "more": "Show more",
+      "empty": "No subscriptions or lists saved yet.",
+      "format": "Unsupported format. Use one plain server link per line.",
+      "line": "Line {{line}}. {{reason}}",
+      "size": "The list must be at most 2 MiB.",
+      "https": "Check the HTTPS subscription URL.",
+      "network": "Could not fetch the list. Check the URL and connection. Saved data is unchanged.",
+      "name": "Enter a short name without links.",
+      "duplicate": "That name or subscription URL is already in use.",
+      "stale": "The list changed or the preview expired. Preview it again.",
+      "vault": "Could not read or save encrypted subscriptions. Check your storage.",
+      "inUse": "Change the connection on profiles using this subscription first.",
+      "remove": "Delete the list and all its servers?"
+    },
     "title": "Proxies",
     "management": {
       "description": "Manage your proxy and VPN configurations for reuse across profiles",
@@ -1604,6 +1624,7 @@
   },
   "profileInfo": {
     "sessionSettings": {
+      "copyAndLaunch": "Copy address and start profile",
       "title": "Keep website sessions",
       "description": "Open this address in the profile's browser window and select Continue where you left off to stay signed in after closing it."
     },
@@ -5182,6 +5203,7 @@
     "someGroups_other": "{{count}} groups"
   },
   "restorePoints": {
+    "revisionsHint": "Encrypted copies include profile settings and browser data. Close the profile before restoring.",
     "title": "Restore points",
     "hint": "Copies of this profile's data on the sync server: one a day after a change, and the ones you make. The newest 3 of each are kept.",
     "create": "Create",
@@ -5193,6 +5215,8 @@
     "restoreTitle": "Restore this profile?",
     "restoreDescription": "The profile's data goes back to the copy from {{when}}. The current data is kept as a new restore point first.",
     "kind": {
+      "revision": "Snapshot",
+      "conflict": "Conflict",
       "auto": "Daily",
       "manual": "Manual"
     }
@@ -5295,6 +5319,7 @@
     "withheld": "Not recorded while you were in control of the profile: {{count}}"
   },
   "syncHealth": {
+    "bothKept": "Both versions of “{{name}}” were saved. Choose a version in the profile’s restore points.",
     "idle": "Sync is up to date",
     "syncing": "Syncing",
     "offline": "Sync is offline. Changes sync when the connection comes back.",

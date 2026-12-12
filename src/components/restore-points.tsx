@@ -9,9 +9,16 @@ import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 interface RestorePoint {
   id: string;
   createdAt: string;
-  kind: "auto" | "manual";
+  kind: "auto" | "manual" | "revision" | "conflict";
   files: number;
   bytes: number;
+}
+
+interface BrowserRevision {
+  id: string;
+  at: string;
+  deleted: boolean;
+  conflict: boolean;
 }
 
 function formatBytes(bytes: number, language: string): string {
@@ -34,6 +41,7 @@ export function RestorePoints({
   isDisabled: boolean;
 }) {
   const { t, i18n } = useTranslation();
+  const [versioned, setVersioned] = React.useState(false);
   const [points, setPoints] = React.useState<RestorePoint[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -41,8 +49,23 @@ export function RestorePoints({
 
   const load = React.useCallback(async () => {
     try {
+      const revisions = await invoke<BrowserRevision[] | null>(
+        "cloud_browser_history",
+        { profileId },
+      );
+      setVersioned(revisions !== null);
       setPoints(
-        await invoke<RestorePoint[]>("list_restore_points", { profileId }),
+        revisions === null
+          ? await invoke<RestorePoint[]>("list_restore_points", { profileId })
+          : revisions
+              .filter((row) => !row.deleted)
+              .map((row) => ({
+                id: row.id,
+                createdAt: row.at,
+                kind: row.conflict ? "conflict" : "revision",
+                bytes: 0,
+                files: 0,
+              })),
       );
       setError(null);
     } catch (err) {
@@ -52,6 +75,8 @@ export function RestorePoints({
   }, [profileId, t]);
 
   React.useEffect(() => {
+    setPoints(null);
+    setRestoring(null);
     void load();
   }, [load]);
 
@@ -87,24 +112,26 @@ export function RestorePoints({
         <p className="text-xs font-medium text-muted-foreground">
           {t("restorePoints.title")}
         </p>
-        <Button
-          variant="soft"
-          size="sm"
-          className="h-7"
-          disabled={isDisabled || busy || points === null}
-          onClick={() =>
-            void run(
-              () => invoke("create_restore_point", { profileId }),
-              t("restorePoints.created"),
-            )
-          }
-          data-slot="restore-point-create"
-        >
-          {t("restorePoints.create")}
-        </Button>
+        {!versioned && (
+          <Button
+            variant="soft"
+            size="sm"
+            className="h-7"
+            disabled={isDisabled || busy || points === null}
+            onClick={() =>
+              void run(
+                () => invoke("create_restore_point", { profileId }),
+                t("restorePoints.created"),
+              )
+            }
+            data-slot="restore-point-create"
+          >
+            {t("restorePoints.create")}
+          </Button>
+        )}
       </div>
       <p className="mt-0.5 text-xs text-muted-foreground">
-        {t("restorePoints.hint")}
+        {t(versioned ? "restorePoints.revisionsHint" : "restorePoints.hint")}
       </p>
       {error && <p className="mt-1 text-xs text-destructive-text">{error}</p>}
       {points && points.length === 0 && (
@@ -123,8 +150,9 @@ export function RestorePoints({
               <span className="min-w-0 truncate">
                 {when(point.createdAt)}{" "}
                 <span className="text-xs text-muted-foreground">
-                  {t(`restorePoints.kind.${point.kind}`)} ·{" "}
-                  {formatBytes(point.bytes, i18n.language)}
+                  {t(`restorePoints.kind.${point.kind}`)}
+                  {!versioned &&
+                    ` · ${formatBytes(point.bytes, i18n.language)}`}
                 </span>
               </span>
               <span className="flex shrink-0 gap-1">
@@ -138,24 +166,26 @@ export function RestorePoints({
                 >
                   {t("restorePoints.restore")}
                 </Button>
-                <Button
-                  variant="subtle"
-                  size="sm"
-                  className="h-7"
-                  disabled={isDisabled || busy}
-                  onClick={() =>
-                    void run(
-                      () =>
-                        invoke("delete_restore_point", {
-                          profileId,
-                          id: point.id,
-                        }),
-                      t("restorePoints.deleted"),
-                    )
-                  }
-                >
-                  {t("common.buttons.delete")}
-                </Button>
+                {!versioned && (
+                  <Button
+                    variant="subtle"
+                    size="sm"
+                    className="h-7"
+                    disabled={isDisabled || busy}
+                    onClick={() =>
+                      void run(
+                        () =>
+                          invoke("delete_restore_point", {
+                            profileId,
+                            id: point.id,
+                          }),
+                        t("restorePoints.deleted"),
+                      )
+                    }
+                  >
+                    {t("common.buttons.delete")}
+                  </Button>
+                )}
               </span>
             </li>
           ))}
@@ -169,7 +199,13 @@ export function RestorePoints({
           setRestoring(null);
           if (!point) return;
           await run(
-            () => invoke("restore_restore_point", { profileId, id: point.id }),
+            () =>
+              versioned
+                ? invoke("cloud_restore_browser_revision", {
+                    profileId,
+                    revisionId: point.id,
+                  })
+                : invoke("restore_restore_point", { profileId, id: point.id }),
             t("restorePoints.restored"),
           );
         }}

@@ -617,6 +617,26 @@
     "profilesToDelete": "Silinecek profiller:"
   },
   "proxies": {
+    "subscriptions": {
+      "title": "Abonelikler",
+      "help": "HTTPS abonelik URL’sini, sunucu listesini veya Base64 verisini yapıştırın. Açık Happ ve INCY bağlantıları desteklenir. Abonelikler 6 saatte bir yenilenir. Kaydettikten sonra profil ayarlarından bir sunucu seçin.",
+      "source": "URL veya liste",
+      "servers": "Sunucular",
+      "noMatch": "Eşleşme yok",
+      "more": "Daha fazla göster",
+      "empty": "Henüz kayıtlı abonelik veya liste yok.",
+      "format": "Biçim desteklenmiyor. Her satıra bir açık sunucu bağlantısı girin.",
+      "line": "Satır {{line}}. {{reason}}",
+      "size": "Liste en fazla 2 MiB olabilir.",
+      "https": "Aboneliğin HTTPS URL’sini kontrol edin.",
+      "network": "Liste alınamadı. Adresi ve bağlantıyı kontrol edin. Kayıtlı veriler değişmedi.",
+      "name": "Bağlantı içermeyen kısa bir ad girin.",
+      "duplicate": "Bu ad veya abonelik URL’si zaten kullanılıyor.",
+      "stale": "Liste değişti veya önizleme süresi doldu. Önizlemeyi yeniden açın.",
+      "vault": "Şifreli abonelikler okunamadı veya kaydedilemedi. Depolama alanını kontrol edin.",
+      "inUse": "Önce bu aboneliği kullanan profillerin bağlantısını değiştirin.",
+      "remove": "Liste ve tüm sunucuları silinsin mi?"
+    },
     "title": "Proxy'ler",
     "management": {
       "description": "Profiller arasında yeniden kullanmak için proxy ve VPN yapılandırmalarınızı yönetin",
@@ -1604,6 +1624,7 @@
   },
   "profileInfo": {
     "sessionSettings": {
+      "copyAndLaunch": "Adresi kopyala ve profili başlat",
       "title": "Site oturumlarını açık tut",
       "description": "Bu adresi profilin tarayıcı penceresinde açın ve kapattıktan sonra oturumları korumak için “Kaldığınız yerden devam edin” seçeneğini belirleyin."
     },
@@ -5182,6 +5203,7 @@
     "someGroups_other": "{{count}} grup"
   },
   "restorePoints": {
+    "revisionsHint": "Şifreli kopyalar profil ayarlarını ve tarayıcı verilerini içerir. Geri yüklemeden önce profili kapatın.",
     "title": "Geri yükleme noktaları",
     "hint": "Bu profilin verilerinin eşitleme sunucusundaki kopyaları: bir değişiklikten sonra günde bir tane ve senin oluşturdukların. Her türün en yeni 3 tanesi tutulur.",
     "create": "Oluştur",
@@ -5193,6 +5215,8 @@
     "restoreTitle": "Bu profil geri yüklensin mi?",
     "restoreDescription": "Profilin verileri {{when}} tarihli kopyaya döner. Önce mevcut veriler yeni bir geri yükleme noktası olarak saklanır.",
     "kind": {
+      "revision": "Anlık görüntü",
+      "conflict": "Çakışma",
       "auto": "Günlük",
       "manual": "Elle"
     }
@@ -5295,6 +5319,7 @@
     "withheld": "Profili siz kontrol ederken kaydedilmeyenler: {{count}}"
   },
   "syncHealth": {
+    "bothKept": "“{{name}}” için her iki sürüm kaydedildi. Profilin geri yükleme noktalarından birini seçin.",
     "idle": "Eşitleme güncel",
     "syncing": "Eşitleniyor",
     "offline": "Eşitleme çevrimdışı. Bağlantı geri geldiğinde değişiklikler eşitlenir.",

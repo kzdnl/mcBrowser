@@ -26,7 +26,7 @@ static FAILING: LazyLock<std::sync::Mutex<HashMap<String, String>>> =
 static NOTED_TOMBSTONES: LazyLock<std::sync::Mutex<HashSet<String>>> =
   LazyLock::new(Default::default);
 
-fn log_sync_failure(kind: &str, id: &str, error: &super::types::SyncError) {
+pub(super) fn log_sync_failure(kind: &str, id: &str, error: &super::types::SyncError) {
   super::health::record_failure(error);
   let err = error.to_string();
   let repeated = FAILING
@@ -337,6 +337,12 @@ impl SyncScheduler {
   }
 
   pub async fn queue_proxy_sync(&self, proxy_id: String) {
+    if let Some(id) = crate::network_subscriptions::subscription_id(&proxy_id) {
+      self
+        .queue_config_sync(ConfigKind::Subscription, id.into())
+        .await;
+      return;
+    }
     let mut pending = self.pending_proxies.lock().await;
     pending.insert(proxy_id);
   }
@@ -503,6 +509,10 @@ impl SyncScheduler {
 
       // Once the senders are gone `recv()` resolves instantly and forever, so
       // the arm has to be disabled or the loop spins hot on a dead channel.
+      // Archive commits use the account API, outside the legacy object SSE stream.
+      let mut revisions = tokio::time::interval(Duration::from_secs(60));
+      revisions.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+      revisions.tick().await;
       let mut work_channel_open = true;
 
       while scheduler.running.load(Ordering::SeqCst) {
@@ -533,6 +543,18 @@ impl SyncScheduler {
                 // ticking rather than ending the scheduler.
                 log::warn!("Sync work channel closed, timer only from now");
                 work_channel_open = false;
+              }
+            }
+          }
+          _ = revisions.tick() => {
+            if super::account_vault::unlocked() && super::account_vault::own_account().await {
+              match super::snapshots::catalog().await {
+                Ok(rows) => {
+                  if let Err(e) = super::snapshots::discover(&rows).await {
+                    log_sync_failure("catalog","profiles",&e);
+                  }
+                }
+                Err(e) => log_sync_failure("catalog","profiles",&e)
               }
             }
           }
@@ -645,7 +667,10 @@ impl SyncScheduler {
       let ready: Vec<String> = pending
         .iter()
         .filter(|(id, stop_time)| {
-          !running.contains(*id) && !in_flight.contains(*id) && stop_time.queued
+          !running.contains(*id)
+            && !in_flight.contains(*id)
+            && stop_time.queued
+            && stop_time.stopped_at <= Instant::now()
         })
         .map(|(id, _)| id.clone())
         .collect();
@@ -676,6 +701,7 @@ impl SyncScheduler {
     for profile_id in to_sync {
       let app = app_handle.clone();
       let in_flight = self.in_flight_profiles.clone();
+      let pending = self.pending_profiles.clone();
       let slots = slots.clone();
       sync_set.spawn(async move {
         let _slot = slots.acquire_owned().await;
@@ -736,6 +762,17 @@ impl SyncScheduler {
             emit_row_status(&profile_id, outcome.row_status());
           }
           Err(e) => {
+            if matches!(e, super::types::SyncError::NetworkError(_)) {
+              // An offline upload has no remote head change to wake it up.
+              pending
+                .lock()
+                .await
+                .entry(profile_id.clone())
+                .or_insert(ProfileStopTime {
+                  stopped_at: Instant::now() + Duration::from_secs(60),
+                  queued: true,
+                });
+            }
             // Both are logged where they happen.
             if matches!(
               e,
@@ -1099,6 +1136,10 @@ impl SyncScheduler {
           let still_tombstoned = match SyncEngine::create_from_settings(app_handle).await {
             Ok(engine) => {
               SYNC_ENGINE.succeeded();
+              if engine.client.requires_e2ee() {
+                self.queue_profile_sync(entity_id.clone()).await;
+                continue;
+              }
               engine.profile_tombstone_exists(&local).await
             }
             Err(e) => {
@@ -1245,6 +1286,11 @@ impl SyncScheduler {
         }
         other => {
           if let Some(kind) = ConfigKind::from_tombstone_type(other) {
+            if kind == ConfigKind::Subscription {
+              // Check the encrypted account scope before touching a private list.
+              self.queue_config_sync(kind, entity_id).await;
+              continue;
+            }
             match tombstone_still_there(app_handle, kind.folder(), &entity_id).await {
               Some(true) => config_entities::apply_remote_delete(kind, &entity_id),
               Some(false) => {}

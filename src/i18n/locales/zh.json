@@ -617,6 +617,26 @@
     "profilesToDelete": "将被删除的配置文件："
   },
   "proxies": {
+    "subscriptions": {
+      "title": "订阅",
+      "help": "粘贴 HTTPS 订阅地址、服务器列表或 Base64。支持 Happ 和 INCY 的公开链接。每 6 小时更新一次。保存后可在配置文件设置中选择服务器。",
+      "source": "网址或列表",
+      "servers": "服务器",
+      "noMatch": "没有匹配项",
+      "more": "显示更多",
+      "empty": "尚未保存订阅或列表。",
+      "format": "不支持此格式。请每行输入一个纯文本服务器链接。",
+      "line": "第 {{line}} 行。{{reason}}",
+      "size": "列表最大为 2 MiB。",
+      "https": "请检查 HTTPS 订阅地址。",
+      "network": "无法获取列表。请检查网址和连接。已保存的数据未更改。",
+      "name": "请输入不含链接的简短名称。",
+      "duplicate": "该名称或订阅地址已被使用。",
+      "stale": "列表已更改或预览已过期。请重新预览。",
+      "vault": "无法读取或保存加密的订阅。请检查存储空间。",
+      "inUse": "请先更改使用此订阅的配置文件的连接。",
+      "remove": "删除列表及其中的所有服务器吗？"
+    },
     "title": "代理",
     "management": {
       "description": "管理代理和 VPN 配置以便在配置文件中重复使用",
@@ -1604,6 +1624,7 @@
   },
   "profileInfo": {
     "sessionSettings": {
+      "copyAndLaunch": "复制地址并启动配置文件",
       "title": "保留网站登录状态",
       "description": "在此配置文件的浏览器窗口中打开此地址，然后选择“继续浏览上次打开的网页”，关闭后即可保留登录状态。"
     },
@@ -5182,6 +5203,7 @@
     "someGroups_other": "{{count}} 个分组"
   },
   "restorePoints": {
+    "revisionsHint": "加密副本包含配置文件设置和浏览器数据。请先关闭配置文件再恢复。",
     "title": "还原点",
     "hint": "同步服务器上此配置文件数据的副本：有变化的日子自动保留一份，也可以手动创建。每种保留最新的 3 份。",
     "create": "创建",
@@ -5193,6 +5215,8 @@
     "restoreTitle": "要还原此配置文件吗？",
     "restoreDescription": "配置文件的数据将回到 {{when}} 的副本。当前数据会先保存为新的还原点。",
     "kind": {
+      "revision": "快照",
+      "conflict": "冲突",
       "auto": "每日",
       "manual": "手动"
     }
@@ -5295,6 +5319,7 @@
     "withheld": "在你控制此配置文件期间未记录的请求：{{count}}"
   },
   "syncHealth": {
+    "bothKept": "已保存“{{name}}”的两个版本。请在配置文件中选择还原点。",
     "idle": "同步已是最新",
     "syncing": "正在同步",
     "offline": "同步处于离线状态。连接恢复后将同步更改。",

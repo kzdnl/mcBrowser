@@ -618,6 +618,26 @@
     "profilesToDelete": "Perfis a serem excluídos:"
   },
   "proxies": {
+    "subscriptions": {
+      "title": "Assinaturas",
+      "help": "Cole o URL HTTPS da assinatura, a lista de servidores ou Base64. Links abertos do Happ e INCY são aceitos. As assinaturas são atualizadas a cada 6 horas. Após salvar, escolha um servidor nas configurações do perfil.",
+      "source": "URL ou lista",
+      "servers": "Servidores",
+      "noMatch": "Nenhum resultado",
+      "more": "Mostrar mais",
+      "empty": "Nenhuma assinatura ou lista salva.",
+      "format": "Formato não suportado. Use um link de servidor em texto simples por linha.",
+      "line": "Linha {{line}}. {{reason}}",
+      "size": "O tamanho máximo da lista é de 2 MiB.",
+      "https": "Confira o URL HTTPS da assinatura.",
+      "network": "Não foi possível obter a lista. Confira o URL e a conexão. Os dados salvos foram mantidos.",
+      "name": "Digite um nome curto sem links.",
+      "duplicate": "O nome ou URL da assinatura já está em uso.",
+      "stale": "A lista mudou ou a prévia expirou. Abra a prévia novamente.",
+      "vault": "Não foi possível ler ou salvar as assinaturas criptografadas. Verifique o armazenamento.",
+      "inUse": "Altere primeiro a conexão dos perfis que usam esta assinatura.",
+      "remove": "Excluir a lista e todos os servidores dela?"
+    },
     "title": "Proxies",
     "management": {
       "description": "Gerencie suas configurações de proxy e VPN para reutilizar nos perfis",
@@ -1615,6 +1635,7 @@
   },
   "profileInfo": {
     "sessionSettings": {
+      "copyAndLaunch": "Copiar endereço e iniciar perfil",
       "title": "Manter as sessões nos sites",
       "description": "Abra este endereço na janela do navegador do perfil e selecione «Continuar de onde parou» para manter a sessão após fechar a janela."
     },
@@ -5238,6 +5259,7 @@
     "someGroups_other": "{{count}} grupos"
   },
   "restorePoints": {
+    "revisionsHint": "As cópias criptografadas incluem as configurações do perfil e os dados do navegador. Feche o perfil antes de restaurar.",
     "title": "Pontos de restauração",
     "hint": "Cópias dos dados deste perfil no servidor de sincronização: uma por dia após uma mudança, e as que você criar. As 3 mais recentes de cada tipo são mantidas.",
     "create": "Criar",
@@ -5249,6 +5271,8 @@
     "restoreTitle": "Restaurar este perfil?",
     "restoreDescription": "Os dados do perfil voltam à cópia de {{when}}. Antes, os dados atuais são guardados como um novo ponto de restauração.",
     "kind": {
+      "revision": "Cópia",
+      "conflict": "Conflito",
       "auto": "Diário",
       "manual": "Manual"
     }
@@ -5351,6 +5375,7 @@
     "withheld": "Não registradas enquanto você controlava o perfil: {{count}}"
   },
   "syncHealth": {
+    "bothKept": "As duas versões de “{{name}}” foram salvas. Escolha um ponto de restauração no perfil.",
     "idle": "A sincronização está em dia",
     "syncing": "Sincronizando",
     "offline": "A sincronização está offline. As alterações serão sincronizadas quando a conexão voltar.",

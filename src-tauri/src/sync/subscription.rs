@@ -616,6 +616,14 @@ mod tests {
       Some(SyncWorkItem::Config(ConfigKind::Status, id)) if id == "s1"
     ));
     assert!(matches!(
+      work_for("network_subscriptions/s1.json"),
+      Some(SyncWorkItem::Config(ConfigKind::Subscription, id)) if id == "s1"
+    ));
+    assert!(matches!(
+      work_for("tombstones/network_subscriptions/s1.json"),
+      Some(SyncWorkItem::Tombstone(kind, id)) if kind == "network_subscription" && id == "s1"
+    ));
+    assert!(matches!(
       work_for("teams/t9/templates/t1.json"),
       Some(SyncWorkItem::Config(ConfigKind::Template, id)) if id == "t1"
     ));

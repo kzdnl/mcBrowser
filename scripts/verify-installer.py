@@ -10,6 +10,7 @@ from pathlib import Path
 import plistlib
 import queue
 import shutil
+import sqlite3
 import struct
 import subprocess
 import sys
@@ -17,7 +18,7 @@ import tempfile
 import threading
 import time
 import uuid
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 
 
 PINS = json.loads((Path(__file__).resolve().parents[1] / "packaging/desktop-runtimes.json").read_bytes())
@@ -52,7 +53,13 @@ def windows_cookie_key_written(profile):
         return False
 
 
-def enable_test_session_restore(browser, profile):
+def check_startup_option(profile, expected):
+    prefs = json.loads((profile / "Default/Secure Preferences").read_bytes())
+    if prefs.get("session", {}).get("restore_on_startup", 5) != expected:
+        raise RuntimeError(f"The test browser did not preserve startup option {expected}")
+
+
+def select_test_startup_option(browser, profile, option):
     # This browser owns only a disposable installer-test profile. Enable the
     # native setting through its settings page so it writes its own protected pref.
     helper = Path(__file__).with_name("verify-windows-session-setting.mjs")
@@ -62,13 +69,11 @@ def enable_test_session_restore(browser, profile):
         "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "about:blank",
     ])
     try:
-        subprocess.run(["node", helper, profile], check=True, timeout=30)
+        subprocess.run(["node", helper, profile, str(option)], check=True, timeout=30)
     finally:
         subprocess.run(["taskkill", "/PID", str(process.pid)], check=True, capture_output=True, timeout=10)
         process.wait(timeout=20)
-    prefs = json.loads((profile / "Default/Secure Preferences").read_bytes())
-    if prefs.get("session", {}).get("restore_on_startup") != 1:
-        raise RuntimeError("The test browser did not save its session restore setting")
+    check_startup_option(profile, option)
 
 
 @contextmanager
@@ -109,6 +114,22 @@ def windows_offline(package, destination, scratch):
 
 
 
+def verify_history(path, firefox, origin, ident, stage):
+    # Inspect only the closed fixture's history and release SQLite before reopening it.
+    table = "moz_places" if firefox else "urls"
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+        visits = {url for (url,) in db.execute(
+            f"SELECT url FROM {table} WHERE visit_count > 0 AND url LIKE ?", (origin + "/%",)
+        )}
+    expected = {f"{origin}/{ident}/write"}
+    if stage in ("read", "choice"):
+        expected.add(f"{origin}/{ident}/read")
+    if not expected.issubset(visits):
+        raise RuntimeError(f"Missing test history in {path.name} after {stage}")
+    if any(not url.startswith(f"{origin}/{ident}/") for url in visits):
+        raise RuntimeError(f"Another profile's test history appeared in {path.name}")
+
+
 def verify_profile_windows(executable, root, engine, installed=None):
     """Use the desktop's normal reopen action and two independent browser windows on one origin."""
     profiles = root / "data" / "profiles"
@@ -116,6 +137,7 @@ def verify_profile_windows(executable, root, engine, installed=None):
     settings.mkdir(parents=True, exist_ok=True)
     (settings / "app_settings.json").write_text(json.dumps({
         "theme": "dark", "reopen_running_profiles": True, "onboarding_completed": True,
+        "disable_auto_updates": True,
     }))
     firefox = engine == "firefox"
     ua = "Firefox/" if firefox else "Chrome/"
@@ -138,21 +160,23 @@ def verify_profile_windows(executable, root, engine, installed=None):
         def log_message(self, *_):
             pass
 
+        def report(self, marker, outcome):
+            if outcome in ("write", "restore", "read") and outcome == self.server.active_stage:
+                cookies = self.headers.get("Cookie", "").split("; ")
+                if f"mcqa={marker}" not in cookies:
+                    outcome = "persistent-cookie-header"
+                elif windows_chromium and f"mcqa-session={marker}" not in cookies:
+                    outcome = "session-cookie-header"
+            reports.put((marker, outcome, self.headers.get("User-Agent", "")))
+
         def do_GET(self):
             path = self.path.strip("/").split("/")
-            if len(path) == 3 and path[0] == "result":
-                marker, outcome = path[1:]
-                if outcome in ("write", "read") and outcome == self.server.active_stage:
-                    cookies = self.headers.get("Cookie", "").split("; ")
-                    if f"mcqa={marker}" not in cookies:
-                        outcome = "persistent-cookie-header"
-                    elif windows_chromium and f"mcqa-session={marker}" not in cookies:
-                        outcome = "session-cookie-header"
-                reports.put((marker, outcome, self.headers.get("User-Agent", "")))
+            if len(path) == 3 and path[0] == "result" and path[1] in ids:
+                self.report(*path[1:])
                 self.send_response(204)
                 self.end_headers()
                 return
-            if len(path) != 2 or path[0] not in ids or path[1] not in ("prepare", "write", "read"):
+            if len(path) != 2 or path[0] not in ids or path[1] not in stages:
                 self.send_error(404)
                 return
             marker, step = path
@@ -161,15 +185,20 @@ def verify_profile_windows(executable, root, engine, installed=None):
                 self.send_response(204)
                 self.end_headers()
                 return
-            if step == "prepare":
+            if step in ("prepare", "restore", "choice"):
+                # Restoration must send the cookies on the navigation itself,
+                # even if Chromium defers scripts in a background window.
+                self.report(marker, step)
+                page = f"<!doctype html><title>mcBrowser {marker}</title>".encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(page)))
                 self.end_headers()
-                self.wfile.write(f"""<!doctype html><script>fetch('/result/{marker}/prepare');</script>""".encode())
+                self.wfile.write(page)
                 return
             # The fixture contains synthetic markers only. Both profiles share an origin.
-            html = f"""<!doctype html><meta charset="utf-8"><title>mcBrowser profile check</title>
+            html = f"""<!doctype html><meta charset="utf-8"><title>mcBrowser {marker}</title>
             <script>
             const marker = '{marker}';
             const readCookie = () => document.cookie.split('; ').find(x => x.startsWith('mcqa='));
@@ -200,6 +229,9 @@ def verify_profile_windows(executable, root, engine, installed=None):
               }};
               tx.oncomplete = () => {{
                 db.result.close();
+                // Give this tab a URL the desktop never passes on the command line.
+                if (writing && {json.dumps(windows_chromium)} && !failures.length)
+                  history.pushState(null, '', '/' + marker + '/restore');
                 report(failures.join('+') || '{step}');
               }};
               tx.onabort = () => report('indexeddb-abort');
@@ -216,13 +248,15 @@ def verify_profile_windows(executable, root, engine, installed=None):
 
     # Send the same native quit request as mcBrowser's Stop action. SIGTERM can
     # abandon pending Firefox localStorage writes on macOS.
-    mac_quit = root / "quit-firefox"
-    if sys.platform == "darwin":
-        swift = root / "quit-firefox.swift"
-        swift.write_text("import AppKit\nfor arg in CommandLine.arguments.dropFirst() {\n"
-                         "  if let id = Int32(arg), let app = NSRunningApplication(processIdentifier: id) { _ = app.terminate() }\n}\n")
-        subprocess.run(["swiftc", "-module-cache-path", str(root / "swift-cache"), str(swift), "-o", str(mac_quit)],
-                       check=True, timeout=100)
+    mac_quit = root / "quit-browser"
+    if sys.platform == "darwin" and not mac_quit.exists():
+        source = root / "quit-browser.m"
+        source.write_text("#import <AppKit/AppKit.h>\nint main(int argc, char **argv) {\n"
+                          "  for (int i = 1; i < argc; ++i)\n"
+                          "    [[NSRunningApplication runningApplicationWithProcessIdentifier:atoi(argv[i])] terminate];\n"
+                          "  return 0;\n}\n")
+        subprocess.run(["clang", "-framework", "AppKit", f"-fmodules-cache-path={root / 'clang-cache'}",
+                        source, "-o", mac_quit], check=True, timeout=100)
 
     def close_windows():
         pids = []
@@ -241,8 +275,13 @@ def verify_profile_windows(executable, root, engine, installed=None):
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), TestSite) as server:
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever, daemon=True).start()
+        origin = f"http://127.0.0.1:{server.server_port}"
         try:
-            stages = ("prepare", "write", "read") if windows_chromium else ("write", "read")
+            stages = ("write", "read")
+            if windows_chromium:
+                # Only externally installed Chrome needs the one-time user opt-in.
+                stages = (("prepare", "write", "restore", "read") if installed else
+                          ("write", "restore", "read", "choice"))
             for stage in stages:
                 server.active_stage = stage
                 for ident in ids:
@@ -251,7 +290,7 @@ def verify_profile_windows(executable, root, engine, installed=None):
                     (directory / "metadata.json").write_text(json.dumps({
                         "id": ident, "name": "Browser test " + ident[:8],
                         "browser": engine, "version": "stable",
-                        "start_urls": [f"http://127.0.0.1:{server.server_port}/{ident}/{stage}"],
+                        "start_urls": [] if stage == "restore" else [f"{origin}/{ident}/{stage}"],
                     }))
                 (settings / "reopen_profiles.json").write_text(json.dumps({"profile_ids": ids}))
                 app = start_desktop(executable, root)
@@ -282,6 +321,12 @@ def verify_profile_windows(executable, root, engine, installed=None):
                         time.sleep(0.25)
                     if not (browser_dir / binary).is_file():
                         raise RuntimeError(f"The selected {engine} executable is missing")
+                    if stage == "restore":
+                        for ident, item in zip(ids, launched):
+                            subprocess.run(["powershell", "-NoProfile", "-Command",
+                                f"if ((Get-Process -Id {int(item['process_id'])}).MainWindowTitle "
+                                f"-notlike '*mcBrowser {ident}*') {{ throw 'Wrong restored tab' }}"],
+                                check=True, timeout=15)
                     if installed and stage == "write":
                         for ident in ids:
                             pid = json.loads((profiles / ident / "metadata.json").read_bytes())["process_id"]
@@ -316,8 +361,10 @@ def verify_profile_windows(executable, root, engine, installed=None):
                         time.sleep(0.25)
                     for ident in ids:
                         profile = profiles / ident / "profile"
-                        if not (profile / history).is_file():
-                            raise RuntimeError("Browser history is missing from its own profile")
+                        if stage != "prepare":
+                            verify_history(profile / history, firefox, origin, ident, stage)
+                            if windows_chromium:
+                                check_startup_option(profile, 5 if stage == "choice" and ident == ids[0] else 1)
                 finally:
                     close_windows()
                     app.terminate()
@@ -326,12 +373,17 @@ def verify_profile_windows(executable, root, engine, installed=None):
                     except subprocess.TimeoutExpired:
                         app.kill()
                         app.wait()
+                server.active_stage = None
                 if stage == "prepare":
                     for ident in ids:
-                        enable_test_session_restore(browser_dir / binary, profiles / ident / "profile")
+                        select_test_startup_option(browser_dir / binary, profiles / ident / "profile", 1)
+                if stage == "read" and "choice" in stages:
+                    # The next launch must respect an existing profile's explicit New Tab choice.
+                    select_test_startup_option(browser_dir / binary, profiles / ids[0] / "profile", 5)
         finally:
             server.shutdown()
-    print(f"Verified two {engine} profiles isolated and persisted cookies, localStorage and IndexedDB across restarts.", flush=True)
+    restored = ", restored tabs and HttpOnly sessions" if windows_chromium else ""
+    print(f"Verified two {engine} profiles persisted isolated history, cookies, localStorage and IndexedDB{restored} across restarts.", flush=True)
 
 
 def start_and_check(executable, scratch):

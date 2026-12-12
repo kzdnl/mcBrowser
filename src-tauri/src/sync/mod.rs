@@ -13,6 +13,7 @@ pub mod preflight;
 pub mod restore_points;
 pub mod scheduler;
 pub mod settings_history;
+pub(crate) mod snapshots;
 pub mod subscription;
 pub mod types;
 

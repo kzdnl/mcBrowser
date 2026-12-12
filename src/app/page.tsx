@@ -1796,14 +1796,20 @@ export default function Home() {
       // acknowledged, so a box they ticked seconds ago is not shown again.
       let localChecks: PreLaunchChecks | null = null;
       let ackedExtensionKeys: string[] = [];
-      if (profile.browser === "wayfern") {
+      if (
+        profile.browser === "wayfern" ||
+        (!profile.proxy_id && !profile.vpn_id)
+      ) {
         try {
           // One-shot migration of the old per-profile "don't warn again" flag,
           // so a user who already dismissed this profile isn't hard-blocked by
           // the new gate. Granted against the profile's current exit, which is
           // the mismatch they were looking at when they dismissed it.
           const legacySkipKey = `consistency-warn-skip-${profile.id}`;
-          if (localStorage.getItem(legacySkipKey) === "1") {
+          if (
+            profile.browser === "wayfern" &&
+            localStorage.getItem(legacySkipKey) === "1"
+          ) {
             await invoke("ack_launch_gate", {
               profileId: profile.id,
               ackFingerprint: true,

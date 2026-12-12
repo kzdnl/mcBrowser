@@ -29,7 +29,7 @@ const QUEUE: usize = 1024;
 
 /// Every key prefix the desktop reacts to. Filtering happens after the one
 /// LIST per scope, so a prefix here costs no extra S3 call.
-const BASE_PREFIXES: [&str; 9] = [
+const BASE_PREFIXES: [&str; 10] = [
   "profiles/",
   "proxies/",
   "groups/",
@@ -38,6 +38,7 @@ const BASE_PREFIXES: [&str; 9] = [
   "extension_groups/",
   "statuses/",
   "templates/",
+  "network_subscriptions/",
   "tombstones/",
 ];
 

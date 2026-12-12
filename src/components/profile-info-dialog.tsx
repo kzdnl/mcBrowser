@@ -1051,6 +1051,8 @@ function ProfileInfoLayout({
   // being broken or the plan lacking the feature. Keep them listed and explain.
   const isEphemeral = profile.ephemeral === true;
   const isWayfernProfile = profile.browser === "wayfern";
+  const launchAfterCopy =
+    !isRunning && !isLaunching && !isStopping && canToggleRun && onToggleRun;
   const showSessionSettings =
     getCurrentOS() === "windows" &&
     !isEphemeral &&
@@ -1361,12 +1363,21 @@ function ProfileInfoLayout({
                       <p className="text-xs text-muted-foreground">
                         {t("profileInfo.sessionSettings.description")}
                       </p>
+                      {launchAfterCopy && (
+                        <code className="select-text text-xs">
+                          chrome://settings/onStartup
+                        </code>
+                      )}
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
                         className="-ml-2 mt-1"
-                        aria-label={`${t("common.aria.copy")} chrome://settings/onStartup`}
+                        aria-label={
+                          launchAfterCopy
+                            ? t("profileInfo.sessionSettings.copyAndLaunch")
+                            : `${t("common.aria.copy")} chrome://settings/onStartup`
+                        }
                         onClick={async () => {
                           try {
                             await navigator.clipboard.writeText(
@@ -1375,13 +1386,19 @@ function ProfileInfoLayout({
                             showSuccessToast(t("toasts.success.copied"));
                           } catch {
                             showErrorToast(t("toasts.error.copyFailed"));
+                            return;
                           }
+                          if (launchAfterCopy) await launchAfterCopy();
                         }}
                       >
                         <LuCopy className="size-3.5" />
-                        <span className="font-mono text-xs">
-                          chrome://settings/onStartup
-                        </span>
+                        {launchAfterCopy ? (
+                          t("profileInfo.sessionSettings.copyAndLaunch")
+                        ) : (
+                          <span className="font-mono text-xs">
+                            chrome://settings/onStartup
+                          </span>
+                        )}
                       </Button>
                     </div>
                   </div>
@@ -1525,7 +1542,9 @@ function ProfileInfoLayout({
                   profile={profile}
                   storedProxies={storedProxies}
                   vpnConfigs={vpnConfigs}
-                  isDisabled={isDisabled}
+                  isDisabled={
+                    isDisabled || isRunning || isLaunching || isStopping
+                  }
                   t={t}
                 />
                 <LineListEditor
@@ -1536,7 +1555,9 @@ function ProfileInfoLayout({
                   title={t("profileInfo.network.bypassRulesTitle")}
                   description={t("profileInfo.network.bypassRulesDescription")}
                   placeholder={t("profileInfo.network.rulePlaceholder")}
-                  isDisabled={isDisabled}
+                  isDisabled={
+                    isDisabled || isRunning || isLaunching || isStopping
+                  }
                   onSave={async (rules) =>
                     (
                       await invoke<BrowserProfile>(
@@ -2004,9 +2025,87 @@ function SyncSectionInline({
         </div>
       )}
       {syncMode !== "Disabled" && (
-        <RestorePoints profileId={profile.id} isDisabled={isDisabled} />
+        <RestorePoints
+          key={profile.id}
+          profileId={profile.id}
+          isDisabled={isDisabled}
+        />
       )}
       {error && <p className="text-xs text-destructive-text">{error}</p>}
+    </div>
+  );
+}
+
+interface ProfileRouteCheck {
+  proxy_id: string | null;
+  vpn_id: string | null;
+  ip: string | null;
+  country: string | null;
+  latency_ms: number;
+  timestamp: number;
+  error: string | null;
+}
+
+function ProfileRouteReceipt({
+  profileId,
+  proxyId,
+  vpnId,
+}: {
+  profileId: string;
+  proxyId: string | null;
+  vpnId: string | null;
+}) {
+  const { t } = useTranslation();
+  const [check, setCheck] = React.useState<ProfileRouteCheck | null>(null);
+  React.useEffect(() => {
+    let active = true;
+    const load = () => {
+      invoke<ProfileRouteCheck | null>("profile_route_check", {
+        profileId,
+      }).then(
+        (result) => {
+          if (active) setCheck(result);
+        },
+        () => {
+          if (active) setCheck(null);
+        },
+      );
+    };
+    const stop = listen<string>("profile-route-checked", ({ payload }) => {
+      if (payload === profileId) load();
+    });
+    load();
+    return () => {
+      active = false;
+      void stop.then((unlisten) => unlisten());
+    };
+  }, [profileId]);
+  if (!check || check.proxy_id !== proxyId || check.vpn_id !== vpnId)
+    return null;
+  return (
+    <div
+      role="status"
+      className="grid gap-1 rounded-lg bg-muted/50 p-3 text-xs"
+    >
+      {check.error ? (
+        <p className="text-destructive-text">
+          {translateBackendError(t, check.error)}
+        </p>
+      ) : (
+        <p className="font-medium tabular-nums">
+          {t("proxyCheck.tooltipIp", { ip: check.ip })}
+          {check.country ? ` · ${check.country}` : ""}
+        </p>
+      )}
+      <p className="text-muted-foreground">
+        {t(
+          check.error
+            ? "proxyCheck.tooltipFailed"
+            : "proxyCheck.tooltipChecked",
+          { time: new Date(check.timestamp * 1000).toLocaleString() },
+        )}{" "}
+        · {t("proxyCheck.latencyValue", { ms: check.latency_ms })}
+      </p>
     </div>
   );
 }
@@ -2101,7 +2200,7 @@ function NetworkSectionInline({
       // Clearing the proxy implicitly clears any VPN binding too on the
       // backend, but we mirror it locally for an immediate visual.
       setProxyId(nextId);
-      if (nextId !== null) setVpnId(null);
+      setVpnId(null);
       flash();
     } catch (e) {
       setError(translateBackendError(t as never, e));
@@ -2120,7 +2219,7 @@ function NetworkSectionInline({
         vpnId: nextId,
       });
       setVpnId(nextId);
-      if (nextId !== null) setProxyId(null);
+      setProxyId(null);
       flash();
     } catch (e) {
       setError(translateBackendError(t as never, e));
@@ -2139,6 +2238,14 @@ function NetworkSectionInline({
       <p className="text-xs text-muted-foreground">
         {t("profileInfo.sectionDesc.network")}
       </p>
+      {profile.browser !== "wayfern" && (proxyId || vpnId) && (
+        <ProfileRouteReceipt
+          key={profile.id}
+          profileId={profile.id}
+          proxyId={proxyId}
+          vpnId={vpnId}
+        />
+      )}
 
       <div className="flex items-center gap-2">
         <span className="w-12 shrink-0 text-xs font-medium text-muted-foreground">
@@ -2161,6 +2268,11 @@ function NetworkSectionInline({
             <SelectItem value="__none__">
               {t("profileInfo.values.none")}
             </SelectItem>
+            {proxyId && !storedProxies.some((item) => item.id === proxyId) && (
+              <SelectItem value={proxyId} disabled>
+                {t("backendErrors.proxyNotFound")}
+              </SelectItem>
+            )}
             {storedProxies.map((p) => (
               <SelectItem key={p.id} value={p.id}>
                 {p.name}
@@ -2176,7 +2288,7 @@ function NetworkSectionInline({
             className="h-8 shrink-0 gap-1.5 px-2.5 text-xs"
             data-slot="profile-proxy-rotate"
             title={t("proxies.rotation.actionTooltip")}
-            disabled={isSaving}
+            disabled={isDisabled || isSaving}
             onClick={() => void rotateProxyIps([rotatableProxy], t as never)}
           >
             <LuRefreshCcwDot className="size-3.5" />
@@ -2206,6 +2318,11 @@ function NetworkSectionInline({
             <SelectItem value="__none__">
               {t("profileInfo.values.none")}
             </SelectItem>
+            {vpnId && !vpnConfigs.some((item) => item.id === vpnId) && (
+              <SelectItem value={vpnId} disabled>
+                {t("backendErrors.vpnNotFound")}
+              </SelectItem>
+            )}
             {vpnConfigs.map((v) => (
               <SelectItem key={v.id} value={v.id}>
                 {v.name}

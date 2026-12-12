@@ -224,7 +224,7 @@ fn extension_warning_disabled() -> bool {
 /// Identity used for consent and acknowledgement when the browser will connect
 /// directly. Distinct from any proxy identity, so accepting a direct-exit
 /// mismatch never disarms the gate for a proxied one.
-const DIRECT_EXIT_IDENTITY: &str = "direct";
+pub(crate) const DIRECT_EXIT_IDENTITY: &str = "direct";
 
 /// Gate a launch that will connect directly despite the profile declaring a
 /// route. Measures the exit the browser will really use.
@@ -461,6 +461,21 @@ fn load_profile(profile_id: &str) -> Result<BrowserProfile, String> {
 #[tauri::command]
 pub async fn get_profile_pre_launch_checks(profile_id: String) -> Result<PreLaunchChecks, String> {
   let profile = load_profile(&profile_id)?;
+
+  if crate::native_browser::supports(&profile.browser) {
+    let missing = route_missing(&profile);
+    return Ok(PreLaunchChecks {
+      vpn_extensions: Vec::new(),
+      scan_state: "scanned".into(),
+      consistency: ConsistencyResult::skip(),
+      exit_probe_pending: false,
+      exit_unverified: Vec::new(),
+      exit_measurement_unreliable: false,
+      consent_token: missing.then(|| mint_consent(&profile, DIRECT_EXIT_IDENTITY)),
+      route_unreachable: None,
+      route_missing: missing,
+    });
+  }
 
   // The setting suppresses the extension report entirely, which is safe
   // precisely because nothing enforcing depends on it: the scan feeds the

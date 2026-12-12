@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use sysinfo::{Pid, ProcessRefreshKind, RefreshKind, UpdateKind};
 use url::Url;
 
-static METADATA_WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub(super) static METADATA_WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn atomic_write(path: &Path, data: &[u8]) -> std::io::Result<()> {
   let _serialized = METADATA_WRITES.lock().unwrap_or_else(|e| e.into_inner());
@@ -39,7 +39,10 @@ fn atomic_write_locked(path: &Path, data: &[u8]) -> std::io::Result<()> {
 /// reads it. A file an older version wrote lacks every field added since, so
 /// its raw JSON never equals the profile it parses to, and a raw compare
 /// reports a change on every call.
-fn holds_profile(content: &str, expected: &BrowserProfile) -> Result<bool, serde_json::Error> {
+pub(super) fn holds_profile(
+  content: &str,
+  expected: &BrowserProfile,
+) -> Result<bool, serde_json::Error> {
   let stored: BrowserProfile = serde_json::from_str(content)?;
   Ok(serde_json::to_value(&stored)? == serde_json::to_value(expected)?)
 }
@@ -106,7 +109,7 @@ fn cache_metadata(path: &Path, stamp: FileStamp, profile: Option<BrowserProfile>
     .insert(path.to_path_buf(), CachedMetadata { stamp, profile });
 }
 
-fn forget_metadata(path: &Path) {
+pub(super) fn forget_metadata(path: &Path) {
   METADATA_CACHE
     .lock()
     .unwrap_or_else(|e| e.into_inner())
@@ -709,12 +712,12 @@ impl ProfileManager {
     let profile_uuid_dir = profiles_dir.join(profile.id.to_string());
     let profile_file = profile_uuid_dir.join("metadata.json");
 
-    // Ensure the UUID directory exists
-    create_dir_all(&profile_uuid_dir)?;
-
     let previous_tags = load_metadata(&profile_file).map(|p| p.tags);
     let json = serde_json::to_string_pretty(profile)?;
-    atomic_write(&profile_file, json.as_bytes())?;
+    // A concurrent generation swap must never observe an empty live directory.
+    let _serialized = METADATA_WRITES.lock().unwrap_or_else(|e| e.into_inner());
+    create_dir_all(&profile_uuid_dir)?;
+    atomic_write_locked(&profile_file, json.as_bytes())?;
 
     Ok(previous_tags.unwrap_or_default() != profile.tags)
   }
@@ -1970,6 +1973,9 @@ impl ProfileManager {
         format!("Invalid profile ID: {profile_id}").into()
       },
     )?;
+    let _launch = crate::browser_runner::try_lock_profile_launch(&profile_uuid.to_string())
+      .await
+      .ok_or_else(|| crate::backend_error("PROFILE_RUNNING"))?;
     let mut profile = self
       .lookup_profile(&profile_uuid)
       .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> {
@@ -1978,9 +1984,11 @@ impl ProfileManager {
       .ok_or_else(|| -> Box<dyn std::error::Error + Send + Sync> {
         format!("Profile with ID '{profile_id}' not found").into()
       })?;
-
-    // Remember old proxy_id for cleanup (not used yet, but may be needed for cleanup)
-    let _old_proxy_id = profile.proxy_id.clone();
+    if crate::native_browser::supports(&profile.browser)
+      && crate::native_browser::running(&profile).is_some()
+    {
+      return Err(crate::backend_error("PROFILE_RUNNING").into());
+    }
 
     // Update proxy settings and clear VPN (mutual exclusion)
     profile.proxy_id = proxy_id.clone();
@@ -2038,6 +2046,9 @@ impl ProfileManager {
         format!("Invalid profile ID: {profile_id}").into()
       },
     )?;
+    let _launch = crate::browser_runner::try_lock_profile_launch(&profile_uuid.to_string())
+      .await
+      .ok_or_else(|| crate::backend_error("PROFILE_RUNNING"))?;
     let mut profile = self
       .lookup_profile(&profile_uuid)
       .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> {
@@ -2046,6 +2057,11 @@ impl ProfileManager {
       .ok_or_else(|| -> Box<dyn std::error::Error + Send + Sync> {
         format!("Profile with ID '{profile_id}' not found").into()
       })?;
+    if crate::native_browser::supports(&profile.browser)
+      && crate::native_browser::running(&profile).is_some()
+    {
+      return Err(crate::backend_error("PROFILE_RUNNING").into());
+    }
 
     // Update VPN and clear proxy (mutual exclusion)
     profile.vpn_id = vpn_id.clone();

@@ -52,6 +52,146 @@ impl KeychainInitialization {
   }
 }
 
+// A single Chromium runtime serves several user-data directories. Windows
+// copies its template over Default/Preferences. Do not let the next new
+// profile replace that template until Chromium has consumed it.
+#[cfg(any(windows, test))]
+pub(super) struct FirstRun {
+  _guard: tokio::sync::MutexGuard<'static, ()>,
+  marker: PathBuf,
+}
+
+#[cfg(any(windows, test))]
+impl FirstRun {
+  pub(super) async fn begin(
+    engine: ChromiumBrowser,
+    profile: &crate::profile::BrowserProfile,
+    data: &Path,
+    runtime: &Path,
+    routed: bool,
+  ) -> std::io::Result<Option<Self>> {
+    if engine != ChromiumBrowser::Chromium
+      || profile.ephemeral
+      || profile.temporary
+      || profile.clear_on_close
+      || profile.last_launch.is_some()
+      || std::fs::read_dir(data)?.next().transpose()?.is_some()
+    {
+      return Ok(None);
+    }
+    static START: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let guard = START.lock().await;
+    let path = runtime.join("initial_preferences");
+    const DIRECT: &[u8] = br#"{"session":{"restore_on_startup":1}}"#;
+    const ROUTED: &[u8] = br#"{"session":{"restore_on_startup":1},"webrtc":{"ip_handling_policy":"disable_non_proxied_udp"}}"#;
+    let defaults = if routed { ROUTED } else { DIRECT };
+    match std::fs::read(&path) {
+      Ok(existing) if existing == defaults => {}
+      Ok(existing) if existing != DIRECT && existing != ROUTED => return Ok(None),
+      Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+      _ => crate::profile::encryption::atomic_write(&path, defaults)?,
+    }
+    Ok(Some(Self {
+      _guard: guard,
+      marker: data.join("First Run"),
+    }))
+  }
+
+  pub(super) async fn wait(&self) -> std::io::Result<()> {
+    use std::time::Duration;
+    tokio::time::timeout(Duration::from_secs(15), async {
+      while !self.marker.try_exists()? {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+      }
+      Ok(())
+    })
+    .await
+    .map_err(|_| {
+      std::io::Error::new(
+        std::io::ErrorKind::TimedOut,
+        "Chromium did not finish initializing this profile",
+      )
+    })?
+  }
+}
+
+#[tokio::test]
+async fn startup_preferences_only_initialize_empty_persistent_bundled_profiles() {
+  let runtime = tempfile::tempdir().unwrap();
+  let dir = tempfile::tempdir().unwrap();
+  let mut profile = crate::profile::BrowserProfile::default();
+  let engine = ChromiumBrowser::Chromium;
+  let data = dir.path();
+  let runtime = runtime.path();
+  let template = runtime.join("initial_preferences");
+  assert!(
+    FirstRun::begin(ChromiumBrowser::Chrome, &profile, data, runtime, false)
+      .await
+      .unwrap()
+      .is_none()
+  );
+  profile.ephemeral = true;
+  assert!(FirstRun::begin(engine, &profile, data, runtime, false)
+    .await
+    .unwrap()
+    .is_none());
+  profile.ephemeral = false;
+  assert!(!template.exists());
+  std::fs::write(&template, b"{}").unwrap();
+  assert!(FirstRun::begin(engine, &profile, data, runtime, false)
+    .await
+    .unwrap()
+    .is_none());
+  assert_eq!(std::fs::read(&template).unwrap(), b"{}");
+  std::fs::remove_file(&template).unwrap();
+  std::fs::create_dir(data.join("Default")).unwrap();
+  assert!(FirstRun::begin(engine, &profile, data, runtime, false)
+    .await
+    .unwrap()
+    .is_none());
+  std::fs::remove_dir(data.join("Default")).unwrap();
+  profile.last_launch = Some(1);
+  assert!(FirstRun::begin(engine, &profile, data, runtime, false)
+    .await
+    .unwrap()
+    .is_none());
+}
+
+#[tokio::test]
+async fn fresh_profiles_cannot_swap_templates_while_chromium_is_initializing() {
+  let runtime = tempfile::tempdir().unwrap();
+  let routed = tempfile::tempdir().unwrap();
+  let direct = tempfile::tempdir().unwrap();
+  let profile = crate::profile::BrowserProfile::default();
+  let template = runtime.path().join("initial_preferences");
+  let read =
+    || serde_json::from_slice::<serde_json::Value>(&std::fs::read(&template).unwrap()).unwrap();
+  let engine = ChromiumBrowser::Chromium;
+  let first = FirstRun::begin(engine, &profile, routed.path(), runtime.path(), true)
+    .await
+    .unwrap()
+    .unwrap();
+  assert_eq!(read()["session"]["restore_on_startup"], 1);
+  assert!(read().get("proxy").is_none());
+  let second = FirstRun::begin(engine, &profile, direct.path(), runtime.path(), false);
+  tokio::pin!(second);
+  assert!(
+    tokio::time::timeout(std::time::Duration::from_millis(50), &mut second)
+      .await
+      .is_err()
+  );
+  assert_eq!(
+    read()["webrtc"]["ip_handling_policy"],
+    "disable_non_proxied_udp"
+  );
+  std::fs::write(routed.path().join("First Run"), b"").unwrap();
+  first.wait().await.unwrap();
+  drop(first);
+  let _second = second.await.unwrap().unwrap();
+  assert_eq!(read()["session"]["restore_on_startup"], 1);
+  assert!(read().get("webrtc").is_none());
+}
+
 #[cfg(windows)]
 async fn grant_sandbox_read_access(runtime: &Path) -> Result<(), super::Error> {
   let system_root = std::env::var_os("SystemRoot").ok_or("Cannot find the Windows system tools")?;

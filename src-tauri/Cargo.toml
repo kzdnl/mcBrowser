@@ -1,6 +1,6 @@
 [package]
 name = "mcbrowser"
-version = "0.38.1"
+version = "0.38.2"
 description = "Desktop browser profile manager"
 edition = "2021"
 default-run = "mcbrowser"

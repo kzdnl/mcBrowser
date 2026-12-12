@@ -617,6 +617,26 @@
     "profilesToDelete": "Các hồ sơ sẽ bị xóa:"
   },
   "proxies": {
+    "subscriptions": {
+      "title": "Gói kết nối",
+      "help": "Dán URL HTTPS của gói kết nối, danh sách máy chủ hoặc Base64. Hỗ trợ liên kết mở của Happ và INCY. Gói kết nối được cập nhật mỗi 6 giờ. Sau khi lưu, hãy chọn máy chủ trong cài đặt hồ sơ.",
+      "source": "URL hoặc danh sách",
+      "servers": "Máy chủ",
+      "noMatch": "Không có kết quả",
+      "more": "Hiện thêm",
+      "empty": "Chưa lưu gói kết nối hoặc danh sách nào.",
+      "format": "Định dạng không được hỗ trợ. Dùng một liên kết máy chủ dạng văn bản trên mỗi dòng.",
+      "line": "Dòng {{line}}. {{reason}}",
+      "size": "Danh sách có kích thước tối đa 2 MiB.",
+      "https": "Kiểm tra URL HTTPS của gói kết nối.",
+      "network": "Không thể tải danh sách. Hãy kiểm tra URL và kết nối. Dữ liệu đã lưu không thay đổi.",
+      "name": "Nhập tên ngắn không chứa liên kết.",
+      "duplicate": "Tên hoặc URL này đang được sử dụng.",
+      "stale": "Danh sách đã thay đổi hoặc bản xem trước hết hạn. Hãy xem trước lại.",
+      "vault": "Không thể đọc hoặc lưu gói kết nối được mã hóa. Hãy kiểm tra bộ nhớ.",
+      "inUse": "Trước tiên hãy đổi kết nối của hồ sơ đang dùng gói này.",
+      "remove": "Xóa danh sách và tất cả máy chủ trong đó?"
+    },
     "title": "Proxy",
     "management": {
       "description": "Quản lý cấu hình proxy và VPN để tái sử dụng giữa các hồ sơ",
@@ -1604,6 +1624,7 @@
   },
   "profileInfo": {
     "sessionSettings": {
+      "copyAndLaunch": "Sao chép địa chỉ và mở hồ sơ",
       "title": "Duy trì đăng nhập trên trang web",
       "description": "Mở địa chỉ này trong cửa sổ trình duyệt của hồ sơ rồi chọn “Tiếp tục từ nơi bạn đã dừng lại” để duy trì đăng nhập sau khi đóng."
     },
@@ -5182,6 +5203,7 @@
     "someGroups_other": "{{count}} nhóm"
   },
   "restorePoints": {
+    "revisionsHint": "Bản sao mã hóa gồm cài đặt hồ sơ và dữ liệu trình duyệt. Đóng hồ sơ trước khi khôi phục.",
     "title": "Điểm khôi phục",
     "hint": "Các bản sao dữ liệu của hồ sơ này trên máy chủ đồng bộ: mỗi ngày một bản sau khi có thay đổi, và những bản bạn tạo. Giữ 3 bản mới nhất của mỗi loại.",
     "create": "Tạo",
@@ -5193,6 +5215,8 @@
     "restoreTitle": "Khôi phục hồ sơ này?",
     "restoreDescription": "Dữ liệu hồ sơ sẽ trở về bản sao lúc {{when}}. Dữ liệu hiện tại được giữ trước thành một điểm khôi phục mới.",
     "kind": {
+      "revision": "Bản chụp",
+      "conflict": "Xung đột",
       "auto": "Hằng ngày",
       "manual": "Thủ công"
     }
@@ -5295,6 +5319,7 @@
     "withheld": "Không ghi lại khi bạn đang điều khiển hồ sơ: {{count}}"
   },
   "syncHealth": {
+    "bothKept": "Đã lưu cả hai phiên bản của “{{name}}”. Hãy chọn một điểm khôi phục trong hồ sơ.",
     "idle": "Đồng bộ đã cập nhật",
     "syncing": "Đang đồng bộ",
     "offline": "Đồng bộ đang ngoại tuyến. Thay đổi sẽ được đồng bộ khi có kết nối lại.",

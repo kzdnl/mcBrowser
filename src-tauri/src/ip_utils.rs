@@ -42,7 +42,33 @@ const OVERALL_DEADLINE: std::time::Duration = std::time::Duration::from_secs(30)
 
 /// Fetch public IP address, optionally through a proxy.
 pub async fn fetch_public_ip(proxy: Option<&str>) -> Result<String, IpError> {
-  let client_builder = reqwest::Client::builder().timeout(REQUEST_TIMEOUT);
+  fetch_for_endpoints(proxy, &ENDPOINTS, &IPV6_ENDPOINTS).await
+}
+
+/// A profile may explicitly bypass some hosts. The receipt must always
+/// describe the assigned route, even when a bypass matches an echo service.
+pub(crate) async fn fetch_routed_ip(proxy: &str, bypass: &[String]) -> Result<String, IpError> {
+  let matcher = crate::bypass_rules::BypassMatcher::new(bypass);
+  let routed = |url: &&str| {
+    url::Url::parse(url).ok().is_some_and(|url| {
+      url
+        .host_str()
+        .is_some_and(|host| !matcher.should_bypass(host))
+    })
+  };
+  let ipv4: Vec<_> = ENDPOINTS.into_iter().filter(routed).collect();
+  let ipv6: Vec<_> = IPV6_ENDPOINTS.into_iter().filter(routed).collect();
+  fetch_for_endpoints(Some(proxy), &ipv4, &ipv6).await
+}
+
+async fn fetch_for_endpoints(
+  proxy: Option<&str>,
+  ipv4: &[&str],
+  ipv6: &[&str],
+) -> Result<String, IpError> {
+  let client_builder = reqwest::Client::builder()
+    .timeout(REQUEST_TIMEOUT)
+    .redirect(reqwest::redirect::Policy::none());
   let client = if let Some(proxy_url) = proxy {
     let proxy = reqwest::Proxy::all(proxy_url)
       .map_err(|e| IpError::Network(format!("Invalid proxy: {}", e)))?;
@@ -61,8 +87,8 @@ pub async fn fetch_public_ip(proxy: Option<&str>) -> Result<String, IpError> {
   // The first IPv4 endpoint keeps its whole attempt, so an exit with both
   // families reports IPv4.
   prefer_first(
-    ask_in_order(&client, &ENDPOINTS, deadline),
-    ask_in_order(&client, &IPV6_ENDPOINTS, deadline),
+    ask_in_order(&client, ipv4, deadline),
+    ask_in_order(&client, ipv6, deadline),
     REQUEST_TIMEOUT,
   )
   .await

@@ -1,5 +1,6 @@
 pub mod activity;
 pub mod clear_on_close;
+pub(crate) mod download;
 pub mod encryption;
 pub mod manager;
 pub mod origin;

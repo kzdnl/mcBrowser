@@ -57,10 +57,10 @@ struct Manifest {
 fn failed() -> String {
   crate::backend_error("CLOUD_REQUEST_FAILED")
 }
-fn base_url() -> String {
+pub(super) fn base_url() -> String {
   format!("{CLOUD_API_URL}/api/archives")
 }
-fn root(id: Uuid) -> String {
+pub(super) fn root(id: Uuid) -> String {
   format!("{}/profiles/{id}", base_url())
 }
 fn base_path(id: Uuid) -> std::path::PathBuf {
@@ -82,7 +82,7 @@ fn remember(id: Uuid, revision: Uuid) -> Result<(), String> {
   crate::profile::encryption::atomic_write(&path, revision.to_string().as_bytes())
     .map_err(|_| failed())
 }
-async fn api<T: DeserializeOwned>(
+pub(super) async fn api<T: DeserializeOwned>(
   method: Method,
   url: String,
   body: Option<Value>,
@@ -91,7 +91,7 @@ async fn api<T: DeserializeOwned>(
     .await
     .map_err(|e| e.to_error_json())
 }
-async fn check_account() -> Result<(), String> {
+pub(super) async fn check_account() -> Result<(), String> {
   if !super::account_vault::own_account().await {
     return Err(crate::backend_error("CLOUD_NOT_SIGNED_IN"));
   }
@@ -101,6 +101,9 @@ async fn check_account() -> Result<(), String> {
   Ok(())
 }
 fn key(id: Uuid) -> Result<[u8; 32], String> {
+  archive_key(id, "settings")
+}
+pub(super) fn archive_key(id: Uuid, purpose: &str) -> Result<[u8; 32], String> {
   use base64::{engine::general_purpose::STANDARD, Engine};
   use ring::hmac;
   let local = super::encryption::load_e2e_password()?.ok_or_else(failed)?;
@@ -110,11 +113,11 @@ fn key(id: Uuid) -> Result<[u8; 32], String> {
   }
   let tag = hmac::sign(
     &hmac::Key::new(hmac::HMAC_SHA256, &raw),
-    format!("mcBrowser settings v1/{id}").as_bytes(),
+    format!("mcBrowser {purpose} v1/{id}").as_bytes(),
   );
   tag.as_ref().try_into().map_err(|_| failed())
 }
-fn digest(data: &[u8]) -> String {
+pub(super) fn digest(data: &[u8]) -> String {
   use sha2::{Digest, Sha256};
   Sha256::digest(data)
     .iter()
@@ -131,7 +134,7 @@ fn profile(id: Uuid) -> Result<BrowserProfile, String> {
   }
   Ok(profile)
 }
-async fn chunk(hash: &str, upload: Option<Vec<u8>>) -> Result<Vec<u8>, String> {
+pub(super) async fn chunk(hash: &str, upload: Option<Vec<u8>>) -> Result<Vec<u8>, String> {
   if hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
     return Err(failed());
   }
@@ -143,18 +146,28 @@ async fn chunk(hash: &str, upload: Option<Vec<u8>>) -> Result<Vec<u8>, String> {
       } else {
         client.get(&url)
       };
-      request.bearer_auth(token)
+      // A 4 MiB block can take longer than the ordinary JSON request timeout.
+      request
+        .timeout(std::time::Duration::from_secs(90))
+        .bearer_auth(token)
     })
     .await
     .map_err(|_| failed())?;
   if !response.status().is_success() {
     return Err(failed());
   }
-  let data = response.bytes().await.map_err(|_| failed())?;
+  let mut response = response;
+  let mut data = Vec::new();
+  while let Some(bytes) = response.chunk().await.map_err(|_| failed())? {
+    if data.len() + bytes.len() > 4 * 1024 * 1024 + 28 {
+      return Err(failed());
+    }
+    data.extend_from_slice(&bytes);
+  }
   if upload.is_none() && digest(&data) != hash {
     return Err(failed());
   }
-  Ok(data.to_vec())
+  Ok(data)
 }
 
 #[tauri::command]

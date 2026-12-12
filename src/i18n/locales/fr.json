@@ -618,6 +618,26 @@
     "profilesToDelete": "Profils à supprimer :"
   },
   "proxies": {
+    "subscriptions": {
+      "title": "Abonnements",
+      "help": "Collez une URL HTTPS d’abonnement, une liste de serveurs ou du Base64. Les liens ouverts Happ et INCY sont pris en charge. Actualisation toutes les 6 heures. Après enregistrement, choisissez un serveur dans les réglages du profil.",
+      "source": "URL ou liste",
+      "servers": "Serveurs",
+      "noMatch": "Aucun résultat",
+      "more": "Afficher plus",
+      "empty": "Aucun abonnement ni liste enregistré.",
+      "format": "Format non pris en charge. Utilisez un lien de serveur en clair par ligne.",
+      "line": "Ligne {{line}}. {{reason}}",
+      "size": "La liste est limitée à 2 Mio.",
+      "https": "Vérifiez l’URL HTTPS de l’abonnement.",
+      "network": "Impossible de récupérer la liste. Vérifiez l’URL et la connexion. Les données enregistrées sont intactes.",
+      "name": "Saisissez un nom court sans lien.",
+      "duplicate": "Le nom ou l’URL est déjà utilisé.",
+      "stale": "La liste a changé ou l’aperçu a expiré. Relancez l’aperçu.",
+      "vault": "Impossible de lire ou d’enregistrer les abonnements chiffrés. Vérifiez le stockage.",
+      "inUse": "Changez d’abord la connexion des profils qui utilisent cet abonnement.",
+      "remove": "Supprimer la liste et tous ses serveurs ?"
+    },
     "title": "Proxies",
     "management": {
       "description": "Gérez vos configurations de proxys et VPN pour les réutiliser sur les profils",
@@ -1615,6 +1635,7 @@
   },
   "profileInfo": {
     "sessionSettings": {
+      "copyAndLaunch": "Copier l’adresse et lancer le profil",
       "title": "Conserver les connexions aux sites",
       "description": "Ouvrez cette adresse dans la fenêtre du navigateur du profil et sélectionnez « Reprendre là où vous en étiez » pour rester connecté après la fermeture."
     },
@@ -5238,6 +5259,7 @@
     "someGroups_other": "{{count}} groupes"
   },
   "restorePoints": {
+    "revisionsHint": "Les copies chiffrées incluent les paramètres du profil et les données du navigateur. Fermez le profil avant la restauration.",
     "title": "Points de restauration",
     "hint": "Copies des données de ce profil sur le serveur de synchronisation : une par jour après un changement, et celles que vous créez. Les 3 plus récentes de chaque type sont gardées.",
     "create": "Créer",
@@ -5249,6 +5271,8 @@
     "restoreTitle": "Restaurer ce profil ?",
     "restoreDescription": "Les données du profil reviennent à la copie du {{when}}. Les données actuelles sont d’abord gardées comme nouveau point de restauration.",
     "kind": {
+      "revision": "Instantané",
+      "conflict": "Conflit",
       "auto": "Quotidien",
       "manual": "Manuel"
     }
@@ -5351,6 +5375,7 @@
     "withheld": "Non enregistrées pendant que vous contrôliez le profil : {{count}}"
   },
   "syncHealth": {
+    "bothKept": "Les deux versions de « {{name}} » sont conservées. Choisissez un point de restauration du profil.",
     "idle": "La synchronisation est à jour",
     "syncing": "Synchronisation en cours",
     "offline": "La synchronisation est hors ligne. Les modifications seront synchronisées au retour de la connexion.",

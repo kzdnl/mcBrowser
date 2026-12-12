@@ -93,7 +93,7 @@ pub(crate) fn profile_sync_lock(profile_id: &str) -> Arc<TokioMutex<()>> {
 static SYNC_CANCEL_FLAGS: std::sync::LazyLock<StdMutex<HashMap<String, Arc<AtomicBool>>>> =
   std::sync::LazyLock::new(|| StdMutex::new(HashMap::new()));
 
-fn register_sync_cancel(profile_id: &str) -> Arc<AtomicBool> {
+pub(super) fn register_sync_cancel(profile_id: &str) -> Arc<AtomicBool> {
   let mut map = SYNC_CANCEL_FLAGS.lock().unwrap();
   let flag = Arc::new(AtomicBool::new(false));
   map.insert(profile_id.to_string(), flag.clone());
@@ -113,7 +113,7 @@ pub fn request_sync_cancel(profile_id: &str) -> bool {
   }
 }
 
-struct SyncCancelGuard(String);
+pub(super) struct SyncCancelGuard(pub(super) String);
 impl Drop for SyncCancelGuard {
   fn drop(&mut self) {
     clear_sync_cancel(&self.0);
@@ -386,73 +386,63 @@ fn tombstone_outranks_local(exists: bool, written_at: Option<u64>, local_updated
 /// uncommitted data (e.g. cookies, login data). Since WAL files are
 /// excluded from sync, we must checkpoint them into the main database
 /// files before generating the manifest to avoid data loss.
-fn checkpoint_sqlite_wal_files(profile_dir: &Path) {
-  fn find_wal_files(dir: &Path, wal_files: &mut Vec<PathBuf>) {
-    let Ok(entries) = fs::read_dir(dir) else {
-      return;
-    };
-    for entry in entries.flatten() {
-      let path = entry.path();
-      let Ok(metadata) = fs::symlink_metadata(&path) else {
-        continue;
-      };
-      if super::manifest::linked(&metadata) {
-        continue;
-      }
-      if metadata.is_dir() {
-        find_wal_files(&path, wal_files);
-      } else if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
-        if name.ends_with("-wal") {
-          wal_files.push(path);
-        }
-      }
-    }
+pub(super) fn checkpoint_sqlite_wal_files(profile_dir: &Path) -> SyncResult<()> {
+  let io = |e: std::io::Error| SyncError::IoError(e.to_string());
+  let root = match fs::symlink_metadata(profile_dir) {
+    Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+    result => result.map_err(io)?,
+  };
+  if !root.is_dir() || super::manifest::linked(&root) {
+    return Err(SyncError::InvalidData("Invalid profile directory".into()));
   }
-
-  let mut wal_files = Vec::new();
-  if !fs::symlink_metadata(profile_dir).is_ok_and(|m| m.is_dir() && !super::manifest::linked(&m)) {
-    return;
-  }
-  find_wal_files(profile_dir, &mut wal_files);
-
-  for wal_path in &wal_files {
-    // Only checkpoint non-empty WAL files
-    let is_non_empty = fs::metadata(wal_path).map(|m| m.len() > 0).unwrap_or(false);
-    if !is_non_empty {
+  for entry in fs::read_dir(profile_dir).map_err(io)? {
+    let path = entry.map_err(io)?.path();
+    let meta = fs::symlink_metadata(&path).map_err(io)?;
+    if super::manifest::linked(&meta) {
       continue;
     }
-
-    // Derive the main database path by stripping the "-wal" suffix
-    let db_path_str = wal_path.to_string_lossy();
-    let db_path = PathBuf::from(db_path_str.strip_suffix("-wal").unwrap());
-
+    if meta.is_dir() {
+      if !path
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .contains(".mcbrowser-backup-")
+      {
+        checkpoint_sqlite_wal_files(&path)?;
+      }
+      continue;
+    }
+    let Some(db) = path
+      .file_name()
+      .and_then(|n| n.to_str())
+      .and_then(|name| name.strip_suffix("-wal"))
+    else {
+      continue;
+    };
+    if !meta.is_file() || meta.len() == 0 {
+      continue;
+    }
+    let db_path = path.with_file_name(db);
     if !fs::symlink_metadata(&db_path).is_ok_and(|m| m.is_file() && !super::manifest::linked(&m)) {
       continue;
     }
-
-    match rusqlite::Connection::open(&db_path) {
-      Ok(conn) => match conn.pragma_update(None, "wal_checkpoint", "TRUNCATE") {
-        Ok(_) => {
-          log::debug!(
-            "WAL checkpointed db={}",
-            db_path.file_name().unwrap_or_default().to_string_lossy()
-          );
-        }
-        Err(e) => {
-          log::warn!(
-            "WAL checkpoint failed db={} err=\"{e}\"",
-            db_path.file_name().unwrap_or_default().to_string_lossy()
-          );
-        }
-      },
-      Err(e) => {
-        log::warn!(
-          "WAL checkpoint failed: DB not opened db={} err=\"{e}\"",
-          db_path.file_name().unwrap_or_default().to_string_lossy()
-        );
-      }
+    let failure = || {
+      SyncError::IoError(
+        "Cannot checkpoint the browser database. Close the profile and retry.".into(),
+      )
+    };
+    let conn =
+      rusqlite::Connection::open_with_flags(db_path, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)
+        .map_err(|_| failure())?;
+    // A successful statement can still report a busy reader in the first column.
+    let busy: i64 = conn
+      .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| row.get(0))
+      .map_err(|_| failure())?;
+    if busy != 0 || fs::metadata(&path).map_err(io)?.len() != 0 {
+      return Err(failure());
     }
   }
+  Ok(())
 }
 
 /// A downloaded file in the resume state: its path and the content it was
@@ -515,7 +505,7 @@ impl SyncResumeState {
 }
 
 /// Tracks live sync progress and emits throttled events to the frontend
-struct SyncProgressTracker {
+pub(super) struct SyncProgressTracker {
   profile_id: String,
   profile_name: String,
   phase: String,
@@ -529,7 +519,7 @@ struct SyncProgressTracker {
 }
 
 impl SyncProgressTracker {
-  fn new(
+  pub(super) fn new(
     profile_id: String,
     profile_name: String,
     phase: &str,
@@ -550,7 +540,7 @@ impl SyncProgressTracker {
     }
   }
 
-  fn record_success(&self, bytes: u64) {
+  pub(super) fn record_success(&self, bytes: u64) {
     self.completed_files.fetch_add(1, Ordering::Relaxed);
     self.completed_bytes.fetch_add(bytes, Ordering::Relaxed);
     self.maybe_emit();
@@ -573,7 +563,7 @@ impl SyncProgressTracker {
     self.emit_progress();
   }
 
-  fn emit_final(&self) {
+  pub(super) fn emit_final(&self) {
     self.emit_progress();
   }
 
@@ -684,7 +674,7 @@ fn note_synced(profile_id: &str, profile_dir: &Path, manifest: &SyncManifest) {
 /// the stored copy. The files can take minutes, and an edit saved meanwhile is
 /// newer than `synced`: it keeps the stored copy as it is, and its own queued
 /// sync uploads it.
-fn mark_profile_synced(synced: &BrowserProfile) -> SyncResult<BrowserProfile> {
+pub(super) fn mark_profile_synced(synced: &BrowserProfile) -> SyncResult<BrowserProfile> {
   let stored = ProfileManager::instance()
     .update_stored(&synced.id, |stored| {
       if stored.updated_at != synced.updated_at {
@@ -1053,6 +1043,16 @@ impl SyncEngine {
       .ok_or_else(|| SyncError::InvalidData(format!("Profile {profile_id} not found")))?;
     let profile = &current_profile;
 
+    if profile.ephemeral || profile.temporary || !profile.is_sync_enabled() {
+      return Ok(ProfileSyncOutcome::Skipped("profile sync disabled"));
+    }
+    let versioned = self.client.requires_e2ee() && profile.created_by_id.is_none();
+    if versioned
+      && profile.is_cross_os()
+      && super::snapshots::refresh_catalog_entry(profile).await?
+    {
+      return Ok(ProfileSyncOutcome::Skipped("cross-OS profile"));
+    }
     if !syncs_browser_files(profile) {
       log::debug!(
         "Profile sync: cross-OS, metadata only profile={}",
@@ -1104,6 +1104,50 @@ impl SyncEngine {
       return Ok(ProfileSyncOutcome::Skipped("profile is locked elsewhere"));
     }
 
+    if versioned {
+      if self.read_only || pending_session.is_some() {
+        return Err(SyncError::InvalidData("Unsupported profile owner".into()));
+      }
+      super::snapshots::sync(self, app_handle, profile).await?;
+      // A downloaded revision can change every assignment or move the profile to trash.
+      let Some(profile) = ProfileManager::instance()
+        .lookup_profile(&profile.id)
+        .map_err(|e| SyncError::IoError(e.to_string()))?
+      else {
+        return Ok(ProfileSyncOutcome::Skipped("profile deleted"));
+      };
+      if !profile.is_encrypted_sync() || profile.created_by_id.is_some() {
+        return Ok(ProfileSyncOutcome::Skipped("profile sync disabled"));
+      }
+      if [&profile.proxy_id, &profile.group_id, &profile.vpn_id]
+        .into_iter()
+        .flatten()
+        .any(|id| !crate::app_dirs::is_plain_path_part(id))
+      {
+        return Err(SyncError::InvalidData("Invalid profile assignment".into()));
+      }
+      if let Some(proxy_id) = &profile.proxy_id {
+        if let Some(id) = crate::network_subscriptions::subscription_id(proxy_id) {
+          self
+            .sync_config::<crate::network_subscriptions::Subscription>(id)
+            .await?;
+        } else {
+          self.sync_proxy(proxy_id, Some(app_handle)).await?;
+        }
+      }
+      if let Some(group_id) = &profile.group_id {
+        self.sync_group(group_id, Some(app_handle)).await?;
+      }
+      if let Some(vpn_id) = &profile.vpn_id {
+        self.sync_vpn(vpn_id, Some(app_handle)).await?;
+      }
+      let _ = events::emit(
+        "profile-sync-status",
+        serde_json::json!({"profile_id":profile_id,"status":"synced"}),
+      );
+      return Ok(ProfileSyncOutcome::Completed);
+    }
+
     let reconciled_profile = self.reconcile_profile_metadata(profile).await?;
     let profile = &reconciled_profile;
 
@@ -1151,7 +1195,7 @@ impl SyncEngine {
       tokio::task::spawn_blocking(move || {
         // Checkpoint any SQLite WAL files to ensure all data is in the main DB
         // before we generate the manifest (WAL files are excluded from sync)
-        checkpoint_sqlite_wal_files(&profile_dir);
+        checkpoint_sqlite_wal_files(&profile_dir)?;
 
         #[cfg(target_os = "windows")]
         match crate::profile_import::keyring::write_key_file_from_local_state(
@@ -1597,7 +1641,7 @@ impl SyncEngine {
     Ok(())
   }
 
-  async fn download_profile_metadata(&self, key: &str) -> SyncResult<BrowserProfile> {
+  pub(super) async fn download_profile_metadata(&self, key: &str) -> SyncResult<BrowserProfile> {
     let stat = self.client.stat(key).await?;
     if !stat.exists {
       return Err(SyncError::InvalidData(
@@ -2019,7 +2063,7 @@ impl SyncEngine {
   }
 
   #[allow(clippy::too_many_arguments)]
-  async fn download_profile_files(
+  pub(super) async fn download_profile_files(
     &self,
     _app_handle: &tauri::AppHandle,
     profile_id: &str,
@@ -2594,6 +2638,11 @@ impl SyncEngine {
     if self.skips_remote_write(&format!("profile={profile_id}")) {
       return Ok(());
     }
+    if self.client.requires_e2ee() {
+      let id = uuid::Uuid::parse_str(profile_id)
+        .map_err(|_| SyncError::InvalidData("Invalid profile id".into()))?;
+      super::snapshots::remove(id).await?;
+    }
     let prefix = format!("profiles/{}/", profile_id);
     let tombstone_key = format!("tombstones/profiles/{}.json", profile_id);
 
@@ -2632,6 +2681,9 @@ impl SyncEngine {
   /// A failed check counts as no: a skipped erase is retried by the next
   /// reconcile, and an erase cannot be undone.
   pub async fn profile_tombstone_exists(&self, profile: &BrowserProfile) -> bool {
+    if self.client.requires_e2ee() {
+      return matches!(super::snapshots::catalog().await, Ok(rows) if rows.iter().any(|r| r.profile==profile.id && r.deleted));
+    }
     for key in Self::profile_tombstone_keys(profile).await {
       match self.client.stat(&key).await {
         Ok(stat) if stat.exists => {
@@ -2651,6 +2703,9 @@ impl SyncEngine {
   async fn delete_profile_tombstones(&self, profile: &BrowserProfile) -> SyncResult<()> {
     if self.skips_remote_write(&format!("tombstone profile={}", profile.id)) {
       return Ok(());
+    }
+    if self.client.requires_e2ee() {
+      super::snapshots::reenable(profile.id).await?;
     }
     for key in Self::profile_tombstone_keys(profile).await {
       self.client.delete(&key, None).await?;
@@ -3320,12 +3375,14 @@ impl SyncEngine {
     let started = Instant::now();
     let profile_manager = ProfileManager::instance();
     let profiles_dir = profile_manager.get_profiles_dir();
-    let profile_dir = profiles_dir.join(profile_id);
 
     // Check if profile exists locally
     let profile_uuid = uuid::Uuid::parse_str(profile_id)
       .map_err(|_| SyncError::InvalidData(format!("Invalid profile ID format: {}", profile_id)))?;
 
+    let _guard = profile_sync_lock(&profile_uuid.to_string())
+      .lock_owned()
+      .await;
     let profiles = profile_manager
       .list_profiles()
       .map_err(|e| SyncError::IoError(format!("Failed to list profiles: {e}")))?;
@@ -3383,16 +3440,13 @@ impl SyncEngine {
       ));
     }
 
+    profile.process_id = None;
+    let stage = crate::profile::download::stage(&profiles_dir)
+      .map_err(|e| SyncError::IoError(e.to_string()))?;
+    let profile_dir = stage.path().to_path_buf();
     // A profile bound to another OS: save metadata only, skip manifest + file
     // downloads. A Wayfern profile from any OS downloads in full below.
     if !syncs_browser_files(&profile) {
-      fs::create_dir_all(&profile_dir).map_err(|e| {
-        SyncError::IoError(format!(
-          "Failed to create profile directory {}: {e}",
-          profile_dir.display()
-        ))
-      })?;
-
       if profile.sync_mode == SyncMode::Disabled {
         profile.sync_mode = SyncMode::Regular;
       }
@@ -3403,10 +3457,9 @@ impl SyncEngine {
           .as_secs(),
       );
 
-      profile_manager
-        .save_profile(&profile)
-        .map_err(|e| SyncError::IoError(format!("Failed to save cross-OS profile: {e}")))?;
       crate::profile::origin::record_in(&profile_dir, crate::profile::origin::Origin::SyncedDown);
+      crate::profile::download::install(&profiles_dir, stage, None, &profile)
+        .map_err(|e| SyncError::IoError(e.to_string()))?;
 
       let _ = events::emit("profiles-changed", ());
       let _ = events::emit(
@@ -3456,13 +3509,11 @@ impl SyncEngine {
       ));
     };
 
-    // Ensure profile directory exists
-    fs::create_dir_all(&profile_dir).map_err(|e| {
-      SyncError::IoError(format!(
-        "Failed to create profile directory {}: {e}",
-        profile_dir.display()
-      ))
-    })?;
+    if manifest.profile_id != profile_id {
+      return Err(SyncError::InvalidData(
+        "Manifest belongs to another profile".into(),
+      ));
+    }
 
     // Download all files from manifest
     let total_size: u64 = manifest.files.iter().map(|f| f.size).sum();
@@ -3511,10 +3562,11 @@ impl SyncEngine {
         .as_secs(),
     );
 
-    profile_manager
-      .save_profile(&profile)
-      .map_err(|e| SyncError::IoError(format!("Failed to save downloaded profile: {e}")))?;
     crate::profile::origin::record_in(&profile_dir, crate::profile::origin::Origin::SyncedDown);
+    super::manifest::save_synced(&profile_dir, &manifest)
+      .map_err(|e| SyncError::IoError(e.to_string()))?;
+    crate::profile::download::install(&profiles_dir, stage, None, &profile)
+      .map_err(|e| SyncError::IoError(e.to_string()))?;
 
     let _ = events::emit("profiles-changed", ());
     let _ = events::emit(
@@ -3540,10 +3592,16 @@ impl SyncEngine {
     &self,
     app_handle: &tauri::AppHandle,
   ) -> SyncResult<Vec<String>> {
+    let revisions = if self.client.requires_e2ee() {
+      super::snapshots::catalog().await?
+    } else {
+      vec![]
+    };
+    let versioned: HashSet<_> = revisions.iter().map(|r| r.profile.to_string()).collect();
     // List all personal profiles from S3 (paginated)
     let all_objects = self.client.list_all("profiles/").await?;
 
-    let mut downloaded: Vec<String> = Vec::new();
+    let mut downloaded = super::snapshots::discover(&revisions).await?;
 
     // Extract unique profile IDs with their key prefix
     let mut profiles_to_check: HashMap<String, String> = HashMap::new();
@@ -3576,6 +3634,12 @@ impl SyncEngine {
     // another device since, and wins, as a newer edit does everywhere else.
     for pending in super::pending_deletes::list() {
       let profile_id = pending.profile_id;
+      if versioned.contains(&profile_id) {
+        if self.delete_profile(&profile_id).await.is_ok() {
+          super::pending_deletes::forget(&profile_id);
+        }
+        continue;
+      }
       let Some(key_prefix) = profiles_to_check.remove(&profile_id) else {
         log::info!("Owed cloud delete dropped: already gone profile={profile_id}");
         super::pending_deletes::forget(&profile_id);
@@ -3607,6 +3671,9 @@ impl SyncEngine {
     // re-downloading it here is what surfaced the "Browsing keeps re-syncing"
     // bug after a delete.
     for (profile_id, key_prefix) in &profiles_to_check {
+      if versioned.contains(profile_id) {
+        continue;
+      }
       let personal_tombstone = format!("tombstones/profiles/{}.json", profile_id);
       let has_personal_tombstone = matches!(
         self.client.stat(&personal_tombstone).await,
@@ -3664,6 +3731,11 @@ impl SyncEngine {
       );
     } else {
       log::debug!("Missing profile check done remote={remote_count} downloaded=0");
+    }
+
+    if self.client.requires_e2ee() {
+      // Only a reconcile under the profile lock can apply a versioned deletion.
+      return Ok(downloaded);
     }
 
     // Delete local synced profiles that have a remote tombstone (deleted on another device)
@@ -3964,6 +4036,10 @@ pub fn is_group_used_by_synced_profile(group_id: &str) -> bool {
 
 /// Enable sync for proxy if not already enabled
 pub async fn enable_proxy_sync_if_needed(proxy_id: &str) -> Result<(), String> {
+  if crate::network_subscriptions::subscription_id(proxy_id).is_some() {
+    // The entire sealed subscription syncs as one config entity.
+    return Ok(());
+  }
   let proxy_manager = &crate::proxy_manager::PROXY_MANAGER;
   let proxies = proxy_manager.get_stored_proxies();
   let proxy = proxies
@@ -5744,7 +5820,7 @@ mod tests {
     assert!(wal_size > 0, "WAL file should be non-empty");
 
     // Run checkpoint
-    checkpoint_sqlite_wal_files(temp_dir.path());
+    checkpoint_sqlite_wal_files(temp_dir.path()).unwrap();
 
     // After checkpoint, WAL should be truncated (empty)
     let wal_size_after = fs::metadata(&wal_path).map(|m| m.len()).unwrap_or(0);
@@ -5764,6 +5840,28 @@ mod tests {
   }
 
   #[test]
+  fn checkpoint_refuses_an_active_reader_instead_of_uploading_stale_cookies() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("Cookies");
+    let writer = rusqlite::Connection::open(&path).unwrap();
+    writer
+      .execute_batch("PRAGMA journal_mode=WAL;CREATE TABLE test(value TEXT);")
+      .unwrap();
+    let reader = rusqlite::Connection::open(&path).unwrap();
+    reader.execute_batch("BEGIN; SELECT * FROM test;").unwrap();
+    writer
+      .execute_batch("INSERT INTO test VALUES ('updated');")
+      .unwrap();
+    assert!(checkpoint_sqlite_wal_files(root.path()).is_err());
+    drop(reader);
+    checkpoint_sqlite_wal_files(root.path()).unwrap();
+    assert_eq!(
+      fs::metadata(root.path().join("Cookies-wal")).unwrap().len(),
+      0
+    );
+  }
+
+  #[test]
   fn test_checkpoint_handles_missing_db() {
     let temp_dir = tempfile::TempDir::new().unwrap();
 
@@ -5772,7 +5870,7 @@ mod tests {
     fs::write(&wal_path, b"fake wal data").unwrap();
 
     // Should not panic
-    checkpoint_sqlite_wal_files(temp_dir.path());
+    checkpoint_sqlite_wal_files(temp_dir.path()).unwrap();
   }
 
   #[test]
@@ -5794,7 +5892,7 @@ mod tests {
     fs::write(&wal_path, b"").unwrap();
 
     // Should skip empty WAL without error
-    checkpoint_sqlite_wal_files(temp_dir.path());
+    checkpoint_sqlite_wal_files(temp_dir.path()).unwrap();
   }
 
   #[test]
@@ -5829,7 +5927,7 @@ mod tests {
     assert!(wal_path.exists());
 
     // Checkpoint from the top-level directory
-    checkpoint_sqlite_wal_files(temp_dir.path());
+    checkpoint_sqlite_wal_files(temp_dir.path()).unwrap();
 
     // Verify data is in the main database
     let conn = rusqlite::Connection::open(&db_path).unwrap();

@@ -617,6 +617,26 @@
     "profilesToDelete": "Zu löschende Profile:"
   },
   "proxies": {
+    "subscriptions": {
+      "title": "Abonnements",
+      "help": "HTTPS-Abo-URL, Serverliste oder Base64 einfügen. Offene Happ- und INCY-Links werden unterstützt. Abos werden alle 6 Stunden aktualisiert. Nach dem Speichern einen Server in den Profileinstellungen auswählen.",
+      "source": "URL oder Liste",
+      "servers": "Server",
+      "noMatch": "Keine Treffer",
+      "more": "Mehr anzeigen",
+      "empty": "Noch keine Abos oder Listen gespeichert.",
+      "format": "Format nicht unterstützt. Pro Zeile einen unverschlüsselten Serverlink verwenden.",
+      "line": "Zeile {{line}}. {{reason}}",
+      "size": "Maximale Listengröße ist 2 MiB.",
+      "https": "HTTPS-Abo-URL prüfen.",
+      "network": "Liste konnte nicht geladen werden. URL und Verbindung prüfen. Gespeicherte Daten bleiben erhalten.",
+      "name": "Kurzen Namen ohne Links eingeben.",
+      "duplicate": "Name oder Abo-URL wird bereits verwendet.",
+      "stale": "Die Liste hat sich geändert oder die Vorschau ist abgelaufen. Vorschau erneut öffnen.",
+      "vault": "Verschlüsselte Abos konnten nicht gelesen oder gespeichert werden. Speicher prüfen.",
+      "inUse": "Zuerst die Verbindung der Profile ändern, die dieses Abo verwenden.",
+      "remove": "Liste und alle zugehörigen Server löschen?"
+    },
     "title": "Proxys",
     "management": {
       "description": "Verwalten Sie Ihre Proxy- und VPN-Konfigurationen zur Wiederverwendung in mehreren Profilen",
@@ -1604,6 +1624,7 @@
   },
   "profileInfo": {
     "sessionSettings": {
+      "copyAndLaunch": "Adresse kopieren und Profil starten",
       "title": "Angemeldet bleiben",
       "description": "Öffne diese Adresse im Browserfenster des Profils und wähle „Dort weitermachen, wo du aufgehört hast“. Das erhält die Anmeldungen beim Schließen."
     },
@@ -5182,6 +5203,7 @@
     "someGroups_other": "{{count}} Gruppen"
   },
   "restorePoints": {
+    "revisionsHint": "Die verschlüsselten Kopien enthalten Profileinstellungen und Browserdaten. Schließen Sie das Profil vor der Wiederherstellung.",
     "title": "Wiederherstellungspunkte",
     "hint": "Kopien der Profildaten auf dem Sync-Server: einer pro Tag nach einer Änderung und die, die du erstellst. Von jeder Art bleiben die neuesten 3.",
     "create": "Erstellen",
@@ -5193,6 +5215,8 @@
     "restoreTitle": "Dieses Profil wiederherstellen?",
     "restoreDescription": "Die Profildaten werden auf die Kopie vom {{when}} zurückgesetzt. Die aktuellen Daten werden vorher als neuer Wiederherstellungspunkt gesichert.",
     "kind": {
+      "revision": "Sicherung",
+      "conflict": "Konflikt",
       "auto": "Täglich",
       "manual": "Manuell"
     }
@@ -5295,6 +5319,7 @@
     "withheld": "Nicht aufgezeichnet, während du das Profil gesteuert hast: {{count}}"
   },
   "syncHealth": {
+    "bothKept": "Beide Versionen von „{{name}}“ wurden gespeichert. Wählen Sie einen Wiederherstellungspunkt im Profil.",
     "idle": "Synchronisierung ist aktuell",
     "syncing": "Wird synchronisiert",
     "offline": "Synchronisierung ist offline. Änderungen werden synchronisiert, sobald die Verbindung zurück ist.",

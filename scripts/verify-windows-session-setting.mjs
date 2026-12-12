@@ -2,6 +2,9 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 
+const option = process.argv[3] ?? "1";
+if (!["1", "5"].includes(option)) throw Error("Unknown startup option");
+
 let endpoint;
 const until = Date.now() + 12000;
 while (!endpoint && Date.now() < until) {
@@ -54,7 +57,7 @@ try {
           expression: `(() => {
           const browse = (root) => {
             for (const element of root.querySelectorAll("*")) {
-              if (element.getAttribute("name") === "1" &&
+              if (element.getAttribute("name") === "${option}" &&
                   ["cr-radio-button","controlled-radio-button"].includes(element.localName)) return element;
               if (element.shadowRoot) {
                 const child = browse(element.shadowRoot);
@@ -72,13 +75,12 @@ try {
       }),
     );
     if ((await evaluated).result?.result?.value === true) {
-      console.log("Selected the native restore-session setting");
+      console.log("Selected native startup option", option);
       await wait(1000);
       process.exitCode = 0;
       break;
     }
-    if (id === 29)
-      throw Error("The native restore-session radio option was absent");
+    if (id === 29) throw Error("The native startup option was absent");
     await wait(300);
   }
 } finally {

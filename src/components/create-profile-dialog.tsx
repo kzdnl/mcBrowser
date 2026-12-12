@@ -179,6 +179,9 @@ function ProfileEngineDialog(props: CreateProfileDialogProps) {
     ),
   );
   const [pages, setPages] = useState("");
+  const [route, setRoute] = useState("none");
+  const { storedProxies } = useProxyEvents();
+  const { vpnConfigs } = useVpnEvents();
   const [saving, setSaving] = useState(false);
   const [browserId, setBrowserId] = useState<DesktopBrowserId>("firefox");
   const [browsers, setBrowsers] = useState<DesktopBrowserChoice[]>([
@@ -208,6 +211,8 @@ function ProfileEngineDialog(props: CreateProfileDialogProps) {
       await props.onCreateProfile({
         name: name.trim(),
         browserStr: browserId,
+        proxyId: route.startsWith("proxy:") ? route.slice(6) : undefined,
+        vpnId: route.startsWith("vpn:") ? route.slice(4) : undefined,
         version: "stable",
         releaseType: "stable",
         startUrls: linesFromText(pages),
@@ -229,7 +234,7 @@ function ProfileEngineDialog(props: CreateProfileDialogProps) {
     >
       <DialogContent
         aria-describedby={undefined}
-        className="sm:max-w-md"
+        className="max-h-[90dvh] overflow-y-auto sm:max-w-md"
         dismissible={!saving}
       >
         <DialogHeader>
@@ -272,6 +277,31 @@ function ProfileEngineDialog(props: CreateProfileDialogProps) {
                         ? "createProfile.bundledBrowser"
                         : "createProfile.deviceBrowser",
                     )}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="regular-profile-network">
+              {t("profileInfo.fields.proxyVpn")}
+            </Label>
+            <Select value={route} onValueChange={setRoute}>
+              <SelectTrigger id="regular-profile-network" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">
+                  {t("profileInfo.values.none")}
+                </SelectItem>
+                {storedProxies.map(({ id, name }) => (
+                  <SelectItem key={`proxy:${id}`} value={`proxy:${id}`}>
+                    {t("profileInfo.network.proxyLabel", { name })}
+                  </SelectItem>
+                ))}
+                {vpnConfigs.map(({ id, name }) => (
+                  <SelectItem key={`vpn:${id}`} value={`vpn:${id}`}>
+                    {t("profileInfo.network.vpnLabel", { name })}
                   </SelectItem>
                 ))}
               </SelectContent>

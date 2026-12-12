@@ -3832,12 +3832,16 @@ export function ProfilesDataTable({
             ? (meta.vpnConfigs.find((v) => v.id === effectiveVpnId) ?? null)
             : null;
 
-          const hasAssignment = Boolean(effectiveProxy || effectiveVpn);
+          const hasAssignment = Boolean(effectiveProxyId || effectiveVpnId);
           const displayName = effectiveVpn
             ? effectiveVpn.name
             : effectiveProxy
               ? effectiveProxy.name
-              : meta.t("profiles.table.none");
+              : effectiveVpnId
+                ? meta.t("backendErrors.vpnNotFound")
+                : effectiveProxyId
+                  ? meta.t("backendErrors.proxyNotFound")
+                  : meta.t("profiles.table.none");
           const isSelectorOpen = meta.openProxySelectorFor === profile.id;
           const selectedId = effectiveVpnId ?? effectiveProxyId ?? null;
 

@@ -171,7 +171,8 @@ fn seal_with(file: &Path, magic: &[u8; 6], secret: &str, material: &[u8]) -> Res
   data.extend_from_slice(&ciphertext);
 
   forget(file);
-  let written = std::fs::write(file, data).map_err(|e| format!("Failed to write file: {e}"));
+  let written = crate::profile::encryption::atomic_write(file, &data)
+    .map_err(|e| format!("Failed to write file: {e}"));
   // File times can be too coarse to show two quick writes apart.
   forget(file);
   written?;

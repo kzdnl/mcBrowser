@@ -1015,6 +1015,9 @@ impl ProxyManager {
     proxy_id: &str,
     profile_id: &str,
   ) -> Option<ProxySettings> {
+    if crate::network_subscriptions::subscription_id(proxy_id).is_some() {
+      return crate::network_subscriptions::settings(proxy_id);
+    }
     let stored_proxies = self.stored_proxies.lock().unwrap();
     let proxy = stored_proxies.get(proxy_id)?;
     let mut settings = proxy.proxy_settings.clone();
@@ -1442,6 +1445,9 @@ impl ProxyManager {
 
   // Get proxy settings for a stored proxy ID
   pub fn get_proxy_settings_by_id(&self, proxy_id: &str) -> Option<ProxySettings> {
+    if crate::network_subscriptions::subscription_id(proxy_id).is_some() {
+      return crate::network_subscriptions::settings(proxy_id);
+    }
     let stored_proxies = self.stored_proxies.lock().unwrap();
     stored_proxies
       .get(proxy_id)
@@ -3195,7 +3201,7 @@ pub async fn check_route_before_launch(
 }
 
 /// A dial error as the code the app shows.
-fn route_failure_code(error: &str) -> &'static str {
+pub(crate) fn route_failure_code(error: &str) -> &'static str {
   let error = error.to_ascii_lowercase();
   if error.contains("402") {
     "PROXY_PAYMENT_REQUIRED"

@@ -618,6 +618,26 @@
     "profilesToDelete": "Perfiles a eliminar:"
   },
   "proxies": {
+    "subscriptions": {
+      "title": "Suscripciones",
+      "help": "Pega la URL HTTPS de la suscripción, la lista de servidores o Base64. Se admiten enlaces abiertos de Happ e INCY. Las suscripciones se actualizan cada 6 horas. Tras guardar, elige un servidor en los ajustes del perfil.",
+      "source": "URL o lista",
+      "servers": "Servidores",
+      "noMatch": "Sin resultados",
+      "more": "Ver más",
+      "empty": "Aún no hay suscripciones ni listas guardadas.",
+      "format": "Formato no compatible. Usa un enlace de servidor en texto plano por línea.",
+      "line": "Línea {{line}}. {{reason}}",
+      "size": "El tamaño máximo de la lista es de 2 MiB.",
+      "https": "Comprueba la URL HTTPS de la suscripción.",
+      "network": "No se pudo obtener la lista. Revisa la URL y la conexión. Los datos guardados no cambiaron.",
+      "name": "Escribe un nombre corto sin enlaces.",
+      "duplicate": "El nombre o la URL ya está en uso.",
+      "stale": "La lista ha cambiado o la vista previa ha caducado. Vuelve a abrir la vista previa.",
+      "vault": "No se pudieron leer o guardar las suscripciones cifradas. Revisa el almacenamiento.",
+      "inUse": "Cambia primero la conexión de los perfiles que usan esta suscripción.",
+      "remove": "¿Eliminar la lista y todos sus servidores?"
+    },
     "title": "Proxies",
     "management": {
       "description": "Administra tus configuraciones de proxy y VPN para reutilizarlas en los perfiles",
@@ -1615,6 +1635,7 @@
   },
   "profileInfo": {
     "sessionSettings": {
+      "copyAndLaunch": "Copiar dirección e iniciar perfil",
       "title": "Mantener las sesiones de los sitios",
       "description": "Abre esta dirección en la ventana del navegador del perfil y elige «Continuar donde lo dejaste» para conservar las sesiones al cerrarla."
     },
@@ -5238,6 +5259,7 @@
     "someGroups_other": "{{count}} grupos"
   },
   "restorePoints": {
+    "revisionsHint": "Las copias cifradas incluyen los ajustes y los datos del navegador. Cierra el perfil antes de restaurar.",
     "title": "Puntos de restauración",
     "hint": "Copias de los datos de este perfil en el servidor de sincronización: una al día tras un cambio, y las que crees. Se guardan las 3 más recientes de cada tipo.",
     "create": "Crear",
@@ -5249,6 +5271,8 @@
     "restoreTitle": "¿Restaurar este perfil?",
     "restoreDescription": "Los datos del perfil vuelven a la copia del {{when}}. Antes, los datos actuales se guardan como un nuevo punto de restauración.",
     "kind": {
+      "revision": "Copia",
+      "conflict": "Conflicto",
       "auto": "Diario",
       "manual": "Manual"
     }
@@ -5351,6 +5375,7 @@
     "withheld": "No registradas mientras controlabas el perfil: {{count}}"
   },
   "syncHealth": {
+    "bothKept": "Se guardaron ambas versiones de «{{name}}». Elige un punto de restauración del perfil.",
     "idle": "La sincronización está al día",
     "syncing": "Sincronizando",
     "offline": "La sincronización está sin conexión. Los cambios se sincronizarán cuando vuelva la conexión.",

@@ -206,6 +206,7 @@ mod ip_utils;
 mod launch_gate;
 mod launch_gate_prefs;
 mod native_browser;
+mod network_subscriptions;
 
 mod log_redaction;
 pub mod log_streak;
@@ -571,7 +572,9 @@ fn validate_vless_uri(uri: String) -> Result<ShareLinkSummary, String> {
 
 #[tauri::command]
 async fn get_stored_proxies() -> Result<Vec<crate::proxy_manager::StoredProxy>, String> {
-  Ok(crate::proxy_manager::PROXY_MANAGER.get_stored_proxies())
+  let mut proxies = crate::proxy_manager::PROXY_MANAGER.get_stored_proxies();
+  proxies.extend(network_subscriptions::proxies());
+  Ok(proxies)
 }
 
 #[tauri::command]
@@ -598,7 +601,9 @@ async fn check_proxy_validity(
   proxy_id: String,
   proxy_settings: Option<crate::browser::ProxySettings>,
 ) -> Result<crate::proxy_manager::ProxyCheckResult, String> {
-  let settings = if let Some(s) = proxy_settings {
+  let settings = if let Some(s) =
+    proxy_settings.filter(|_| network_subscriptions::subscription_id(&proxy_id).is_none())
+  {
     s
   } else {
     crate::proxy_manager::PROXY_MANAGER
@@ -2649,6 +2654,7 @@ pub fn run_with_builder(
       }
 
       app.manage(app_dirs::lock_data_dir(&app_dirs::data_dir())?);
+      profile::download::recover_at_startup(&app_dirs::profiles_dir())?;
       profile::store_transaction::recover_at_startup(&app_dirs::profiles_dir())?;
       ephemeral_dirs::recover_ephemeral_dirs();
 
@@ -3141,6 +3147,7 @@ pub fn run_with_builder(
         });
 
         tauri::async_runtime::spawn(app_auto_updater::run_periodic_checks());
+        tauri::async_runtime::spawn(network_subscriptions::run_periodic_checks());
 
         let app_handle_geoip = app.handle().clone();
         tauri::async_runtime::spawn(async move {
@@ -3569,6 +3576,7 @@ pub fn run_with_builder(
       proxy_rotation::rotate_proxy_ips,
       check_browser_status,
       native_browser::available_profile_browsers,
+      native_browser::network::profile_route_check,
       kill_browser_profile,
       browser_runner::get_profile_debug_endpoint,
       network_capture::start_network_capture,
@@ -3621,6 +3629,11 @@ pub fn run_with_builder(
       ensure_all_binaries_exist,
       ensure_active_browsers_downloaded,
       create_stored_proxy,
+      network_subscriptions::preview_network_subscription,
+      network_subscriptions::save_network_subscription,
+      network_subscriptions::list_network_subscriptions,
+      network_subscriptions::refresh_network_subscription,
+      network_subscriptions::delete_network_subscription,
       get_stored_proxies,
       update_stored_proxy,
       delete_stored_proxy,
@@ -3812,6 +3825,8 @@ pub fn run_with_builder(
       get_vpn_status,
       list_active_vpn_connections,
       // Cloud auth commands
+      sync::snapshots::cloud_browser_history,
+      sync::snapshots::cloud_restore_browser_revision,
       sync::settings_history::cloud_settings_history,
       sync::settings_history::cloud_save_settings_revision,
       sync::settings_history::cloud_restore_settings_revision,

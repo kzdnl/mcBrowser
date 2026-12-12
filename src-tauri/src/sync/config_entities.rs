@@ -1,5 +1,5 @@
 //! Small config entities that sync whole, with no per-item switch: profile
-//! statuses and profile templates.
+//! statuses, profile templates and network subscriptions.
 //!
 //! Each kind is one JSON file on this device and one object per entity in the
 //! cloud at `<folder>/<id>.json`. Conflicts resolve on `updated_at`, last write
@@ -7,12 +7,13 @@
 //! `tombstones/<folder>/<id>.json`, and a local copy older than its tombstone
 //! is removed rather than uploaded again.
 //!
-//! They sync whenever sync is set up: they hold no secrets, they are what
-//! profiles refer to by id, and a team shares them through the owner's space.
+//! Network subscriptions contain credentials. They require both local vault
+//! protection and the encrypted account sync transport.
 
 use super::engine::SyncEngine;
 use super::types::{SyncError, SyncResult};
 use crate::events;
+use crate::network_subscriptions::Subscription;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::marker::PhantomData;
@@ -22,16 +23,22 @@ use std::sync::Mutex;
 pub enum ConfigKind {
   Status,
   Template,
+  Subscription,
 }
 
 impl ConfigKind {
-  pub const ALL: [ConfigKind; 2] = [ConfigKind::Status, ConfigKind::Template];
+  pub const ALL: [ConfigKind; 3] = [
+    ConfigKind::Status,
+    ConfigKind::Template,
+    ConfigKind::Subscription,
+  ];
 
   /// The cloud key folder, also the tombstone folder.
   pub fn folder(self) -> &'static str {
     match self {
       ConfigKind::Status => "statuses",
       ConfigKind::Template => "templates",
+      ConfigKind::Subscription => "network_subscriptions",
     }
   }
 
@@ -40,6 +47,7 @@ impl ConfigKind {
     match self {
       ConfigKind::Status => "status",
       ConfigKind::Template => "template",
+      ConfigKind::Subscription => "network_subscription",
     }
   }
 
@@ -58,6 +66,7 @@ impl ConfigKind {
     match self {
       ConfigKind::Status => "profile-statuses-changed",
       ConfigKind::Template => "profile-templates-changed",
+      ConfigKind::Subscription => "stored-proxies-changed",
     }
   }
 }
@@ -68,6 +77,12 @@ pub trait ConfigEntity: Serialize + DeserializeOwned + Clone + Send + Sync + 'st
   /// Unix seconds of the last user edit.
   fn updated_at(&self) -> u64;
   fn store() -> &'static ConfigStore<Self>;
+  fn valid_update(&self, _previous: Option<&Self>) -> bool {
+    true
+  }
+  fn pending_delete(&self) -> bool {
+    false
+  }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -99,6 +114,17 @@ impl<T: ConfigEntity> ConfigStore<T> {
 
   fn read(&self) -> Result<Vec<T>, String> {
     let path = self.path();
+    if T::KIND == ConfigKind::Subscription {
+      if !path.try_exists().map_err(|_| "vault")? {
+        return Ok(Vec::new());
+      }
+      let data = crate::vault::open(&path, b"MCSUB\x01")
+        .map_err(|_| "vault")?
+        .ok_or("vault")?;
+      return serde_json::from_str::<StoreFile<T>>(&data)
+        .map(|file| file.items)
+        .map_err(|_| "vault".into());
+    }
     match std::fs::read_to_string(&path) {
       Ok(content) => serde_json::from_str::<StoreFile<T>>(&content)
         .map(|file| file.items)
@@ -110,6 +136,10 @@ impl<T: ConfigEntity> ConfigStore<T> {
 
   fn write(&self, items: Vec<T>) -> Result<(), String> {
     let path = self.path();
+    if T::KIND == ConfigKind::Subscription {
+      let data = serde_json::to_string(&StoreFile { items }).map_err(|_| "vault")?;
+      return crate::vault::seal(&path, b"MCSUB\x01", &data).map_err(|_| "vault".into());
+    }
     if let Some(parent) = path.parent() {
       std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
@@ -117,9 +147,13 @@ impl<T: ConfigEntity> ConfigStore<T> {
     crate::app_dirs::write_owner_only(&path, json.as_bytes()).map_err(|e| e.to_string())
   }
 
-  pub fn list(&self) -> Vec<T> {
+  pub(crate) fn try_list(&self) -> Result<Vec<T>, String> {
     let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-    self.read().unwrap_or_else(|e| {
+    self.read()
+  }
+
+  pub fn list(&self) -> Vec<T> {
+    self.try_list().unwrap_or_else(|e| {
       log::warn!("Config store read failed err=\"{e}\"");
       Vec::new()
     })
@@ -144,7 +178,11 @@ impl<T: ConfigEntity> ConfigStore<T> {
 
   fn put(&self, item: T) -> Result<(), String> {
     self.mutate(|items| {
-      match items.iter_mut().find(|existing| existing.id() == item.id()) {
+      let previous = items.iter_mut().find(|existing| existing.id() == item.id());
+      if !item.valid_update(previous.as_deref()) {
+        return Err("Invalid or outdated config".into());
+      }
+      match previous {
         Some(existing) => *existing = item,
         None => items.push(item),
       }
@@ -173,6 +211,10 @@ fn notify(kind: ConfigKind) {
 /// After a local create or edit: tell the UI, and queue the upload.
 pub fn changed_locally<T: ConfigEntity>(id: &str) {
   notify(T::KIND);
+  queue_upload::<T>(id);
+}
+
+pub(crate) fn queue_upload<T: ConfigEntity>(id: &str) {
   if !crate::sync::is_sync_configured() {
     return;
   }
@@ -209,6 +251,7 @@ pub fn all_local_ids() -> Vec<(ConfigKind, String)> {
   }
   let mut all = ids::<crate::profile_statuses::ProfileStatus>();
   all.extend(ids::<crate::profile_templates::ProfileTemplate>());
+  all.extend(ids::<Subscription>());
   all
 }
 
@@ -233,11 +276,13 @@ pub fn apply_remote_delete(kind: ConfigKind, id: &str) {
   match kind {
     ConfigKind::Status => remove::<crate::profile_statuses::ProfileStatus>(id),
     ConfigKind::Template => remove::<crate::profile_templates::ProfileTemplate>(id),
+    ConfigKind::Subscription => remove::<Subscription>(id),
   }
 }
 
 pub async fn sync_one(engine: &SyncEngine, kind: ConfigKind, id: &str) -> SyncResult<()> {
   match kind {
+    ConfigKind::Subscription => engine.sync_config::<Subscription>(id).await,
     ConfigKind::Status => {
       engine
         .sync_config::<crate::profile_statuses::ProfileStatus>(id)
@@ -257,16 +302,38 @@ pub async fn fetch_missing(engine: &SyncEngine) -> SyncResult<()> {
     .await?;
   engine
     .fetch_missing_configs::<crate::profile_templates::ProfileTemplate>()
-    .await
+    .await?;
+  engine.fetch_missing_configs::<Subscription>().await
 }
 
 impl SyncEngine {
+  fn allows_config(&self, kind: ConfigKind) -> bool {
+    kind != ConfigKind::Subscription
+      || (self.client.requires_e2ee() && super::account_vault::unlocked())
+  }
+
   pub async fn sync_config<T: ConfigEntity>(&self, id: &str) -> SyncResult<()> {
     let kind = T::KIND;
+    if !self.allows_config(kind) {
+      return Ok(());
+    }
     let local = T::store().get(id);
+    if local.as_ref().is_some_and(T::pending_delete) {
+      if self.delete_config(kind, id).await? {
+        T::store().remove(id).map_err(SyncError::InvalidData)?;
+      }
+      return Ok(());
+    }
     let local_updated_at = local.as_ref().map_or(0, T::updated_at);
+    // Automatic checks can advance a subscription's timestamp while offline.
+    // They never override an explicit delete. Re-imports get a fresh UUID.
+    let delete_cutoff = if kind == ConfigKind::Subscription {
+      0
+    } else {
+      local_updated_at
+    };
     if self
-      .tombstone_blocks(kind.folder(), id, local_updated_at)
+      .tombstone_blocks(kind.folder(), id, delete_cutoff)
       .await?
     {
       // Deleted elsewhere after the last edit here. Uploading it again would
@@ -313,7 +380,7 @@ impl SyncEngine {
     let data = super::encryption::maybe_unseal_after_download(&raw, self.client.requires_e2ee())
       .map_err(|e| SyncError::InvalidData(format!("Failed to unseal {remote_key}: {e}")))?;
     let item: T = serde_json::from_slice(&data)
-      .map_err(|e| SyncError::SerializationError(format!("Failed to parse {remote_key}: {e}")))?;
+      .map_err(|_| SyncError::SerializationError(format!("Failed to parse {remote_key}")))?;
     // The object's own id must be the one its key names, or a crafted object
     // could overwrite a different local entity.
     if item.id() != id {
@@ -327,10 +394,13 @@ impl SyncEngine {
     Ok(())
   }
 
-  pub async fn delete_config(&self, kind: ConfigKind, id: &str) -> SyncResult<()> {
+  pub async fn delete_config(&self, kind: ConfigKind, id: &str) -> SyncResult<bool> {
+    if !self.allows_config(kind) {
+      return Ok(false);
+    }
     let folder = kind.folder();
     if self.skips_remote_write(&format!("key={folder}/{id}.json")) {
-      return Ok(());
+      return Ok(false);
     }
     self
       .client
@@ -340,11 +410,14 @@ impl SyncEngine {
       )
       .await?;
     log::info!("{} deleted from cloud id={id}", kind.tombstone_type());
-    Ok(())
+    Ok(true)
   }
 
   /// Download every entity of this kind the cloud has and this device lacks.
   pub async fn fetch_missing_configs<T: ConfigEntity>(&self) -> SyncResult<()> {
+    if !self.allows_config(T::KIND) {
+      return Ok(());
+    }
     let folder = T::KIND.folder();
     let prefix = format!("{folder}/");
     let local: std::collections::HashSet<String> = T::store()

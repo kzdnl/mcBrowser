@@ -18,12 +18,16 @@ fn invalid() -> Error {
     Error(StatusCode::BAD_REQUEST, "INVALID_VAULT")
 }
 
-fn profile_id(raw: &str) -> Api<Uuid> {
+fn browser_stream(raw: &str) -> Api<Uuid> {
     let id = Uuid::parse_str(raw).map_err(|_| invalid())?;
     if id.get_version_num() != 4 || id.get_variant() != Variant::RFC4122 {
         return Err(invalid());
     }
-    Ok(id)
+    // Match desktop sync::snapshots::stream. UUIDv4 revisions contain only
+    // settings and cannot authorize access after the browser was deleted.
+    let mut bytes = id.into_bytes();
+    bytes[6] = 0x80 | (bytes[6] & 15);
+    Ok(Uuid::from_bytes(bytes))
 }
 
 pub(super) async fn read(
@@ -39,7 +43,7 @@ pub(super) async fn read(
          WHERE p.owner = $1 AND p.profile = $2 AND NOT r.deleted",
     )
     .bind(c.sub)
-    .bind(profile_id(&profile)?)
+    .bind(browser_stream(&profile)?)
     .fetch_optional(&app.db)
     .await?;
     Ok(Json(match row {
@@ -62,7 +66,7 @@ pub(super) async fn write(
     body: Body,
 ) -> Api<Json<Value>> {
     let c = session(&app, &headers).await?;
-    let id = profile_id(&profile)?;
+    let id = browser_stream(&profile)?;
     // Authenticate before buffering the larger payload. Keep parse errors opaque.
     let bytes = to_bytes(body, JSON_LIMIT)
         .await

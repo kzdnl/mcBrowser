@@ -84,14 +84,16 @@ def check_profile_vault(a, b):
     profile = uuid.uuid4()
     path = f"vault/profiles/{profile}"
     archives = f"http://127.0.0.1:{api_port}/api/archives/"
-    root = f"{archives}profiles/{profile}/"
+    settings = f"{archives}profiles/{profile}/"
+    stream = uuid.UUID(str(profile)[:14] + "8" + str(profile)[15:])
+    root = f"{archives}profiles/{stream}/"
     payload = os.urandom(64)
     digest = hashlib.sha256(payload).hexdigest()
 
-    def commit(token, grant, deleted=False):
+    def commit(token, grant, deleted=False, endpoint=root):
         rec = dict(id=str(uuid.uuid4()), base=grant["head"], fence=grant["fence"],
                    deleted=deleted, chunks=[] if deleted else [digest])
-        assert request(root + "revisions", "POST", rec, token)["head"] == rec["id"]
+        assert request(endpoint + "revisions", "POST", rec, token)["head"] == rec["id"]
 
     conflict = {"code": "VAULT_CONFLICT"}
     initial = dict(revision=0, sealed=encoded(28))
@@ -109,6 +111,9 @@ def check_profile_vault(a, b):
     assert grant["head"] is None and api(path, token=a) is None
     assert api(path, initial, method="PUT", token=a, status=409) == conflict
     request(archives + "chunks/" + digest, "PUT", payload, a, 204)
+    # A settings revision alone cannot authorize a vault, even after trashing.
+    commit(a, request(settings + "lease", "POST", {}, a), endpoint=settings)
+    assert api(path, initial, method="PUT", token=a, status=409) == conflict
     commit(a, grant)
     assert api(path, token=a) is None
     # Bob has no parent vault yet. Alice's vault cannot authorize this write.

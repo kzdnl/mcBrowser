@@ -1,5 +1,38 @@
 [
   {
+    "tag_name": "v0.38.2",
+    "name": "mcBrowser 0.38.2",
+    "body": "В новых постоянных профилях встроенного Chromium на Windows вкладки и сеансовые cookies восстанавливаются автоматически. В установленном Google Chrome и ранее созданном Chromium один раз выберите «Ранее открытые вкладки» на странице `chrome://settings/onStartup` в окне нужного профиля. Срок входа определяет сайт.\n\nДобавлены сетевые подписки, проверка назначенного подключения и история зашифрованных снимков личного профиля. При конфликте изменения двух устройств сохраняются раздельно. Перед синхронизацией обновите mcBrowser на всех компьютерах. Привязанные к Windows ключи браузера могут не работать на другом ПК.\n\nПри включённом автообновлении приложение скачает выпуск само. Закройте окна профилей и перезапустите mcBrowser. Установщики для Windows x64 и Mac с Apple Silicon включают Firefox и Chromium. Проверочные суммы подписаны ключом обновлений mcBrowser. Установщики без сертификатов Authenticode и Developer ID.\n",
+    "published_at": "2026-12-12T09:22:38Z",
+    "prerelease": false,
+    "assets": [
+      {
+        "name": "SHA256SUMS.txt",
+        "size": 192,
+        "digest": "sha256:eadcb8e3502063dcce040721467ae066a6d08974eb2f7804531cca4b2ef0de7f",
+        "browser_download_url": "https://browser.mcdev.su/releases/v0.38.2/SHA256SUMS.txt"
+      },
+      {
+        "name": "SHA256SUMS.txt.sig",
+        "size": 64,
+        "digest": "sha256:c6291a5afe1eecbe88b782e11b5f0b27ca9c1b1d00989abbdc9227a3ab750cea",
+        "browser_download_url": "https://browser.mcdev.su/releases/v0.38.2/SHA256SUMS.txt.sig"
+      },
+      {
+        "name": "mcBrowser_0.38.2_aarch64.dmg",
+        "size": 373129990,
+        "digest": "sha256:a160615d100d5d0b59cb6d89a4a6c6af7816a2adb04cb9e539558fd90ae8e8b9",
+        "browser_download_url": "https://browser.mcdev.su/releases/v0.38.2/mcBrowser_0.38.2_aarch64.dmg"
+      },
+      {
+        "name": "mcBrowser_0.38.2_x64-setup.exe",
+        "size": 956497454,
+        "digest": "sha256:af3e53bfd57d16b3b0d924a27473413302bbf100aad40628b59263f0cd3b41e9",
+        "browser_download_url": "https://browser.mcdev.su/releases/v0.38.2/mcBrowser_0.38.2_x64-setup.exe"
+      }
+    ]
+  },
+  {
     "tag_name": "v0.38.1",
     "name": "mcBrowser 0.38.1",
     "body": "В карточке постоянного профиля Chrome или Chromium на Windows можно скопировать адрес настройки сохранения входа. Откройте его в окне этого профиля и один раз выберите «Ранее открытые вкладки». В таком режиме оба браузера восстанавливают сессионные cookies после закрытия. Проверка установщика подтверждает, что после повторного запуска каждый профиль отправляет тестовому сайту свои cookies со сроком действия и без него.\n\nПри включённом автообновлении mcBrowser скачает 0.38.1 автоматически. В Windows примените обновление кнопкой «Перезапустить» или обычным выходом при закрытых окнах профилей. На Mac новая версия откроется при следующем запуске.\n",

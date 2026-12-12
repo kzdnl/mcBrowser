@@ -1,4 +1,5 @@
 mod archives;
+mod profile_vault;
 use mcbrowser_sync::store::{Store, StoreError};
 use std::{env, fs, sync::Arc, time::Duration};
 
@@ -434,6 +435,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/auth/logout", post(logout))
         .route("/api/auth/logout-all", post(logout_all))
         .layer(DefaultBodyLimit::max(4096))
+        .route(
+            "/api/auth/vault/profiles/{profile}",
+            get(profile_vault::read).put(profile_vault::write),
+        )
         .merge(archives::routes())
         .with_state(state);
     let addr = env::var("ACCOUNT_LISTEN").unwrap_or_else(|_| "127.0.0.1:18461".into());

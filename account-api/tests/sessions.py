@@ -75,6 +75,48 @@ def login(address=None):
     return session
 
 
+def encoded(size):
+    return base64.b64encode(os.urandom(size)).decode("ascii")
+
+
+def check_profile_vault(a, b):
+    path = f"vault/profiles/{uuid.uuid4()}"
+    conflict = {"code": "VAULT_CONFLICT"}
+    initial = dict(revision=0, sealed=encoded(28))
+    assert api(path, token=a) is None
+    api(path, status=401)
+    api(path, initial, method="PUT", status=401)
+    api(path, token=api("sync-token", {}, token=a)["syncToken"], status=401)
+    for invalid_id in ("invalid", uuid.UUID(int=0), uuid.uuid5(uuid.NAMESPACE_DNS, "example.test"),
+                       "00000000-0000-4000-0000-000000000000"):
+        api(f"vault/profiles/{invalid_id}", token=a, status=400)
+        api(f"vault/profiles/{invalid_id}", initial, method="PUT", token=a, status=400)
+    # Bob has no parent vault yet. Alice's vault cannot authorize this write.
+    assert api(path, initial, method="PUT", token=b, status=409) == conflict
+    assert api(path, initial, method="PUT", token=a) == {"revision": 1}
+    assert api(path, initial, method="PUT", token=a, status=409) == conflict
+    assert api(path, token=a) == dict(initial, revision=1)
+    assert api(f"vault/profiles/{uuid.uuid4()}", token=a) is None
+    assert api(path, token=b) is None
+    api("vault", dict(revision=0, salt=encoded(16), wrapped=encoded(60), rotation=encoded(32)),
+        method="PUT", token=b)
+    assert api(path, dict(initial, revision=1), method="PUT", token=b, status=409) == conflict
+    other = dict(revision=0, sealed=encoded(40))
+    assert api(path, other, method="PUT", token=b) == {"revision": 1}
+    limit = 512 * 1024
+    for bad in ("not-base64", "", encoded(27), encoded(limit + 1)):
+        api(path, dict(revision=1, sealed=bad), method="PUT", token=a, status=400)
+    api(path, dict(initial, revision=-1), method="PUT", token=a, status=400)
+    api(path, dict(initial, user_id=str(uuid.uuid4())), method="PUT", token=a, status=400)
+    api(path, dict(revision=1, sealed=encoded(limit + 2048)), method="PUT", token=a, status=413)
+    updated = dict(revision=1, sealed=encoded(limit))
+    assert api(path, updated, method="PUT", token=a) == {"revision": 2}
+    assert api(path, dict(initial, revision=1), method="PUT", token=a, status=409) == conflict
+    assert api(path, token=a) == dict(updated, revision=2)
+    assert api(path, token=b) == dict(other, revision=1)
+    return path
+
+
 with socketserver.ThreadingTCPServer(("127.0.0.1", smtp_port), MailSink) as sink:
     sink.daemon_threads = True
     threading.Thread(target=sink.serve_forever, daemon=True).start()
@@ -87,9 +129,6 @@ with socketserver.ThreadingTCPServer(("127.0.0.1", smtp_port), MailSink) as sink
         alice, bob = login(alice_address), login()
         a, b = alice["accessToken"], bob["accessToken"]
         assert api("me", token=a)["id"] != api("me", token=b)["id"]
-        def encoded(size):
-            return base64.b64encode(os.urandom(size)).decode("ascii")
-
         envelope = dict(revision=0, salt=encoded(16), wrapped=encoded(60), rotation=encoded(32))
         assert api("vault", token=a) is None
         api("vault", dict(envelope, salt="bad"), method="PUT", token=a, status=400)
@@ -102,12 +141,14 @@ with socketserver.ThreadingTCPServer(("127.0.0.1", smtp_port), MailSink) as sink
         api("vault", update, method="PUT", token=b, status=409)
         assert api("vault", update, method="PUT", token=a) == {"revision": 2}
         api("vault", update, method="PUT", token=a, status=409)
+        profile_path = check_profile_vault(a, b)
         if sync_port:
             check_sync(sync_port, api("sync-token", {}, token=a)["syncToken"],
                 api("sync-token", {}, token=b)["syncToken"], a)
             # A second real email login to the same account observes the resend cooldown.
             time.sleep(61)
             second = login(alice_address)
+            assert api(profile_path, token=second["accessToken"]) == api(profile_path, token=a)
             check_archives(api_port, a, b, second["accessToken"])
         device = next(d for d in api("devices", token=a) if d["current"])
         assert device["current"]
@@ -117,9 +158,13 @@ with socketserver.ThreadingTCPServer(("127.0.0.1", smtp_port), MailSink) as sink
         assert api("sync-token", {}, token=next_session["accessToken"])["syncToken"]
         api(f'devices/{device["id"]}', method="DELETE", token=a, status=204)
         api("me", token=next_session["accessToken"], status=401)
+        api(profile_path, token=next_session["accessToken"], status=401)
+        api(profile_path, dict(revision=2, sealed=encoded(28)), method="PUT", token=a, status=401)
         api("token/refresh", {"refreshToken": next_session["refreshToken"]}, status=401)
         api("logout-all", {}, token=b, status=204)
         api("devices", token=b, status=401)
+        api(profile_path, token=b, status=401)
+        print("PASS profile vault isolation, revision checks, ciphertext limits and revocation")
         third = login()
         api("logout", {"refreshToken": third["refreshToken"]}, status=204)
         api("token/refresh", {"refreshToken": third["refreshToken"]}, status=401)
